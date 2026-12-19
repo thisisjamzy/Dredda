@@ -5,3 +5,8 @@ export { useHome, useMonthItems } from './api/useHome';
 export { useHiddenAmounts } from './model/hiddenAmounts';
 export { Amount } from './ui/Amount';
 export { WalletCard } from './ui/WalletCard';
+export * from './model/ledger';
+export * from './model/ledgerFields';
+export { useLedger, useLedgerLookups, PAGE_SIZE, type LedgerWallet } from './api/useLedger';
+export { useLedgerEntry, type LedgerEntry } from './api/useLedgerEntry';
+export { EntryIcon } from './ui/EntryIcon';

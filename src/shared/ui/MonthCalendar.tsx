@@ -2,10 +2,8 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PressButton } from './PressButton';
+import { monthGrid, WEEKDAYS, WEEKDAY_NAMES } from '@/src/shared/lib/monthGrid';
 import styles from './MonthCalendar.module.css';
-
-const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export type CalendarMark = 'due' | 'paid';
 
@@ -16,16 +14,6 @@ type Props = {
   marks: Map<number, CalendarMark>;
   onMonth: (delta: number) => void;
 };
-
-function monthGrid(year: number, month: number) {
-  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
-  const days = new Date(year, month + 1, 0).getDate();
-  const cells = Math.ceil((lead + days) / 7) * 7;
-  return Array.from({ length: cells }, (_, n) => {
-    const date = new Date(year, month, n - lead + 1);
-    return { date, inMonth: date.getMonth() === month };
-  });
-}
 
 /** A real month grid, Monday first, with a dot under days that have
  *  payments: red while one is still due, grey once all are paid. */
@@ -57,7 +45,7 @@ export function MonthCalendar({ year, month, today, marks, onMonth }: Props) {
           </tr>
         </thead>
         <tbody>
-          {chunk(monthGrid(year, month), 7).map((week, w) => (
+          {monthGrid(year, month).map((week, w) => (
             <tr key={w}>
               {week.map(({ date, inMonth }) => {
                 const isToday = date.toDateString() === today.toDateString();
@@ -82,6 +70,3 @@ export function MonthCalendar({ year, month, today, marks, onMonth }: Props) {
   );
 }
 
-function chunk<T>(list: T[], size: number): T[][] {
-  return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
-}

@@ -1,0 +1,83 @@
+// What the Transactions list can be filtered and sorted by, for Dreda's
+// list engine (src/core/shared/listQuery/engine.ts). The ids match Dreda's
+// own transactions list where they mean the same thing (name, note,
+// amount, direction, bucket, category, method, date), so a sort or filter
+// saved in Dreda still applies. Pure.
+
+import { dateRange, type DateValue, type FieldDef, type ListQuery } from '@/src/core/shared/listQuery/engine';
+import type { LedgerRow } from './ledger';
+
+export interface LedgerLookups {
+  wallets: { id: string; name: string }[];
+  baskets: { id: string; name: string }[];
+  items: { id: string; name: string; bucketId: string }[];
+  categories: { id: string; name: string }[];
+}
+
+const TYPE_OF = { income: 'income', expense: 'expense', savings: 'savings', transfer: 'transfer' } as const;
+
+const byName = <X extends { name: string }>(list: X[]) => [...list].sort((a, b) => a.name.localeCompare(b.name));
+
+/** In the order the design's Add filter menu lists them. */
+export function ledgerFields({ wallets, baskets, items, categories }: LedgerLookups): FieldDef<LedgerRow>[] {
+  return [
+    { id: 'method', label: 'Wallet', type: 'select', get: (r) => r.walletIds[0] ?? null, options: wallets.map((w) => ({ value: w.id, label: w.name })) },
+    { id: 'bucket', label: 'Basket', type: 'select', get: (r) => r.bucketId, options: byName(baskets).map((b) => ({ value: b.id, label: b.name })) },
+    { id: 'item', label: 'Basket item', type: 'select', get: (r) => r.itemId, options: byName(items).map((i) => ({ value: i.id, label: i.name })) },
+    { id: 'category', label: 'Category', type: 'select', get: (r) => r.categoryId, options: byName(categories).map((c) => ({ value: c.id, label: c.name })) },
+    {
+      id: 'direction',
+      label: 'Type',
+      type: 'select',
+      get: (r) => TYPE_OF[r.kind],
+      options: [
+        { value: 'expense', label: 'Expense' },
+        { value: 'income', label: 'Income' },
+        { value: 'savings', label: 'Savings' },
+        { value: 'transfer', label: 'Transfer' },
+      ],
+    },
+    {
+      id: 'budget',
+      label: 'In the budget',
+      type: 'select',
+      get: (r) => (r.plan === 'Planned' ? 'planned' : r.plan === 'Unplanned' ? 'not_planned' : null),
+      options: [
+        { value: 'planned', label: 'Planned' },
+        { value: 'not_planned', label: 'Not planned' },
+      ],
+    },
+    { id: 'date', label: 'Date', type: 'date', get: (r) => r.date },
+    { id: 'amount', label: 'Amount', type: 'currency', get: (r) => Math.abs(r.amount) },
+    { id: 'name', label: 'Name', type: 'text', get: (r) => r.title, searchable: true },
+    { id: 'note', label: 'Note', type: 'text', get: (r) => r.note, searchable: true },
+    // Searched too, without being a filter of its own.
+    { id: 'walletName', label: 'Wallet name', type: 'text', get: (r) => `${r.wallet} ${r.toWallet}`, searchable: true, filterable: false, sortable: false },
+    { id: 'basketName', label: 'Basket name', type: 'text', get: (r) => `${r.basket} ${r.category}`, searchable: true, filterable: false, sortable: false },
+  ];
+}
+
+/** Newest first, no filters: Dreda's default for the same list. */
+export const LEDGER_DEFAULTS: ListQuery = {
+  filters: [],
+  advanced: null,
+  sorts: [{ id: 'default-date', field: 'date', dir: 'desc' }],
+  search: '',
+};
+
+/** Dreda's id for this list, so a saved setup follows the person across. */
+export const LEDGER_LIST_ID = 'transactions-all';
+
+/**
+ * The date window a date filter asks for, so exactly that window is read
+ * (records older than the newest page are found too). From Dreda's
+ * logic/transactionHistory/useLogic.ts.
+ */
+export function dateWindow(query: ListQuery, now: Date): { from: number; to: number } | null {
+  const rule = query.filters.find((r) => r.field === 'date' && r.value);
+  if (!rule) return null;
+  const [start, end] = dateRange(rule.value as DateValue, now);
+  if (rule.op === 'is' || rule.op === 'within') return { from: start.getTime(), to: end.getTime() };
+  if (rule.op === 'after' || rule.op === 'on_or_after') return { from: start.getTime(), to: now.getTime() + 366 * 86400000 };
+  return null;
+}

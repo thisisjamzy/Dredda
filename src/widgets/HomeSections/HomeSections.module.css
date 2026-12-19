@@ -445,20 +445,6 @@
   padding-block: var(--space-4);
 }
 
-.txIcon {
-  display: grid;
-  place-items: center;
-  width: var(--control-md);
-  height: var(--control-md);
-  border-radius: var(--radius-full);
-  background: var(--color-tonal);
-}
-
-.txIconUnplanned {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
 .txText {
   display: grid;
   min-width: 0;
@@ -604,10 +590,6 @@
 
   .txMeta .pill {
     display: inline-block;
-  }
-
-  .txIconUnplanned {
-    background: var(--color-accent);
   }
 }
 

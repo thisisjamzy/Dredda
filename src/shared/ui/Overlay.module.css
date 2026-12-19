@@ -1,0 +1,123 @@
+.locked,
+.locked body {
+  overflow: hidden;
+}
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+}
+
+.layerPanel {
+  z-index: var(--z-panel);
+  place-items: stretch end;
+  padding: 0;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+}
+
+.box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-bg-page);
+}
+
+.dialog {
+  width: min(100%, var(--dialog-width));
+  padding: var(--space-8);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-3);
+}
+
+.wide {
+  width: min(100%, var(--dialog-wide-width));
+}
+
+.panel {
+  width: min(100%, var(--panel-width));
+  height: 100%;
+  padding: var(--space-8);
+  border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+  box-shadow: var(--shadow-3);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-h3);
+}
+
+.close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+}
+
+.handle {
+  display: none;
+}
+
+/* Phones: a dialog is a sheet from the bottom or a whole page; the side
+ * panel is a whole page. */
+@media (max-width: 639px) {
+  .layer {
+    padding: 0;
+    place-items: end stretch;
+  }
+
+  .layerPanel {
+    place-items: stretch;
+  }
+
+  .phoneSheet {
+    width: 100%;
+    max-height: 92%;
+    padding: var(--space-3) var(--page-margin) var(--space-8);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+
+  .phoneSheet .handle {
+    display: block;
+    align-self: center;
+    width: var(--sheet-handle-width);
+    height: var(--space-1);
+    border-radius: var(--radius-full);
+    background: var(--color-border);
+  }
+
+  .phonePage,
+  .panel {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    padding: var(--space-8) var(--page-margin);
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

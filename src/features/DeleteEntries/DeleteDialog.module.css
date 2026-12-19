@@ -1,0 +1,77 @@
+.body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+}
+
+.lead {
+  color: var(--color-text-muted);
+}
+
+.effects {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.effects li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.effectTitle {
+  font-weight: var(--weight-semibold);
+}
+
+.effectText {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.note {
+  font-size: var(--text-body-sm);
+}
+
+/* Errors are black, never red. */
+.error {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-primary);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+/* Phones: Delete above Keep, as the design stacks them. */
+@media (max-width: 639px) {
+  .actions {
+    grid-template-columns: 1fr;
+  }
+
+  .delete {
+    order: -1;
+  }
+}

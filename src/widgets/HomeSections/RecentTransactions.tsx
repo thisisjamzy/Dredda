@@ -1,18 +1,8 @@
 import Link from 'next/link';
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, PiggyBank } from 'lucide-react';
-import { Amount, type RecentRow } from '@/src/entities/Money';
+import { Amount, EntryIcon, shortMonth, type RecentRow } from '@/src/entities/Money';
 import styles from './HomeSections.module.css';
 
-function Icon({ row }: { row: RecentRow }) {
-  const Glyph = row.kind === 'income' ? ArrowDownLeft : row.kind === 'transfer' ? ArrowLeftRight : row.kind === 'savings' ? PiggyBank : ArrowUpRight;
-  return (
-    <span className={`${styles.txIcon} ${row.plan === 'Unplanned' ? styles.txIconUnplanned : ''}`}>
-      <Glyph size={18} aria-hidden />
-    </span>
-  );
-}
-
-const day = (d: Date) => `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${d.getFullYear()}`;
+const day = (d: Date) => `${d.getDate()} ${shortMonth(d)} ${d.getFullYear()}`;
 const time = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 function Pill({ plan }: { plan: RecentRow['plan'] }) {
@@ -57,7 +47,7 @@ export function RecentTransactions({ rows }: { rows: RecentRow[] }) {
                 <tr key={r.id}>
                   <td>
                     <Link href={r.href} className={styles.txMain}>
-                      <Icon row={r} />
+                      <EntryIcon row={r} />
                       <span>
                         <span className={styles.figureName}>{r.title}</span>
                         <span className={styles.figureNote}>{r.note}</span>
@@ -87,7 +77,7 @@ export function RecentTransactions({ rows }: { rows: RecentRow[] }) {
             {rows.map((r) => (
               <li key={r.id}>
                 <Link href={r.href} className={styles.txItem}>
-                  <Icon row={r} />
+                  <EntryIcon row={r} />
                   <span className={styles.txText}>
                     <span className={styles.figureName}>{r.title}</span>
                     {r.note && <span className={styles.figureNote}>{r.note}</span>}

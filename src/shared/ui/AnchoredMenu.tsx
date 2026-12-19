@@ -13,13 +13,15 @@ type Props = {
   label: string;
   /** menu for lists of choices; dialog for a small panel such as Install. */
   role?: 'menu' | 'dialog';
+  /** Extra class, such as a wider panel. */
+  className?: string;
   children: ReactNode;
 };
 
 /** A menu anchored under the button that opens it, on every screen size.
  *  Never a bottom sheet. Place it inside a positioned wrapper with its
  *  trigger. Escape and a click outside close it. */
-export function AnchoredMenu({ open, onClose, align = 'start', label, role = 'menu', children }: Props) {
+export function AnchoredMenu({ open, onClose, align = 'start', label, role = 'menu', className, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,7 +46,7 @@ export function AnchoredMenu({ open, onClose, align = 'start', label, role = 'me
           ref={ref}
           role={role}
           aria-label={label}
-          className={`${styles.menu} ${align === 'end' ? styles.end : styles.start}`}
+          className={`${styles.menu} ${align === 'end' ? styles.end : styles.start} ${className ?? ''}`}
           initial={menuFrom}
           animate={menuEnter}
           exit={{ ...menuFrom, transition: exit }}

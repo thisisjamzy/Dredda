@@ -1,0 +1,117 @@
+'use client';
+
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { X } from 'lucide-react';
+import { exit, snap } from '@/src/shared/motion/tokens';
+import { useIsPhone } from '@/src/shared/lib/useIsPhone';
+import { PressButton } from './PressButton';
+import styles from './Overlay.module.css';
+
+type Kind = 'dialog' | 'panel';
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  /** Show the title as a heading with a close button (false: the content brings its own). */
+  header?: boolean;
+  /** Dialogs: the wide one holds a form and a preview side by side. */
+  wide?: boolean;
+  /** Phones: a dialog rises from the bottom (sheet) or fills the screen (page).
+   *  The side panel always fills the screen on phones. */
+  phone?: 'sheet' | 'page';
+  children: ReactNode;
+};
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+function Overlay({ kind, open, onClose, title, header = true, wide = false, phone = 'sheet', children }: Props & { kind: Kind }) {
+  const box = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const isPhone = useIsPhone();
+
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    const first = box.current?.querySelector<HTMLElement>(FOCUSABLE);
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Tab' || !box.current) return;
+      const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      if (items.length === 0) return;
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === items[0]) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        items[0].focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    document.documentElement.classList.add(styles.locked);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.documentElement.classList.remove(styles.locked);
+      before?.focus();
+    };
+  }, [open, onClose]);
+
+  if (typeof document === 'undefined') return null;
+  const place = kind === 'panel' ? styles.panel : `${styles.dialog} ${wide ? styles.wide : ''} ${phone === 'page' ? styles.phonePage : styles.phoneSheet}`;
+  // Where it comes in from: the side panel from the right, a phone sheet
+  // from the bottom edge, everything else a short rise.
+  const hidden = kind === 'panel' ? { opacity: 0, x: '100%' } : isPhone && phone === 'sheet' ? { opacity: 1, y: '100%' } : { opacity: 0, y: 8 };
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div className={`${styles.layer} ${kind === 'panel' ? styles.layerPanel : ''}`}>
+          <motion.div className={styles.scrim} onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: exit }} transition={snap} />
+          <motion.div
+            ref={box}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            className={`${styles.box} ${place}`}
+            initial={hidden}
+            animate={{ opacity: 1, x: 0, y: 0 }}
+            exit={{ ...hidden, transition: exit }}
+            transition={snap}
+          >
+            {kind === 'dialog' && phone === 'sheet' && <span className={styles.handle} aria-hidden />}
+            {header ? (
+              <div className={styles.header}>
+                <h2 id={titleId} className={styles.title}>
+                  {title}
+                </h2>
+                <PressButton className={styles.close} aria-label="Close" onClick={onClose}>
+                  <X size={20} aria-hidden />
+                </PressButton>
+              </div>
+            ) : (
+              <span id={titleId} className="visually-hidden">
+                {title}
+              </span>
+            )}
+            {children}
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
+/** A centred dialog. On phones a sheet from the bottom, or a full page. */
+export function Dialog(props: Props) {
+  return <Overlay kind="dialog" {...props} />;
+}
+
+/** A panel from the right on tablets and computers; the whole screen on phones. */
+export function SidePanel(props: Omit<Props, 'wide' | 'phone'>) {
+  return <Overlay kind="panel" {...props} />;
+}

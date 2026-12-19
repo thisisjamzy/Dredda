@@ -1,0 +1,265 @@
+/* Phones and tablets: rows. Computers: a table. */
+
+.list {
+  display: grid;
+}
+
+.head {
+  display: none;
+}
+
+.day {
+  display: grid;
+}
+
+.dayHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-6) var(--space-3);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-regular);
+}
+
+.dayNet {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.rows {
+  display: grid;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.choosing .row {
+  grid-template-columns: auto 1fr;
+}
+
+.check {
+  padding-block: var(--space-3);
+}
+
+.rowButton {
+  display: grid;
+  grid-template-columns: var(--control-md) minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon name amount'
+    'icon basket amount'
+    'icon wallet amount';
+  column-gap: var(--space-4);
+  align-items: start;
+  width: 100%;
+  padding-block: var(--space-3);
+  text-align: left;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.rowButton > :first-child {
+  grid-area: icon;
+}
+
+/* The line between rows of one day starts where the text starts. */
+.rows > .row + .row .name,
+.rows > .row + .row .amount {
+  position: relative;
+}
+
+.rows > .row + .row .rowButton {
+  background-image: linear-gradient(var(--color-border-subtle), var(--color-border-subtle));
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--control-md) - var(--space-4)) var(--border-thin);
+  background-position: right top;
+}
+
+.name {
+  grid-area: name;
+  display: grid;
+  min-width: 0;
+}
+
+.title {
+  font-weight: var(--weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  display: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.basket {
+  grid-area: basket;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.basketText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inlinePill {
+  display: none;
+}
+
+.budget {
+  display: none;
+}
+
+.wallet {
+  grid-area: wallet;
+  color: var(--color-accent);
+  font-size: var(--text-caption);
+}
+
+.amount {
+  grid-area: amount;
+  display: grid;
+  justify-items: end;
+}
+
+.figure {
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.time {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.pill {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+  color: var(--color-text-primary);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  white-space: nowrap;
+}
+
+.pillOff {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.rowChosen .rowButton {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .rowButton:hover .title {
+    text-decoration: underline;
+    text-underline-offset: var(--space-1);
+  }
+}
+
+/* Tablet: the plan shows as a pill after the basket. */
+@media (min-width: 640px) {
+  .basket {
+    font-size: var(--text-body-sm);
+  }
+
+  .inlinePill {
+    display: inline;
+  }
+}
+
+/* Computers: a table with column heads, each day on a pale bar. */
+@media (min-width: 1024px) {
+  .head,
+  .rowButton {
+    grid-template-columns: var(--control-md) minmax(0, 1fr) minmax(0, 16rem) 10rem minmax(0, 13rem) 8rem;
+    grid-template-areas: 'icon name basket budget wallet amount';
+    align-items: center;
+  }
+
+  .head {
+    display: grid;
+    column-gap: var(--space-4);
+    padding-bottom: var(--space-3);
+    border-bottom: var(--border-thin) solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+  }
+
+  .head > span:first-child,
+  .head > .checkSpace + span {
+    grid-column: icon / name;
+  }
+
+  .choosing .head {
+    grid-template-columns: var(--checkbox-size) var(--control-md) minmax(0, 1fr) minmax(0, 16rem) 10rem minmax(0, 13rem) 8rem;
+  }
+
+  .choosing .head > .checkSpace + span {
+    grid-column: 2 / 4;
+  }
+
+  .right {
+    text-align: right;
+  }
+
+  .dayHead {
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-surface);
+  }
+
+  .note {
+    display: block;
+  }
+
+  .basket {
+    display: grid;
+    gap: 0;
+    color: var(--color-text-primary);
+  }
+
+  .basketText {
+    display: grid;
+  }
+
+  .sep {
+    display: none;
+  }
+
+  .category {
+    color: var(--color-text-muted);
+  }
+
+  .inlinePill {
+    display: none;
+  }
+
+  .budget {
+    grid-area: budget;
+    display: block;
+  }
+
+  .wallet {
+    color: var(--color-text-primary);
+    font-size: var(--text-body-sm);
+  }
+
+  .figure {
+    font-size: var(--text-body);
+  }
+}

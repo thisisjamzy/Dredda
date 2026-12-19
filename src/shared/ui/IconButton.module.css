@@ -1,0 +1,70 @@
+.button {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-full);
+}
+
+.md {
+  width: var(--control-md);
+  height: var(--control-md);
+}
+
+.lg {
+  width: var(--touch-target);
+  height: var(--touch-target);
+}
+
+.tonal {
+  background: var(--color-tonal);
+  color: var(--color-text-primary);
+}
+
+.plain {
+  background: transparent;
+  color: var(--color-text-primary);
+}
+
+.accent {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.active {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.badge {
+  position: absolute;
+  top: calc(-1 * var(--space-1));
+  right: calc(-1 * var(--space-1));
+  display: grid;
+  place-items: center;
+  min-width: var(--badge-size);
+  height: var(--badge-size);
+  padding-inline: var(--space-1);
+  border: var(--border-thin) solid var(--color-bg-page);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-label-3);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+}
+
+/* Phones: title rows are tight, so icons stand on their own, without the
+ * grey circle; the red add button keeps its circle. */
+@media (max-width: 639px) {
+  .lg {
+    width: var(--control-md);
+    height: var(--control-md);
+  }
+
+  .tonal,
+  .active {
+    width: var(--control-sm);
+    background: transparent;
+  }
+}

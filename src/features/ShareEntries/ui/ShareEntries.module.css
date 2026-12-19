@@ -1,0 +1,198 @@
+.layout {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+}
+
+.static {
+  display: grid;
+}
+
+.staticBox {
+  display: flex;
+  align-items: center;
+  height: var(--control-lg);
+  padding-inline: var(--space-4);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: auto;
+}
+
+.share {
+  grid-column: 1 / -1;
+}
+
+/* Never red: a note, not an alarm. */
+.problem {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-primary);
+}
+
+.preview {
+  display: grid;
+  place-items: start center;
+  max-height: min(36rem, 60vh);
+  overflow: hidden;
+  padding: var(--space-8);
+  border-radius: var(--radius-xl);
+  background: var(--color-tonal);
+}
+
+/* The paper */
+
+.paper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: var(--menu-width);
+  min-height: calc(var(--menu-width) * 1.35);
+  padding: var(--space-5);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  font-size: var(--text-caption);
+}
+
+.paperLogo {
+  width: auto;
+  height: var(--space-5);
+  margin-bottom: var(--space-2);
+  align-self: flex-start;
+}
+
+.paperTitle {
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+}
+
+.paperAmount {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-thin) solid var(--color-border);
+}
+
+.paperSub,
+.muted {
+  color: var(--color-text-muted);
+}
+
+.paperFigures {
+  display: flex;
+  gap: var(--space-6);
+  padding-block: var(--space-2);
+}
+
+.paperFigures dt {
+  color: var(--color-text-muted);
+}
+
+.paperFigures dd {
+  font-size: var(--text-body-sm);
+}
+
+.paperTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border-top: var(--border-thin) solid var(--color-border);
+  font-size: var(--text-label-3);
+  line-height: var(--leading-label-3);
+}
+
+.paperTable td {
+  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paperTable td:first-child {
+  width: 3.2em;
+}
+
+.num {
+  width: 5em;
+  text-align: right;
+}
+
+.paperTotal {
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-border);
+  font-size: var(--text-body-sm);
+}
+
+.paperFields {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.paperFields div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.paperFields dt {
+  color: var(--color-text-muted);
+}
+
+.paperFields dd {
+  text-align: right;
+}
+
+.paperFoot {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: var(--border-thin) solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+/* Printing: only the page. */
+.printRoot {
+  display: none;
+}
+
+@media print {
+  :global(body) > :not(.printRoot) {
+    display: none !important;
+  }
+
+  .printRoot {
+    display: block !important;
+  }
+
+  .printRoot .paper {
+    max-width: none;
+    min-height: 0;
+    box-shadow: none;
+    font-size: var(--text-body-sm);
+  }
+}
+
+@media (min-width: 640px) {
+  .layout {
+    grid-template-columns: 1fr 1fr;
+  }
+}

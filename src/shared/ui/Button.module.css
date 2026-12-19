@@ -39,3 +39,14 @@
   background: transparent;
   color: var(--color-on-accent);
 }
+
+.outline {
+  background: var(--color-bg-page);
+  border: var(--border-thin) solid var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.accent {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}

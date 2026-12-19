@@ -1,0 +1,76 @@
+.calendar {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  font-weight: var(--weight-semibold);
+}
+
+.arrows {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+}
+
+.grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-1);
+  text-align: center;
+}
+
+.grid th {
+  padding-bottom: var(--space-1);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.grid td {
+  padding: 0;
+}
+
+.inRange {
+  background: var(--color-accent-subtle);
+}
+
+.day {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+  font-size: var(--text-body-sm);
+}
+
+.day:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.end {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+@media (hover: hover) {
+  .day:not(:disabled, .end):hover {
+    background: var(--color-subtle-hover);
+  }
+}

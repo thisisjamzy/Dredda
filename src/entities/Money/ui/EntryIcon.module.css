@@ -1,0 +1,20 @@
+.icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+  color: var(--color-text);
+}
+
+.lg {
+  width: var(--control-lg);
+  height: var(--control-lg);
+}
+
+.unplanned {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}

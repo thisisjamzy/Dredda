@@ -55,3 +55,13 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - Ported unchanged for Home's live data: `shared/firestore/hooks.ts`, `queries.ts`, `incomeLines.ts`, `shared/hooks/useMonthBudget.ts`, `useBucketLineItemsByBucket.ts`, `useFirebaseUser.ts`, `shared/time/recordedAt.ts`, `viewmodels/currencies.ts`. The lint rule `react-hooks/set-state-in-effect` is off for `src/core` only, because these hooks reset state on purpose when their query changes.
 - Home's own figures (`src/entities/Money/model/home.ts`, tested with the design's sample month) are new to Dredda: balance, bills left, money to move, calendar dots and spending by basket. They read Dreda's month budget and do not write anything.
 - Development only: `?preview` on `/home`, the PIN screens and the email step shows the design's sample data without signing in. It is off in production builds.
+
+## Transactions (19 December 2026)
+
+- Ported unchanged for the list and its writes: `shared/firestore/aggregation.ts` (deletes that put money back and correct the monthly figures, and assigning an entry to a basket item) with `debtWrites.ts`, `debtSchedule.ts`, `storedDates.ts`, `shared/refs/registry.ts` and `shared/import/serverTimeMarker.ts`; `shared/listQuery/useListQuery.ts` and `shared/hooks/useBucketItemOptions.ts`.
+- The list uses Dreda's list id `transactions-all`, so sorts and filters saved in Dreda (`users/{uid}/settings/listViews`) open the same in Dredda. The page for one basket item saves under `transactions-all-item`.
+- The ported writes drop fields by naming them with a leading underscore, so in `src/core` lint accepts unused names starting with `_`.
+- Delete is Dreda's hard delete: it cannot be undone. The design's "You can undo this for 30 days" is not used.
+- Rows are named as Dreda names them: the basket item, else the category, else the description.
+- New to Dredda and tested (`test/moneyLedger.test.ts`): the list rows, day totals, figures, one item's history and what a delete changes (`src/entities/Money/model/ledger.ts`).
+- Not built yet: filter groups (and/or), editing an entry (`/new?edit=`) and making a basket item from an entry (`/baskets?newItem=1`).

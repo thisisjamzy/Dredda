@@ -17,9 +17,22 @@
   --drawer-width: 320px;
   --menu-width: 280px;
   --install-panel-width: 336px;
+  /* Dialogs and the side panel, from the Transactions frames. */
+  --dialog-width: 520px;
+  --dialog-wide-width: 780px;
+  --panel-width: 520px;
+  --filter-panel-width: 360px;
+  --sheet-handle-width: 40px;
+  --checkbox-size: 20px;
+  --switch-width: 52px;
+  --switch-height: 30px;
+  --badge-size: 16px;
+  --progress-height: 8px;
   --z-bar: 20;
   --z-menu: 30;
   --z-drawer: 40;
+  --z-panel: 50;
+  --z-dialog: 60;
 }
 
 @media (min-width: 640px) {

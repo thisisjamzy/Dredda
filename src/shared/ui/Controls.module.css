@@ -1,0 +1,86 @@
+.checkRow {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.nativeInput {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.box {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+  border: var(--border-thick) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-page);
+}
+
+.boxOn {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.nativeInput:focus-visible + .box {
+  outline: var(--border-focus) solid var(--color-focus);
+  outline-offset: var(--space-1);
+}
+
+.tick {
+  display: grid;
+  place-items: center;
+}
+
+.checkLabel {
+  font-size: var(--text-body);
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  padding-block: var(--space-3);
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+  font-size: var(--text-body);
+  text-align: left;
+}
+
+.track {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-start;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  padding: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-part-2);
+}
+
+.trackOn {
+  justify-content: flex-end;
+  background: var(--color-accent);
+}
+
+.knob {
+  aspect-ratio: 1;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+}
+
+.switchRow:focus-visible .track {
+  outline: var(--border-focus) solid var(--color-focus);
+  outline-offset: var(--space-1);
+}

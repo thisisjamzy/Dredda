@@ -5,7 +5,7 @@ import { PressButton } from './PressButton';
 import { PressLink } from './PressLink';
 import styles from './Button.module.css';
 
-type Variant = 'primary' | 'secondary' | 'light' | 'ghostLight';
+type Variant = 'primary' | 'secondary' | 'light' | 'ghostLight' | 'outline' | 'accent';
 type Common = { variant?: Variant; block?: boolean; loading?: boolean };
 
 function cls(variant: Variant, block: boolean, extra?: string) {
@@ -13,7 +13,8 @@ function cls(variant: Variant, block: boolean, extra?: string) {
 }
 
 /** A 48 px pill. primary is black, secondary is tonal grey, light is
- *  white on red, ghostLight is a white outline on red. */
+ *  white on red, ghostLight is a white outline on red, outline is a grey
+ *  outline on white, accent is red (one main action, never an error). */
 export function Button({ variant = 'primary', block = true, loading = false, className, children, disabled, ...props }: Common & ComponentPropsWithoutRef<typeof PressButton>) {
   return (
     <PressButton className={cls(variant, block, className)} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>

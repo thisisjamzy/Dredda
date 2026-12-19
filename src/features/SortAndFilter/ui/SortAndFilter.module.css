@@ -1,0 +1,247 @@
+.anchor {
+  position: relative;
+}
+
+.panel {
+  width: min(var(--filter-panel-width), calc(100vw - 2 * var(--page-margin)));
+  padding: var(--space-3);
+}
+
+.red {
+  color: var(--color-accent);
+}
+
+/* Chips */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  max-width: 100%;
+  padding-inline: var(--space-4);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  font-size: var(--text-body-sm);
+  white-space: nowrap;
+}
+
+.chipOn {
+  border-color: var(--color-accent-subtle);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.chipText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.addFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding-inline: var(--space-2);
+  color: var(--color-accent);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* Sort panel */
+
+.sortRows {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.sortRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.grow > div > button {
+  width: 100%;
+}
+
+.panelActions {
+  display: grid;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.panelAction,
+.menuRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-body);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.plainIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+}
+
+@media (hover: hover) {
+  .panelAction:hover,
+  .menuRow:hover,
+  .plainIcon:hover {
+    background: var(--color-subtle-hover);
+  }
+}
+
+/* Field picker */
+
+.picker {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.searchField {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding-inline: var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+}
+
+.searchOpen {
+  height: var(--touch-target);
+  width: min(100%, var(--menu-width));
+  background: var(--color-bg-page);
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--text-body-sm);
+  outline: none;
+}
+
+.fieldList {
+  display: grid;
+}
+
+.empty {
+  padding: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+/* Rule editor */
+
+.editor {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.editorHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.editorField {
+  padding-left: var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+
+.pushEnd {
+  margin-left: auto;
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.choice {
+  display: grid;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.choiceOn {
+  background: var(--color-accent-subtle);
+}
+
+.choiceCheck {
+  width: 100%;
+}
+
+.choiceHint {
+  padding-left: calc(var(--checkbox-size) + var(--space-3));
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.input {
+  width: 100%;
+  height: var(--control-lg);
+  padding-inline: var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  font-size: var(--text-body-sm);
+}
+
+.twoInputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.dateEditor {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.dateField {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-body-sm);
+}
+
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.period {
+  height: var(--control-md);
+  padding-inline: var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  font-size: var(--text-body-sm);
+}
+
+.periodOn {
+  border-color: var(--color-accent-subtle);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
