@@ -38,7 +38,6 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 
 - The rest of Dreda's money tests that test its page view models (basketPages, budgetPages, debtsPage and others), and moneyImport and importRunner (they still lean on task code). Port each with the screen that needs it.
 - Firestore rules, indexes and Cloud Functions (the PIN): with sign-in.
-- Live data hooks (`shared/firestore/hooks.ts`, `queries.ts`, `useFirebaseUser`): with the first screen that reads data.
 
 ## Sign in and the PIN (19 December 2026)
 
@@ -50,3 +49,9 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - `users/{uid}` is written only after the email is confirmed, so "Wrong email? Change it" can delete the just-made account without leaving data behind.
 - `proxy.ts` redirects from a plain `dredda-signed-in` cookie, as Dreda did. It is not a security check; Firestore's rules are.
 - `/reset-password` handles Firebase's email links (`mode=resetPassword` and `mode=verifyEmail`). Firebase only sends people there once the email templates' action URL points to it. That setting is project-wide, so changing it changes Dreda's emails too.
+
+## Home (19 December 2026)
+
+- Ported unchanged for Home's live data: `shared/firestore/hooks.ts`, `queries.ts`, `incomeLines.ts`, `shared/hooks/useMonthBudget.ts`, `useBucketLineItemsByBucket.ts`, `useFirebaseUser.ts`, `shared/time/recordedAt.ts`, `viewmodels/currencies.ts`. The lint rule `react-hooks/set-state-in-effect` is off for `src/core` only, because these hooks reset state on purpose when their query changes.
+- Home's own figures (`src/entities/Money/model/home.ts`, tested with the design's sample month) are new to Dredda: balance, bills left, money to move, calendar dots and spending by basket. They read Dreda's month budget and do not write anything.
+- Development only: `?preview` on `/home`, the PIN screens and the email step shows the design's sample data without signing in. It is off in production builds.

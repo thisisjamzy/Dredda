@@ -324,3 +324,57 @@
   background: var(--color-action-primary);
   color: var(--color-action-on-primary);
 }
+
+/* Account button (web) and the phone menu. */
+.accountButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--touch-target);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+}
+
+.avatarDot {
+  display: grid;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+}
+
+.accountName {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signOut {
+  width: 100%;
+  text-align: left;
+}
+
+.menuButton {
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+}
+
+.phoneMenu {
+  display: grid;
+  gap: var(--space-2);
+  max-height: min(70dvh, 560px);
+  overflow-y: auto;
+}
+
+.menuGroupLabel {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+}

@@ -15,6 +15,8 @@ const STEPS = new Set(['/confirm-email', '/create-pin', '/unlock', '/forgot-pin'
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (PUBLIC.has(pathname) || STEPS.has(pathname)) return NextResponse.next();
+  // Development only: ?preview shows a page with the design's sample data.
+  if (process.env.NODE_ENV === 'development' && request.nextUrl.searchParams.has('preview')) return NextResponse.next();
 
   const signedIn = request.cookies.has(SIGNED_IN_COOKIE);
   if (SIGNED_OUT_ONLY.has(pathname)) {

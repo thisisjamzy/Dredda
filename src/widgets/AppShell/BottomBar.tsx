@@ -18,7 +18,7 @@ export function BottomBar() {
         {bottomBarItems.map((item) =>
           item === 'new' ? (
             <li key="new">
-              <PressLink href={newEntryHref} className={styles.plusButton} aria-label="New entry">
+              <PressLink href={newEntryHref} className={styles.plusButton} aria-label="Add entry">
                 <Plus size={28} aria-hidden />
               </PressLink>
             </li>

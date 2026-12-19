@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { usePreview } from '@/src/shared/lib/usePreview';
 import { useSessionFacts } from './useSessionFacts';
 import styles from './SessionGate.module.css';
 
@@ -10,11 +11,14 @@ import styles from './SessionGate.module.css';
 export function SessionGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const gate = useSessionFacts();
-  const step = gate.status === 'ready' ? gate.step : undefined;
+  const preview = usePreview();
+  const step = gate.status === 'ready' && preview === false ? gate.step : undefined;
 
   useEffect(() => {
     if (step) router.replace(step);
   }, [step, router]);
+
+  if (preview) return <>{children}</>;
 
   if (gate.status === 'ready' && gate.step === null) return <>{children}</>;
   return <GateHold />;

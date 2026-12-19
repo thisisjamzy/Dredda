@@ -1,23 +1,27 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { motion } from 'motion/react';
 import { ChevronDown, Plus, UserRound } from 'lucide-react';
+import { firstName, useAuthUser } from '@/src/entities/Session';
 import { AnchoredMenu, PressButton, PressLink } from '@/src/shared/ui';
 import { spring } from '@/src/shared/motion/tokens';
+import { AccountLinks } from './AccountMenu';
 import { Logo } from './Logo';
-import { accountGroup, groupFor, homeItem, isActive, navGroups, newEntryHref, type NavGroup } from './navigation';
+import { MenuLinks } from './MenuLinks';
+import { groupFor, homeItem, isActive, navGroups, newEntryHref, type NavGroup } from './navigation';
 import styles from './AppShell.module.css';
 
 /** Web (1024 and up): a sticky nav bar with Home and three menus that open
- *  on hover, New entry and the account menu. No drawer. */
+ *  on hover, Add entry and the account menu. No drawer. */
 export function DesktopNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState<string | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const current = isActive(pathname, homeItem.href) ? homeItem.label : groupFor(pathname);
+  const auth = useAuthUser();
+  const name = firstName(auth.user?.displayName) || 'Account';
 
   return (
     <header className={`${styles.navBar} ${styles.desktopOnly}`}>
@@ -32,20 +36,24 @@ export function DesktopNav() {
         <div className={styles.navActions}>
           <PressLink href={newEntryHref} className={styles.primaryButton}>
             <Plus size={20} aria-hidden />
-            New entry
+            Add entry
           </PressLink>
           <div className={styles.anchor}>
             <PressButton
-              className={styles.avatarButton}
-              aria-label="Account"
+              className={styles.accountButton}
+              aria-label={`Account, ${name}`}
               aria-haspopup="menu"
               aria-expanded={open === 'Account'}
               onClick={() => setOpen(open === 'Account' ? null : 'Account')}
             >
-              <UserRound size={20} aria-hidden />
+              <span className={styles.avatarDot}>
+                <UserRound size={18} aria-hidden />
+              </span>
+              <span className={styles.accountName}>{name}</span>
+              <ChevronDown size={16} aria-hidden />
             </PressButton>
             <AnchoredMenu open={open === 'Account'} onClose={close} align="end" label="Account">
-              <MenuLinks group={accountGroup} onPick={close} />
+              <AccountLinks onPick={close} />
             </AnchoredMenu>
           </div>
         </div>
@@ -94,25 +102,5 @@ function HoverMenu({
         <MenuLinks group={group} onPick={close} withHints />
       </AnchoredMenu>
     </div>
-  );
-}
-
-export function MenuLinks({ group, onPick, withHints = false }: { group: NavGroup; onPick: () => void; withHints?: boolean }) {
-  return (
-    <ul className={styles.menuList}>
-      {group.items.map(({ label, href, icon: Icon, hint }) => (
-        <li key={href}>
-          <Link href={href} role="menuitem" className={styles.menuLink} onClick={onPick}>
-            <span className={styles.menuIcon}>
-              <Icon size={20} aria-hidden />
-            </span>
-            <span className={styles.menuText}>
-              <span className="text-label">{label}</span>
-              {withHints && hint && <span className="text-caption text-muted">{hint}</span>}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
   );
 }

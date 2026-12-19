@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Menu, Plus, X } from 'lucide-react';
+import { LogOut, Menu, Plus, X } from 'lucide-react';
+import { signOut } from '@/src/entities/Session';
 import { PressButton, PressLink } from '@/src/shared/ui';
 import { exit, snap } from '@/src/shared/motion/tokens';
 import { Logo } from './Logo';
@@ -38,7 +39,7 @@ export function TabletBar() {
           <Menu size={24} aria-hidden />
         </PressButton>
         <Logo />
-        <PressLink href={newEntryHref} className={styles.iconButtonPrimary} aria-label="New entry">
+        <PressLink href={newEntryHref} className={styles.iconButtonPrimary} aria-label="Add entry">
           <Plus size={24} aria-hidden />
         </PressLink>
       </header>
@@ -76,6 +77,23 @@ export function TabletBar() {
   );
 }
 
+function SignOutLink() {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      className={`${styles.drawerLink} ${styles.signOut}`}
+      onClick={async () => {
+        await signOut();
+        router.replace('/sign-in');
+      }}
+    >
+      <LogOut size={20} aria-hidden />
+      <span className="text-label">Sign out</span>
+    </button>
+  );
+}
+
 function DrawerLinks({ pathname }: { pathname: string }) {
   const groups = [{ label: '', items: [homeItem] }, ...navGroups, accountGroup];
   return (
@@ -95,6 +113,7 @@ function DrawerLinks({ pathname }: { pathname: string }) {
           </ul>
         </div>
       ))}
+      <SignOutLink />
     </div>
   );
 }

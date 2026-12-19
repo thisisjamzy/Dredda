@@ -1,0 +1,74 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 178 / 282;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  color: var(--color-on-card);
+  box-shadow: var(--shadow-2);
+}
+
+.brand {
+  background: var(--color-card-brand);
+}
+
+.dark {
+  background: var(--color-card-dark);
+}
+
+.gunmetal {
+  background: var(--color-card-gunmetal);
+}
+
+.light {
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+}
+
+.type {
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-body-sm);
+}
+
+.name {
+  font-size: var(--text-caption);
+  opacity: 0.8;
+}
+
+.pattern {
+  position: absolute;
+  top: 28%;
+  right: 12%;
+  width: 44%;
+  height: auto;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.light .pattern {
+  opacity: 0.15;
+  filter: grayscale(1);
+}
+
+.balance {
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-h4);
+  line-height: var(--leading-h4);
+  margin-bottom: var(--space-4);
+}
+
+.numberLabel {
+  font-size: var(--text-label-3);
+  letter-spacing: var(--tracking-label-3);
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.number {
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}

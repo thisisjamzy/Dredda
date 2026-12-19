@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { PlannedScreen } from '@/src/screens/Planned';
+import { HomeScreen } from '@/src/screens/Home';
 
 export const metadata: Metadata = { title: 'Home' };
 
 export default function HomePage() {
-  return <PlannedScreen title="Home" />;
+  return <HomeScreen />;
 }

@@ -90,6 +90,11 @@
   --color-chart-4: var(--mist-700);
   --color-chart-5: var(--color-success);
   --color-chart-grid: var(--color-border);
+  /* Parts of a whole (Home's "Where it went" pie), from the design's slices. */
+  --color-part-1: var(--red-300);
+  --color-part-2: var(--gunmetal-300);
+  --color-part-3: var(--red-200);
+  --color-part-4: var(--mist-400);
   --color-chart-label: var(--color-text-muted);
 
   /* The half-coin pattern. */

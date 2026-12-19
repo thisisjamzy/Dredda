@@ -1,0 +1,256 @@
+/* Home's layout. Sections sit in one grid; each breakpoint places them.
+   A band starts with a full-width pale strip (::before), and sections side
+   by side are split by a thin line. Phone first; tablet 640; web 1024. */
+
+.grid {
+  --band-gap: var(--space-10);
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    'header'
+    'balance'
+    'quick'
+    'next'
+    'wallets'
+    'spend'
+    'recent';
+  row-gap: var(--band-gap);
+  overflow-x: clip;
+}
+
+.grid > * {
+  min-width: 0;
+}
+
+.header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+}
+
+.greeting {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-h4);
+  line-height: var(--leading-h4);
+}
+
+.date {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.dateLong {
+  display: none;
+}
+
+.balance {
+  grid-area: balance;
+  margin-top: calc(-1 * var(--space-4));
+}
+
+.quick {
+  grid-area: quick;
+  margin-top: calc(-1 * var(--space-4));
+}
+
+.next {
+  grid-area: next;
+}
+
+.move {
+  grid-area: move;
+  display: none;
+}
+
+.wallets {
+  grid-area: wallets;
+}
+
+.spend {
+  grid-area: spend;
+}
+
+.calendar {
+  grid-area: calendar;
+  display: none;
+}
+
+.recent {
+  grid-area: recent;
+}
+
+.upcoming {
+  grid-area: upcoming;
+  display: none;
+}
+
+/* The pale strip that opens a band. */
+.next,
+.wallets,
+.spend,
+.recent {
+  position: relative;
+}
+
+.next::before,
+.wallets::before,
+.spend::before,
+.recent::before {
+  content: '';
+  position: absolute;
+  left: -100vw;
+  right: -100vw;
+  top: calc(-1 * var(--band-gap) / 2 - var(--space-1));
+  height: var(--space-2);
+  background: var(--color-bg-gap);
+}
+
+.loading {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.skeletonWide,
+.skeletonTall {
+  display: block;
+  border-radius: var(--radius-xl);
+  background: var(--color-tonal);
+}
+
+.skeletonWide {
+  height: 300px;
+}
+
+.skeletonTall {
+  height: 400px;
+}
+
+@media (min-width: 640px) {
+  .grid {
+    --band-gap: var(--space-12);
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'header header'
+      'balance move'
+      'quick quick'
+      'wallets wallets'
+      'spend calendar'
+      'recent recent'
+      'upcoming upcoming';
+    column-gap: var(--space-10);
+  }
+
+  .phoneOnly,
+  .avatar,
+  .next,
+  .dateShort {
+    display: none;
+  }
+
+  .dateLong {
+    display: inline;
+  }
+
+  .title {
+    font-size: var(--text-h2);
+    line-height: var(--leading-h2);
+    letter-spacing: var(--tracking-h2);
+  }
+
+  .balance {
+    margin-top: 0;
+  }
+
+  .quick {
+    margin-top: 0;
+  }
+
+  .move,
+  .calendar,
+  .upcoming {
+    display: block;
+    position: relative;
+  }
+
+  .move,
+  .calendar {
+    padding-left: calc(var(--space-10) / 2);
+    margin-left: calc(-1 * var(--space-10) / 2);
+    border-left: var(--border-thin) solid var(--color-border);
+  }
+
+  .next::before {
+    display: none;
+  }
+
+  .upcoming::before {
+    content: '';
+    position: absolute;
+    left: -100vw;
+    right: -100vw;
+    top: calc(-1 * var(--band-gap) / 2 - var(--space-1));
+    height: var(--space-2);
+    background: var(--color-bg-gap);
+  }
+
+  .loading {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-areas:
+      'header header header'
+      'balance wallets wallets'
+      'spend calendar move'
+      'recent recent upcoming';
+    column-gap: var(--space-12);
+  }
+
+  .title {
+    font-size: var(--text-h1);
+    line-height: var(--leading-h1);
+    letter-spacing: var(--tracking-h1);
+  }
+
+  .quick,
+  .wallets::before {
+    display: none;
+  }
+
+  .move,
+  .calendar,
+  .upcoming {
+    padding-left: calc(var(--space-12) / 2);
+    margin-left: calc(-1 * var(--space-12) / 2);
+    border-left: var(--border-thin) solid var(--color-border);
+  }
+
+  .move::before,
+  .upcoming::before {
+    display: none;
+  }
+
+  .header {
+    margin-bottom: calc(-1 * var(--space-4));
+  }
+}
