@@ -1,0 +1,10 @@
+.hold {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+}
+
+.mark {
+  width: var(--space-16);
+  height: auto;
+}

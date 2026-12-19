@@ -1,0 +1,122 @@
+/* Colour tokens, from the Semantic and Primitives collections in
+ * design/Dredda v1.3.figcraft. Components use the semantic names only,
+ * never the ramps and never a raw hex. Red is the brand: it never means an
+ * error. Problems are shown in black with an icon and words. */
+
+:root {
+  /* Ramps (primitives). */
+  --red-50: #fef2f3;
+  --red-100: #fde6e8;
+  --red-200: #fac4c9;
+  --red-300: #f3868f;
+  --red-400: #ee4a59;
+  --red-600: #c00318;
+  --red-700: #e9041e;
+  --red-800: #9e0214;
+  --red-900: #5c010b;
+  --ink-50: #e7e7e7;
+  --ink-100: #cfcfd0;
+  --ink-200: #9d9d9f;
+  --ink-300: #6a6b70;
+  --ink-400: #2e2e32;
+  --ink-500: #000000;
+  --ink-600: #08080a;
+  --mist-50: #f8f9f8;
+  --mist-100: #f2f2f0;
+  --mist-200: #e7eae9;
+  --mist-300: #dce0de;
+  --mist-400: #cdd2d0;
+  --mist-500: #bec5c2;
+  --mist-600: #98a09d;
+  --mist-700: #727976;
+  --gunmetal-300: #999da4;
+  --gunmetal-400: #6c7078;
+  --gunmetal-500: #373a3f;
+  --white: #ffffff;
+
+  /* Surfaces. */
+  --color-bg-page: var(--white);
+  --color-bg-surface: var(--mist-50);
+  --color-bg-canvas: var(--mist-100);
+  --color-bg-ivory: #faf9f6;
+  --color-bg-gap: var(--mist-100);
+
+  /* Text. */
+  --color-text-primary: var(--ink-500);
+  --color-text-muted: var(--ink-300);
+  --color-text-link: var(--red-700);
+  --color-text-on-dark: var(--white);
+
+  /* Lines. */
+  --color-border: var(--mist-400);
+  --color-border-subtle: var(--mist-200);
+
+  /* Actions: the main button is black, the accent is red. */
+  --color-action-primary: var(--ink-500);
+  --color-action-primary-hover: color-mix(in srgb, var(--ink-500) 86%, var(--white));
+  --color-action-on-primary: var(--white);
+  --color-accent: var(--red-700);
+  --color-accent-hover: color-mix(in srgb, var(--red-700) 80%, var(--ink-500));
+  --color-on-accent: var(--white);
+  --color-accent-subtle: var(--red-100);
+  --color-pin-empty: var(--mist-300);
+  /* Login: the pale card on a photo (tablet) and the photo's red fade. */
+  --color-auth-card: rgb(255 255 255 / 0.8);
+  --color-photo-fade-red: linear-gradient(180deg, transparent 45%, rgb(233 4 30 / 0.85) 85%, var(--red-700) 100%);
+  --color-photo-shade: linear-gradient(90deg, transparent 30%, rgb(0 0 0 / 0.55) 100%);
+  --color-tonal: color-mix(in srgb, var(--color-bg-surface) 93%, var(--color-text-primary));
+  --color-subtle-hover: color-mix(in srgb, var(--color-bg-page) 94%, var(--color-text-primary));
+  --color-nav-selected: color-mix(in srgb, var(--color-bg-page) 92%, var(--color-text-primary));
+  --color-focus: var(--red-700);
+
+  /* Status: always with an icon and words. */
+  --color-success: #1f7a4d;
+  --color-success-subtle: color-mix(in srgb, #1f7a4d 12%, transparent);
+  --color-warning: #8a5a00;
+  --color-warning-subtle: color-mix(in srgb, #8a5a00 14%, transparent);
+  --color-problem: var(--ink-500);
+  --color-problem-subtle: color-mix(in srgb, var(--ink-500) 12%, transparent);
+
+  /* Brand surfaces: the main Dredda card and the wallet cards. */
+  --color-card-brand: var(--red-700);
+  --color-card-dark: var(--ink-500);
+  --color-card-gunmetal: var(--gunmetal-500);
+  --color-on-card: var(--white);
+
+  /* Charts: the design file's chart variables (chart/1 to chart/5). */
+  --color-chart-1: var(--red-700);
+  --color-chart-2: var(--mist-500);
+  --color-chart-3: var(--ink-500);
+  --color-chart-4: var(--mist-700);
+  --color-chart-5: var(--color-success);
+  --color-chart-grid: var(--color-border);
+  --color-chart-label: var(--color-text-muted);
+
+  /* The half-coin pattern. */
+  --color-pattern: var(--mist-200);
+
+  /* Scrim behind pop-ups. */
+  --color-scrim: color-mix(in srgb, var(--ink-500) 40%, transparent);
+}
+
+/* Dark values exist in the design file, but no screen is designed in dark
+ * yet (handover 8). They are kept here, switched on by data-theme. */
+[data-theme='dark'] {
+  --color-bg-page: var(--ink-500);
+  --color-bg-surface: var(--gunmetal-500);
+  --color-bg-canvas: var(--ink-600);
+  --color-bg-ivory: var(--gunmetal-500);
+  --color-text-primary: var(--white);
+  --color-text-muted: var(--mist-500);
+  --color-text-link: var(--white);
+  --color-border: var(--gunmetal-400);
+  --color-accent: var(--white);
+  --color-on-accent: var(--ink-500);
+  --color-focus: var(--white);
+  --color-success: #5fc393;
+  --color-warning: #e3ac45;
+  --color-problem: var(--white);
+  --color-chart-1: var(--white);
+  --color-chart-3: var(--mist-700);
+  --color-chart-4: var(--gunmetal-400);
+}

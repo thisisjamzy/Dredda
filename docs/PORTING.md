@@ -1,0 +1,52 @@
+# What came from Dreda
+
+Ported on 19 December 2026 from `Documents/Projects/Dreda/Kraig`.
+
+## Method
+
+1. Took Dreda's money tests (list below) and followed their imports through Dreda's app to find every file they need: 95 files. 91 were copied as they are; 4 were cut or replaced by 2 smaller files (below). `src/core/` holds 93 files.
+2. Copied them into `src/core/`, keeping Dreda's folder tree, and changed `@/src/` to `@/src/core/` in imports.
+3. Copied the tests into `test/`, pointing at `src/core/`.
+4. Replaced every em dash in comments and test names (UK writing rule). Tests that check text has no long dashes now use `\u2014` escapes.
+
+## Tests ported (43 files, 399 tests, all passing)
+
+balanceAudit, basketMonthNote, basketPage, budgetFlow, debtInterest, debtRepayments, debtSchedule, debtStatement, debtWalletEffect, dismissals, exchangeDateTime, financeInsights, funding, homeDebt, incomeLineItems, incomeLines, incomeLinks, itemLife, keyCharts, listQuery, loanFunding, monthBudget, moneyPlanningMigration, moveFees, movePayment, notifications, occurrences, pickerGroups, pickerSource, planEngine, plannedTransfers, plans, recurrence, refClaims, refs, revertReconciliation, spendSplit, templates, transactionTime, walletFees, walletWindow, wallets, writeGuard.
+
+Three test fixtures gained `borrowed: false` (a field Dreda's `FinTx` requires; Dreda's type check never covered its tests) and one import lost its `.ts` ending.
+
+## Cut while porting
+
+| In Dreda | In Dredda | Why |
+|---|---|---|
+| `shared/import/taskList.ts` | `src/core/shared/import/cells.ts`, its generic cell, date and time parsing only | The rest is the task import |
+| `viewmodels/projects.ts` | `src/core/viewmodels/labelHues.ts`, the label hues only | Projects are time management |
+| `widgets/Debts/DebtRing.tsx` | Its `DebtRingState` type moved to `src/core/viewmodels/debt.ts` | The core never imports a widget |
+| `config/env.ts` calendar bridge URL | Removed | Calendars are out of scope |
+
+## Tests removed, to bring back with the screens
+
+These read Dreda's own screen files to check behaviour. Dredda's screens are new, so each one returns as a test against Dredda's screen when that screen is built:
+
+- Reconciling and clearing writes balance adjustments, and the reconciliation screen offers the clear (balanceAudit).
+- A wallet page lists every transaction and transfer on it, with the history filters (balanceAudit).
+- The debt statement PDF builds with the receipt fonts and logo (debtStatement). Needs Dredda's fonts and logo.
+- The category page always shows the split, filters by part and labels each row (spendSplit).
+- From walletWindow: reconciling for a window compares the ledger on its last day; a wallet has its own audit page; history lists can select and delete transactions; a transfer opens as a transfer from any link; rows swipe to edit and delete; a fully paid basket item can still take a payment, only a closed basket takes its items away; an item page shows Health above its summary.
+
+## Not ported yet
+
+- The rest of Dreda's money tests that test its page view models (basketPages, budgetPages, debtsPage and others), and moneyImport and importRunner (they still lean on task code). Port each with the screen that needs it.
+- Firestore rules, indexes and Cloud Functions (the PIN): with sign-in.
+- Live data hooks (`shared/firestore/hooks.ts`, `queries.ts`, `useFirebaseUser`): with the first screen that reads data.
+
+## Sign in and the PIN (19 December 2026)
+
+- Same Firebase project as Dreda (`.env.local`), so a Dreda account signs in to Dredda as is.
+- `ensureUserDoc` is ported unchanged (`src/entities/Session/api/ensureUserDoc.ts`), including the Unjustified wallet.
+- The PIN lives where Dreda kept it, `users/{uid}/private/pin` as `{ pinHash, updatedAt }` with bcrypt. Dreda's `setPin` and `verifyPin` Cloud Functions are not deployed (Spark plan) and its rules let the owner read and write that document, so Dredda hashes and checks in the browser (`src/entities/Session/api/pin.ts`), and caches the hash on the device for offline use.
+- Order of steps (`nextStep`, tested): signed in, then email confirmed, then a PIN, then unlocked. Five wrong PINs ask for the password again.
+- A password sign-in unlocks the session. The PIN is asked again on each new browser session or app launch (`sessionStorage`).
+- `users/{uid}` is written only after the email is confirmed, so "Wrong email? Change it" can delete the just-made account without leaving data behind.
+- `proxy.ts` redirects from a plain `dredda-signed-in` cookie, as Dreda did. It is not a security check; Firestore's rules are.
+- `/reset-password` handles Firebase's email links (`mode=resetPassword` and `mode=verifyEmail`). Firebase only sends people there once the email templates' action URL points to it. That setting is project-wide, so changing it changes Dreda's emails too.

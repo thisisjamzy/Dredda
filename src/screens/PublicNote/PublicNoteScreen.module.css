@@ -1,0 +1,6 @@
+.page {
+  display: grid;
+  gap: var(--space-6);
+  padding-block: var(--space-8) var(--space-16);
+  max-width: calc(720px + 2 * var(--page-margin));
+}

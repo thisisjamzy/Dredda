@@ -1,0 +1,1 @@
+export { useConfirmEmail } from './useConfirmEmail';

@@ -1,0 +1,42 @@
+/* Spacing, radii, sizes and elevation, from the Spacing & Size collection
+ * and the Elevation effect styles. */
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+
+  --border-thin: 1px;
+  --border-thick: 2px;
+  --border-focus: 3px;
+
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --icon-xl: 32px;
+
+  --control-sm: 32px;
+  --control-md: 40px;
+  --control-lg: 48px;
+  --touch-target: 44px;
+
+  --shadow-1: 0 2px 4px rgb(10 15 26 / 0.08);
+  --shadow-2: 0 4px 12px rgb(10 15 26 / 0.1);
+  --shadow-3: 0 12px 32px rgb(10 15 26 / 0.14);
+
+  --opacity-disabled: 0.4;
+}

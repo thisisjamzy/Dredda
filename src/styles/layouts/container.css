@@ -1,0 +1,8 @@
+/* The page container: content width and side margins for every size. */
+
+.container {
+  width: 100%;
+  max-width: calc(var(--content-max) + 2 * var(--page-margin));
+  margin-inline: auto;
+  padding-inline: var(--page-margin);
+}

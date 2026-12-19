@@ -1,0 +1,125 @@
+.anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.md {
+  height: var(--control-md);
+  padding-inline: var(--space-4) var(--space-5);
+  font-size: var(--text-label);
+}
+
+.lg {
+  height: calc(var(--control-lg) + var(--space-1));
+  padding-inline: var(--space-5) var(--space-6);
+  font-size: var(--text-body);
+}
+
+.dark {
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+}
+
+.light {
+  background: var(--color-bg-page);
+  color: var(--color-accent);
+}
+
+.block {
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .block {
+    width: auto;
+  }
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  width: min(var(--install-panel-width), calc(100vw - 2 * var(--page-margin)));
+  padding: var(--space-2);
+}
+
+.appRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.appRow > span:last-child {
+  display: grid;
+}
+
+.appIcon {
+  display: grid;
+  place-items: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border-radius: var(--radius-lg);
+  border: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.appName {
+  font-weight: var(--weight-semibold);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.primary,
+.secondary,
+.secondaryBlock {
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+}
+
+.primary {
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+}
+
+.secondary,
+.secondaryBlock {
+  background: var(--color-tonal);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.stepNumber {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--icon-xl);
+  height: var(--icon-xl);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}

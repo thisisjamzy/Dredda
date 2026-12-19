@@ -1,0 +1,644 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+:root {
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+  --space-4xl: 96px;
+
+  /* Width of the mobile app frame — the (mobile) route group and its
+     chrome (BottomNav) stay locked to this on wider viewports. */
+  --app-max-width: 480px;
+
+  /* Safe area — the device's real insets (notch, Dynamic Island, status
+     bar, home indicator, landscape side notch). Needs viewport-fit=cover
+     (app/layout.tsx's `viewport`); 0 on devices without one. Never
+     hardcode 44px/47px anywhere instead — read these. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* The one header rule every screen shares (ScreenHeader, AppHeader and
+     each screen's own sticky .header): the background runs up behind the
+     status bar, the content starts --header-gap below the inset, and the
+     content row is at least --header-min-height tall. Anything sticking
+     under a header (filter toolbars, chip rows, month selectors) uses
+     top: var(--header-height), never top: 0. */
+  --header-gap: 12px;
+  --header-min-height: 56px;
+  --header-pad-top: calc(var(--safe-top) + var(--header-gap));
+  --header-height: calc(var(--header-pad-top) + var(--header-min-height));
+  /* Header side padding — at least 8px clear of a landscape notch. */
+  --header-pad-left: max(var(--space-lg), calc(var(--safe-left) + var(--space-sm)));
+  --header-pad-right: max(var(--space-lg), calc(var(--safe-right) + var(--space-sm)));
+  /* Bottom bars (nav, sticky action bars, floating buttons). */
+  --bottom-bar-pad: calc(var(--safe-bottom) + 12px);
+  --tap-target: 44px;
+
+  /* Motion — strong custom curves; the built-in `ease`/`ease-out` are too
+     weak for deliberate UI motion. UI animations stay under 300ms. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-press: 160ms;
+  --duration-popover: 150ms;
+  --duration-morph: 250ms;
+
+  /* Microinteractions (19 Dec 2026). Hover and focus use the snap curve at
+     150 to 200ms; state changes (indicators, switches, check marks) use
+     --spring, a spring with stiffness 400 and damping 25 sampled into
+     linear() (8% overshoot, settles in about 480ms). */
+  --ease-snap: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-hover: 160ms;
+  --duration-focus: 180ms;
+  --duration-exit: 140ms;
+  --spring: linear(0, 0.071, 0.234, 0.431, 0.623, 0.787, 0.913, 1, 1.052, 1.076, 1.081, 1.073, 1.059, 1.043, 1.028, 1.015, 1.005, 0.999, 0.995, 0.994, 0.994, 0.994, 0.996, 0.997, 1);
+  --duration-spring: 480ms;
+  --stagger-step: 40ms;
+}
+
+/* The Dreda design system (Design-System/Dreda.figcraft, generated into
+   Design-System/tokens.css), at every width: mirrored in
+   src/styles/tokens/styleGuide.ts (change both together). Three layers:
+   `--sg-*` primitives, the design's semantic roles, then the app's own
+   variables pointed at those roles (BUILD-KIT section 3). Screens read the
+   app variables (--color-*, --ink-*, --money-*) and the status, money and
+   data sets; they never read `--sg-*`. Light only. */
+:root,
+[data-theme='light'],
+[data-theme='dark'] {
+  color-scheme: light;
+
+  /* Primitives */
+  --sg-primary: #553199;
+  --sg-primary-hover: #45277d;
+  --sg-primary-dark: #342066;
+  --sg-primary-light: #f4f0fb;
+  --sg-primary-muted: #d3c4ef;
+  --sg-primary-tint: #e9e1f7;
+  --sg-primary-ink: #170e30;
+  --sg-focus: #7049ba;
+  --sg-accent: #d3fc72;
+  --sg-accent-hover: #bdef45;
+  --sg-accent-subtle: #f4fed3;
+  --sg-accent-fg: #4a6717;
+  --sg-accent-on: #203008;
+  --sg-neutral-0: #ffffff;
+  --sg-neutral-50: #f9fafb;
+  --sg-neutral-100: #f3f4f6;
+  --sg-neutral-200: #e5e7eb;
+  --sg-neutral-300: #d1d5db;
+  --sg-neutral-400: #9ca3af;
+  --sg-neutral-500: #6b7280;
+  --sg-neutral-600: #4b5563;
+  --sg-neutral-700: #374151;
+  --sg-neutral-800: #1f2937;
+  --sg-neutral-900: #111827;
+  --sg-neutral-950: #0b0f19;
+  --sg-destructive: #c62828;
+  --sg-success-fg: #047857;
+  --sg-success-bg: #ecfdf5;
+  --sg-success-border: #a7f3d0;
+  --sg-warning-fg: #b45309;
+  --sg-warning-bg: #fffbeb;
+  --sg-warning-border: #fde68a;
+  --sg-warning-solid: #f59e0b;
+  --sg-danger-fg: #a11f1f;
+  --sg-danger-bg: #fef2f2;
+  --sg-danger-border: #fecaca;
+  --sg-info-fg: #1d4ed8;
+  --sg-info-bg: #eff6ff;
+  --sg-info-border: #bfdbfe;
+  --sg-info-solid: #2563eb;
+  --sg-expense-fg: #be123c;
+  --sg-expense-bg: #fff1f2;
+  --sg-savings-fg: #0f766e;
+  --sg-savings-bg: #f0fdfa;
+  --sg-debt-fg: #c2410c;
+  --sg-debt-bg: #fff7ed;
+  --sg-data-1: #553199;
+  --sg-data-2: #0d9488;
+  --sg-data-3: #ea580c;
+  --sg-data-4: #3b82f6;
+  --sg-data-5: #f43f5e;
+  --sg-data-6: #5d8215;
+  --sg-data-7: #9070d0;
+  --sg-data-forecast: #b49be2;
+  --sg-data-positive: #10b981;
+
+  /* Label hues (Dreda v1.0 `color/label/*`, Light): project and area
+     colour, tags, calendar blocks, type pills, avatars, tinted cards. */
+  --sg-label-purple-bg: #e9e1f7;
+  --sg-label-purple-border: #b49be2;
+  --sg-label-purple-fg: #342066;
+  --sg-label-purple-solid: #553199;
+  --sg-label-blue-bg: #dbeafe;
+  --sg-label-blue-border: #93c5fd;
+  --sg-label-blue-fg: #1e40af;
+  --sg-label-blue-solid: #2563eb;
+  --sg-label-teal-bg: #ccfbf1;
+  --sg-label-teal-border: #5eead4;
+  --sg-label-teal-fg: #115e59;
+  --sg-label-teal-solid: #0f766e;
+  --sg-label-green-bg: #d1fae5;
+  --sg-label-green-border: #6ee7b7;
+  --sg-label-green-fg: #065f46;
+  --sg-label-green-solid: #047857;
+  --sg-label-lime-bg: #f4fed3;
+  --sg-label-lime-border: #d3fc72;
+  --sg-label-lime-fg: #4a6717;
+  --sg-label-lime-solid: #5d8215;
+  --sg-label-amber-bg: #fef3c7;
+  --sg-label-amber-border: #fcd34d;
+  --sg-label-amber-fg: #92400e;
+  --sg-label-amber-solid: #b45309;
+  --sg-label-orange-bg: #ffedd5;
+  --sg-label-orange-border: #fdba74;
+  --sg-label-orange-fg: #9a3412;
+  --sg-label-orange-solid: #c2410c;
+  --sg-label-rose-bg: #ffe4e6;
+  --sg-label-rose-border: #fda4af;
+  --sg-label-rose-fg: #9f1239;
+  --sg-label-rose-solid: #e11d48;
+  --sg-label-grey-bg: #f3f4f6;
+  --sg-label-grey-border: #d1d5db;
+  --sg-label-grey-fg: #1f2937;
+  --sg-label-grey-solid: #4b5563;
+  --sg-tonal: #eeeaf5;
+  --sg-tonal-hover: #e0daed;
+  --font-family-mono: var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, monospace;
+  --sg-button-sm: 36px;
+  --sg-button-md: 44px;
+  --sg-button-lg: 56px;
+  --space-12: 12px;
+
+  /* Type: Bricolage Grotesque headings, Figtree body, the Web scale
+     (small 14, body 16, body-large 18, h3 22, h2 28, h1 36, display 48). */
+  --font-family-body: var(--font-figtree), 'Figtree', system-ui, sans-serif;
+  --font-family-heading: var(--font-bricolage), 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.375rem;
+  --font-size-2xl: 1.75rem;
+  --font-size-3xl: 2.25rem;
+  --font-size-display: 3rem;
+
+  /* Corners: 5, 10, 20 and pills (the app's scale; the design's matches
+     within a step). Cards in the design use 14 and 16. */
+  --radius-sm: 5px;
+  --radius-md: 10px;
+  --radius-card: 16px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+  --shadow-hairline: 0 1px 2px rgba(17, 24, 39, 0.06), 0 1px 3px rgba(17, 24, 39, 0.04);
+  --shadow-raised: 0 1px 2px rgba(17, 24, 39, 0.06), 0 8px 24px rgba(17, 24, 39, 0.06);
+  --shadow-popover: 0 12px 40px rgba(17, 24, 39, 0.16);
+
+  /* Semantic roles (the design's names) */
+  --color-bg-page: var(--sg-neutral-50);
+  --color-bg-surface: var(--sg-neutral-0);
+  --color-bg-sunken: var(--sg-neutral-100);
+  --color-bg-hover: var(--sg-neutral-100);
+  --color-bg-pressed: var(--sg-neutral-200);
+  --color-bg-selected: var(--sg-primary-light);
+  --color-bg-inverse: var(--sg-neutral-900);
+  --color-bg-overlay: rgba(17, 24, 39, 0.48);
+  --color-text-tertiary: var(--sg-neutral-500);
+  --color-text-disabled: var(--sg-neutral-400);
+  --color-text-inverse: var(--sg-neutral-0);
+  --color-border-subtle: var(--sg-neutral-100);
+  --color-border-default: var(--sg-neutral-200);
+  --color-border-strong: var(--sg-neutral-300);
+  --color-border-focus: var(--sg-focus);
+  --color-brand-default: var(--sg-primary);
+  --color-brand-hover: var(--sg-primary-hover);
+  --color-brand-pressed: var(--sg-primary-dark);
+  --color-brand-subtle: var(--sg-primary-light);
+  --color-brand-subtle-fg: var(--sg-primary-hover);
+  --color-brand-on: var(--sg-neutral-0);
+  --color-accent-default: var(--sg-accent);
+  --color-accent-hover: var(--sg-accent-hover);
+  --color-accent-subtle: var(--sg-accent-subtle);
+  --color-accent-fg: var(--sg-accent-fg);
+  --color-accent-on: var(--sg-accent-on);
+
+  /* Status */
+  --color-status-success-fg: var(--sg-success-fg);
+  --color-status-success-bg: var(--sg-success-bg);
+  --color-status-success-border: var(--sg-success-border);
+  --color-status-success-solid: var(--sg-success-fg);
+  --color-status-success-on: var(--sg-neutral-0);
+  --color-status-warning-fg: var(--sg-warning-fg);
+  --color-status-warning-bg: var(--sg-warning-bg);
+  --color-status-warning-border: var(--sg-warning-border);
+  --color-status-warning-solid: var(--sg-warning-solid);
+  --color-status-warning-on: var(--sg-neutral-950);
+  --color-status-danger-fg: var(--sg-danger-fg);
+  --color-status-danger-bg: var(--sg-danger-bg);
+  --color-status-danger-border: var(--sg-danger-border);
+  --color-status-danger-solid: var(--sg-destructive);
+  --color-status-danger-on: var(--sg-neutral-0);
+  --color-status-info-fg: var(--sg-info-fg);
+  --color-status-info-bg: var(--sg-info-bg);
+  --color-status-info-border: var(--sg-info-border);
+  --color-status-info-solid: var(--sg-info-solid);
+  --color-status-info-on: var(--sg-neutral-0);
+
+  /* Money, one pair per flow type */
+  --color-money-income-fg: var(--sg-success-fg);
+
+  /* Wallet card tones (Dreda.figcraft `Wallet card`, Card collection). */
+  --color-card-purple-bg: var(--sg-primary-dark);
+  --color-card-purple-decor: var(--sg-primary);
+  --color-card-purple-fg: var(--sg-neutral-0);
+  --color-card-purple-muted: var(--sg-primary-muted);
+  --color-card-lilac-bg: var(--sg-primary-tint);
+  --color-card-lilac-decor: var(--sg-primary-muted);
+  --color-card-lilac-fg: var(--sg-primary-ink);
+  --color-card-lilac-muted: var(--sg-primary-hover);
+  --color-card-ink-bg: var(--sg-neutral-800);
+  --color-card-ink-decor: var(--sg-neutral-600);
+  --color-card-ink-fg: var(--sg-neutral-0);
+  --color-card-ink-muted: var(--sg-neutral-300);
+  --color-card-lime-bg: var(--sg-accent);
+  --color-card-lime-decor: var(--sg-accent-hover);
+  --color-card-lime-fg: var(--sg-accent-on);
+  --color-card-lime-muted: var(--sg-accent-fg);
+  --color-money-income-bg: var(--sg-success-bg);
+  --color-money-expense-fg: var(--sg-expense-fg);
+  --color-money-expense-bg: var(--sg-expense-bg);
+  --color-money-savings-fg: var(--sg-savings-fg);
+  --color-money-savings-bg: var(--sg-savings-bg);
+  --color-money-debt-fg: var(--sg-debt-fg);
+  --color-money-debt-bg: var(--sg-debt-bg);
+  --color-money-transfer-fg: var(--sg-neutral-600);
+  --color-money-transfer-bg: var(--sg-neutral-100);
+
+  /* Data */
+  --color-data-categorical-1: var(--sg-data-1);
+  --color-data-categorical-2: var(--sg-data-2);
+  --color-data-categorical-3: var(--sg-data-3);
+  --color-data-categorical-4: var(--sg-data-4);
+  --color-data-categorical-5: var(--sg-data-5);
+  --color-data-categorical-6: var(--sg-data-6);
+  --color-data-categorical-7: var(--sg-data-7);
+  --color-data-categorical-8: var(--sg-neutral-500);
+  --color-data-actual: var(--sg-primary);
+  --color-data-plan: var(--sg-neutral-300);
+  --color-data-forecast: var(--sg-data-forecast);
+  --color-data-positive: var(--sg-data-positive);
+  --color-data-negative: var(--sg-data-5);
+  /* Cash flow money out (owner, 24 Nov 2026): the rose label solid. */
+  --color-flow-out: var(--sg-label-rose-solid);
+  --color-data-grid: var(--sg-neutral-100);
+  --color-data-axis: var(--sg-neutral-500);
+  --color-data-reference: var(--sg-neutral-900);
+
+  /* The app's variables, pointed at the roles above */
+  --color-page: var(--color-bg-page);
+  --color-background: var(--color-bg-surface);
+  --color-surface: var(--color-bg-sunken);
+  --color-text-primary: var(--sg-neutral-900);
+  --color-text-secondary: var(--sg-neutral-600);
+  --color-primary: var(--color-brand-default);
+  --color-link: var(--color-brand-default);
+  --color-primary-hover: var(--color-brand-hover);
+  --color-accent: var(--color-accent-default);
+  --color-border: var(--color-border-default);
+  --color-success: var(--color-status-success-solid);
+  --color-danger: var(--color-status-danger-solid);
+  --color-warning: var(--color-status-warning-solid);
+
+  --color-brand: var(--color-brand-default);
+  --color-brand-strong: var(--color-brand-hover);
+  --color-brand-soft: var(--color-brand-subtle);
+  --color-brand-tint: var(--color-brand-subtle);
+
+  /* Dark surfaces (hero and total cards, the nav pill): the inverse. */
+  --ink-bg: var(--color-bg-inverse);
+  --ink-surface: var(--sg-neutral-800);
+  --ink-border: var(--sg-neutral-700);
+  --ink-text: var(--color-text-inverse);
+  --ink-text-secondary: var(--sg-neutral-300);
+
+  --money-blue: var(--color-money-transfer-fg);
+  --money-blue-soft: var(--color-brand-subtle);
+  --money-red: var(--color-money-expense-fg);
+  --money-lime: var(--color-accent-default);
+  --money-tint-blue: var(--color-brand-subtle);
+  --money-tint-yellow: var(--color-accent-subtle);
+  --money-ink: var(--color-text-primary);
+
+  /* Labels (BUILD-KIT v1.0 section 3): tinted bg with same-hue fg, the
+     border, and the solid for bars, dots and block edges. */
+  --label-purple-bg: var(--sg-label-purple-bg);
+  --label-purple-border: var(--sg-label-purple-border);
+  --label-purple-fg: var(--sg-label-purple-fg);
+  --label-purple-solid: var(--sg-label-purple-solid);
+  --label-blue-bg: var(--sg-label-blue-bg);
+  --label-blue-border: var(--sg-label-blue-border);
+  --label-blue-fg: var(--sg-label-blue-fg);
+  --label-blue-solid: var(--sg-label-blue-solid);
+  --label-teal-bg: var(--sg-label-teal-bg);
+  --label-teal-border: var(--sg-label-teal-border);
+  --label-teal-fg: var(--sg-label-teal-fg);
+  --label-teal-solid: var(--sg-label-teal-solid);
+  --label-green-bg: var(--sg-label-green-bg);
+  --label-green-border: var(--sg-label-green-border);
+  --label-green-fg: var(--sg-label-green-fg);
+  --label-green-solid: var(--sg-label-green-solid);
+  --label-lime-bg: var(--sg-label-lime-bg);
+  --label-lime-border: var(--sg-label-lime-border);
+  --label-lime-fg: var(--sg-label-lime-fg);
+  --label-lime-solid: var(--sg-label-lime-solid);
+  --label-amber-bg: var(--sg-label-amber-bg);
+  --label-amber-border: var(--sg-label-amber-border);
+  --label-amber-fg: var(--sg-label-amber-fg);
+  --label-amber-solid: var(--sg-label-amber-solid);
+  --label-orange-bg: var(--sg-label-orange-bg);
+  --label-orange-border: var(--sg-label-orange-border);
+  --label-orange-fg: var(--sg-label-orange-fg);
+  --label-orange-solid: var(--sg-label-orange-solid);
+  --label-rose-bg: var(--sg-label-rose-bg);
+  --label-rose-border: var(--sg-label-rose-border);
+  --label-rose-fg: var(--sg-label-rose-fg);
+  --label-rose-solid: var(--sg-label-rose-solid);
+  --label-grey-bg: var(--sg-label-grey-bg);
+  --label-grey-border: var(--sg-label-grey-border);
+  --label-grey-fg: var(--sg-label-grey-fg);
+  --label-grey-solid: var(--sg-label-grey-solid);
+
+  /* Tonal buttons (Plan my day, Block time, Nudge all). */
+  --color-tonal: var(--sg-tonal);
+  --color-tonal-hover: var(--sg-tonal-hover);
+  --color-on-tonal: var(--color-brand-default);
+
+  /* Phone menu sheet (money planning brief, rev 4, 1.2): the dark sheet,
+     its tiles and chips, its scrim, the light text on it and the lime mark
+     of the current place. */
+  --menu-sheet-bg: var(--sg-neutral-900);
+  --menu-tile-bg: var(--sg-neutral-800);
+  --menu-scrim: color-mix(in srgb, var(--sg-neutral-900) 50%, transparent);
+  --menu-text: var(--sg-neutral-0);
+  --menu-text-muted: color-mix(in srgb, var(--sg-neutral-0) 60%, transparent);
+  --menu-text-faint: color-mix(in srgb, var(--sg-neutral-0) 50%, transparent);
+  --menu-row-current: color-mix(in srgb, var(--sg-neutral-0) 8%, transparent);
+  --menu-current: var(--sg-accent);
+  /* Budget card split bar (rev 4, 1.4): parts by size, then what is left. */
+  --chart-neutral-1: var(--sg-neutral-900);
+  --chart-neutral-2: var(--sg-neutral-500);
+  --chart-neutral-3: var(--sg-neutral-300);
+  --chart-neutral-4: var(--sg-neutral-200);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* html itself (not just body) so iOS Safari's rubber-band overscroll past
+   the top/bottom edge, which paints the viewport background, matches the
+   page. */
+html {
+  background: var(--color-page);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-family-body);
+  background: var(--color-page);
+  color: var(--color-text-primary);
+}
+
+/* Scrolling stays enabled everywhere; the scrollbar itself never renders. */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Insights' "Share summary" prints just the page — not the app's fixed
+   header and bottom nav around it. */
+@media print {
+  body:has([data-print-page='insights']) nav,
+  body:has([data-print-page='insights']) header {
+    display: none !important;
+  }
+}
+
+/* Printing an app page (the browser's Print, "Export as PDF" in the top
+   bar, Print on the phone's Baskets list): always light, dark ink on
+   white, whatever the screen theme (brief 2 Dec 2026). Printers drop
+   background fills by default, so text that sits on a fill on screen
+   (purple and ink cards, the brand button, chips) would print white on
+   white: every text, surface and border role is pinned to its light value
+   and every "on a fill" text role to ink. Raw values on purpose: print
+   must not depend on the theme. Secondary text is #4b5563 (7.6:1 on
+   white), tertiary #6b7280 (4.8:1). The budget snapshot
+   (widgets/Receipt) is paper already and keeps its own rules. */
+@media print {
+  :root,
+  [data-theme] {
+    color-scheme: light;
+    --color-bg-page: #ffffff;
+    --color-bg-surface: #ffffff;
+    --color-bg-sunken: #ffffff;
+    --color-bg-hover: #ffffff;
+    --color-bg-pressed: #ffffff;
+    --color-bg-selected: #ffffff;
+    --color-bg-inverse: #ffffff;
+    --color-page: #ffffff;
+    --color-background: #ffffff;
+    --color-surface: #ffffff;
+    --color-text-primary: #111827;
+    --color-text-secondary: #4b5563;
+    --color-text-tertiary: #6b7280;
+    --color-text-disabled: #6b7280;
+    --color-text-inverse: #111827;
+    --color-border-subtle: #d1d5db;
+    --color-border-default: #d1d5db;
+    --color-border-strong: #9ca3af;
+    --color-border: #d1d5db;
+    --color-brand-on: #111827;
+    --color-accent-on: #111827;
+    --color-status-success-on: #111827;
+    --color-status-warning-on: #111827;
+    --color-status-danger-on: #111827;
+    --color-status-info-on: #111827;
+    --color-card-purple-bg: #ffffff;
+    --color-card-purple-fg: #111827;
+    --color-card-purple-muted: #4b5563;
+    --color-card-lilac-bg: #ffffff;
+    --color-card-lilac-fg: #111827;
+    --color-card-lilac-muted: #4b5563;
+    --color-card-ink-bg: #ffffff;
+    --color-card-ink-fg: #111827;
+    --color-card-ink-muted: #4b5563;
+    --color-card-lime-bg: #ffffff;
+    --color-card-lime-fg: #111827;
+    --color-card-lime-muted: #4b5563;
+    --ink-bg: #ffffff;
+    --ink-surface: #ffffff;
+    --ink-border: #d1d5db;
+    --ink-text: #111827;
+    --ink-text-secondary: #4b5563;
+    --money-ink: #111827;
+    /* Over plan: dark red, readable in black and white too (the word
+       "over" goes with it). */
+    --color-money-expense-fg: #9f1239;
+    --money-red: #9f1239;
+    --color-status-danger-fg: #991b1b;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  /* Nothing carries meaning through a fill on paper: fills go, and a
+     filled box keeps its shape as a 1px outline. Text that a CSS module
+     set to white for a fill turns to ink. The budget snapshot is exempt. */
+  body *:not([data-receipt-print], [data-receipt-print] *) {
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  body *:not([data-receipt-print], [data-receipt-print] *):where([style*='color: #fff'], [style*='color: white'], [style*='color: rgb(255, 255, 255)']) {
+    color: #111827 !important;
+  }
+}
+
+/* ==== Microinteractions (19 Dec 2026) ====
+   Zero specificity (:where), so any CSS module that sets its own
+   transition, scale or animation still wins. Inline links are untouched:
+   transforms do not apply to inline boxes. Add data-no-press to opt an
+   element out of the press (rows you drag, for example). */
+:where(button, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='menuitem'], a[href], summary) {
+  transition:
+    background-color var(--duration-hover) var(--ease-snap),
+    color var(--duration-hover) var(--ease-snap),
+    border-color var(--duration-hover) var(--ease-snap),
+    box-shadow var(--duration-hover) var(--ease-snap),
+    opacity var(--duration-hover) var(--ease-snap),
+    scale var(--duration-press) var(--ease-snap),
+    translate var(--duration-hover) var(--ease-snap);
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='menuitem'], a[href], summary):where(:active:not(:disabled, [aria-disabled='true'], [data-no-press])) {
+  scale: 0.97;
+}
+
+/* Focus rings grow out from the edge instead of snapping on. */
+:where(button, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='menuitem'], a[href], summary, input, select, textarea):focus-visible {
+  animation: motion-focus-ring var(--duration-focus) var(--ease-snap);
+}
+
+@keyframes motion-focus-ring {
+  from {
+    outline-offset: 0;
+    outline-color: transparent;
+  }
+}
+
+/* Tappable cards: add data-lift to lift 2px on hover (pointer devices). */
+@media (hover: hover) and (pointer: fine) {
+  :where([data-lift]):hover:not(:disabled) {
+    translate: 0 -2px;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--sg-neutral-900) 10%, transparent);
+  }
+}
+
+/* Lists: data-motion='stagger' on the list fades its rows in one after
+   another, 40ms apart (the first 12; later rows come with the 12th). */
+:where([data-motion='stagger']) > * {
+  animation: motion-item-in 220ms var(--ease-snap) backwards;
+}
+:where([data-motion='stagger']) > :nth-child(2) { animation-delay: calc(var(--stagger-step) * 1); }
+:where([data-motion='stagger']) > :nth-child(3) { animation-delay: calc(var(--stagger-step) * 2); }
+:where([data-motion='stagger']) > :nth-child(4) { animation-delay: calc(var(--stagger-step) * 3); }
+:where([data-motion='stagger']) > :nth-child(5) { animation-delay: calc(var(--stagger-step) * 4); }
+:where([data-motion='stagger']) > :nth-child(6) { animation-delay: calc(var(--stagger-step) * 5); }
+:where([data-motion='stagger']) > :nth-child(7) { animation-delay: calc(var(--stagger-step) * 6); }
+:where([data-motion='stagger']) > :nth-child(8) { animation-delay: calc(var(--stagger-step) * 7); }
+:where([data-motion='stagger']) > :nth-child(9) { animation-delay: calc(var(--stagger-step) * 8); }
+:where([data-motion='stagger']) > :nth-child(10) { animation-delay: calc(var(--stagger-step) * 9); }
+:where([data-motion='stagger']) > :nth-child(11) { animation-delay: calc(var(--stagger-step) * 10); }
+:where([data-motion='stagger']) > :nth-child(n + 12) { animation-delay: calc(var(--stagger-step) * 11); }
+
+/* Shared keyframes, used by the widgets. */
+@keyframes motion-item-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-shake {
+  0% { translate: -6px 0; }
+  25% { translate: 6px 0; }
+  50% { translate: -4px 0; }
+  75% { translate: 4px 0; }
+  100% { translate: 0 0; }
+}
+
+/* An error line opening: its row grows from 0 so nothing below jumps. */
+@keyframes motion-reveal {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@keyframes motion-pop {
+  0% {
+    scale: 0.4;
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+/* Reduced motion: no movement anywhere. Colour changes still happen, at
+   once. Spinners keep their own still fallback. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  :where(button, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='menuitem'], a[href], summary):active {
+    scale: none;
+  }
+
+  :where([data-lift]):hover {
+    translate: none;
+  }
+}

@@ -1,0 +1,326 @@
+/* Which navigation shows. Mobile under 640, tablet 640 to 1023, web from 1024. */
+.mobileOnly {
+  display: block;
+}
+
+.tabletOnly,
+.desktopOnly {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .mobileOnly {
+    display: none;
+  }
+
+  .tabletOnly {
+    display: flex;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tabletOnly {
+    display: none;
+  }
+
+  .desktopOnly {
+    display: block;
+  }
+}
+
+.shell {
+  min-height: 100dvh;
+}
+
+.main {
+  padding-block: var(--space-6) calc(var(--bottom-bar-height) + var(--space-6) + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .main {
+    padding-block: var(--space-8) var(--space-12);
+  }
+}
+
+@media (min-width: 1024px) {
+  .main {
+    padding-block: var(--space-10) var(--space-16);
+  }
+}
+
+.skipLink {
+  position: absolute;
+  left: var(--space-4);
+  top: calc(-1 * var(--space-16));
+  z-index: var(--z-drawer);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+  border-radius: var(--radius-full);
+}
+
+.skipLink:focus-visible {
+  top: var(--space-4);
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.anchor {
+  position: relative;
+}
+
+/* Buttons. */
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding-inline: var(--space-4) var(--space-5);
+  border-radius: var(--radius-full);
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-label);
+}
+
+.iconButton,
+.iconButtonPrimary,
+.avatarButton {
+  display: inline-grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-full);
+}
+
+.iconButtonPrimary {
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+}
+
+.avatarButton {
+  background: var(--color-bg-surface);
+  border: var(--border-thin) solid var(--color-border-subtle);
+}
+
+/* Web nav bar. */
+.navBar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-bar);
+  background: var(--color-bg-page);
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.navInner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: var(--nav-bar-height);
+  max-width: calc(var(--content-max) + 2 * var(--page-margin));
+  margin-inline: auto;
+  padding-inline: var(--page-margin);
+}
+
+.navItems {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1;
+}
+
+.navActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.navTab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-md);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-full);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+}
+
+.navLabel {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.navHighlight {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-nav-selected);
+}
+
+/* Menu contents (web menus and account). */
+.menuList {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.menuLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+@media (hover: hover) {
+  .menuLink:hover {
+    background: var(--color-subtle-hover);
+  }
+
+  .drawerLink:hover {
+    background: var(--color-subtle-hover);
+  }
+}
+
+.menuIcon {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.menuText {
+  display: grid;
+}
+
+/* Tablet top bar and drawer. */
+.topBar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-bar);
+  align-items: center;
+  justify-content: space-between;
+  height: var(--top-bar-height);
+  padding-inline: var(--page-margin);
+  background: var(--color-bg-page);
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer);
+  background: var(--color-scrim);
+}
+
+.drawer {
+  position: fixed;
+  inset-block: 0;
+  left: 0;
+  z-index: var(--z-drawer);
+  flex-direction: column;
+  width: var(--drawer-width);
+  max-width: 85vw;
+  padding: var(--space-4) var(--space-4) var(--space-8);
+  overflow-y: auto;
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-3);
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--space-3) 0;
+  margin-bottom: var(--space-4);
+}
+
+.drawerGroups {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.drawerGroupLabel {
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+.drawerLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.drawerLink[aria-current='page'] {
+  background: var(--color-nav-selected);
+}
+
+/* Mobile bottom bar: flush to the bottom edge, never floating. */
+.bottomBar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--z-bar);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-bg-page);
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.bottomItems {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  height: var(--bottom-bar-height);
+}
+
+.bottomItems > li {
+  display: grid;
+  place-items: center;
+}
+
+.bottomTab {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: var(--space-16);
+  padding: var(--space-2) var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.bottomTab[aria-current='page'] {
+  color: var(--color-text-primary);
+}
+
+.bottomHighlight {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-nav-selected);
+}
+
+.bottomIcon,
+.bottomLabel {
+  position: relative;
+}
+
+.plusButton {
+  display: grid;
+  place-items: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border-radius: var(--radius-full);
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+}

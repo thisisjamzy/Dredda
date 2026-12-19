@@ -1,0 +1,58 @@
+/* Type tokens, from the Typography collection. Sora SemiBold for headings
+ * and amounts, Inter for everything else. Sizes are mobile first; the
+ * desktop sizes switch on from the laptop breakpoint (1024). */
+
+:root {
+  --font-display: var(--font-sora), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --text-h1: 32px;
+  --leading-h1: 35px;
+  --tracking-h1: -0.48px;
+  --text-h2: 28px;
+  --leading-h2: 32px;
+  --tracking-h2: -0.28px;
+  --text-h3: 24px;
+  --leading-h3: 29px;
+  --tracking-h3: -0.24px;
+  --text-h4: 20px;
+  --leading-h4: 25px;
+  --text-lead: 18px;
+  --leading-lead: 26px;
+  --text-body: 16px;
+  --leading-body: 24px;
+  --text-body-sm: 14px;
+  --leading-body-sm: 21px;
+  --text-label: 14px;
+  --leading-label: 18px;
+  --tracking-label: 0.14px;
+  --text-caption: 12px;
+  --leading-caption: 17px;
+  --tracking-caption: 0.24px;
+  --text-label-3: 10px;
+  --leading-label-3: 14px;
+  --tracking-label-3: 0.3px;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --text-h1: 48px;
+    --leading-h1: 53px;
+    --tracking-h1: -0.72px;
+    --text-h2: 36px;
+    --leading-h2: 41px;
+    --tracking-h2: -0.36px;
+    --text-h3: 28px;
+    --leading-h3: 34px;
+    --tracking-h3: -0.28px;
+    --text-h4: 22px;
+    --leading-h4: 28px;
+    --text-lead: 20px;
+    --leading-lead: 29px;
+  }
+}

@@ -1,0 +1,67 @@
+/* Page layout. The design's frames: mobile 390 (content from 24, 342
+ * wide), tablet 834 (from 40, 754 wide), desktop 1440 (from 64, 1312
+ * wide). The screens win over the file's layout variables (handover 8).
+ *
+ * Breakpoints are fixed numbers, because CSS cannot read a variable in a
+ * media query: tablet from 640, laptop from 1024, desktop from 1280, large
+ * desktop from 1536. src/shared/config/breakpoints.ts holds the same
+ * numbers for code. */
+
+:root {
+  --page-margin: var(--space-6);
+  --content-max: 1312px;
+  --summary-column: 400px;
+  --nav-bar-height: 72px;
+  --top-bar-height: 64px;
+  --bottom-bar-height: 72px;
+  --drawer-width: 320px;
+  --menu-width: 280px;
+  --install-panel-width: 336px;
+  --z-bar: 20;
+  --z-menu: 30;
+  --z-drawer: 40;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --page-margin: var(--space-10);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --page-margin: var(--space-16);
+  }
+}
+
+/* The landing page's measures, from the Landing frames. */
+:root {
+  --landing-nav-height: 64px;
+  --landing-section-pad: var(--space-12);
+  --landing-photo-radius: 24px;
+  --landing-card-radius: 20px;
+  --landing-display: 40px;
+  --landing-display-leading: 42px;
+  --landing-display-tracking: -0.8px;
+  --landing-band-height: 420px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --landing-nav-height: 72px;
+    --landing-section-pad: var(--space-16);
+    --landing-display: 64px;
+    --landing-display-leading: 67px;
+    --landing-display-tracking: -1.28px;
+    --landing-band-height: 480px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --landing-nav-height: 84px;
+    --landing-section-pad: 72px;
+    --landing-photo-radius: 28px;
+    --landing-band-height: 560px;
+  }
+}

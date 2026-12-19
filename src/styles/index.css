@@ -1,0 +1,8 @@
+/* The single entry for every global style. Imported once, in app/layout.tsx. */
+@import './tokens/colors.css';
+@import './tokens/typography.css';
+@import './tokens/spacing.css';
+@import './tokens/layout.css';
+@import './base/reset.css';
+@import './base/elements.css';
+@import './layouts/container.css';

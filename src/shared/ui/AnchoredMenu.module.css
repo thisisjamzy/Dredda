@@ -1,0 +1,21 @@
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  z-index: var(--z-menu);
+  min-width: var(--menu-width);
+  padding: var(--space-2);
+  background: var(--color-bg-page);
+  border: var(--border-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.start {
+  left: 0;
+  transform-origin: top left;
+}
+
+.end {
+  right: 0;
+  transform-origin: top right;
+}

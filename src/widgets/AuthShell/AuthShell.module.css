@@ -1,0 +1,224 @@
+/* Login frame. Phone first; tablet from 640; web from 1024. */
+
+.page {
+  min-height: 100dvh;
+}
+
+.photo {
+  display: none;
+}
+
+.main {
+  display: flex;
+  min-height: 100dvh;
+  padding: var(--space-6) var(--page-margin);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 100%;
+}
+
+.head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.centred .head {
+  justify-items: center;
+  text-align: center;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-h3);
+}
+
+.lead {
+  color: var(--color-text-muted);
+}
+
+.mobileLogo {
+  margin-bottom: var(--space-20);
+}
+
+.pattern {
+  width: 200px;
+  height: auto;
+  justify-self: center;
+  margin-bottom: var(--space-6);
+}
+
+/* Phone, PIN entry: a red header that runs to the edges. */
+.top-red {
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--page-margin)) 0;
+  padding: var(--space-6) var(--page-margin) var(--space-8);
+  background: var(--color-card-brand);
+  color: var(--color-on-accent);
+}
+
+.top-red .lead {
+  color: var(--color-on-accent);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.footer {
+  margin-top: auto;
+  text-align: center;
+}
+
+.question {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+
+.link {
+  color: var(--color-text-link);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+}
+
+@media (hover: hover) {
+  .link:hover {
+    text-decoration: underline;
+  }
+}
+
+.notice {
+  font-size: var(--text-body-sm);
+  text-align: center;
+}
+
+/* Tablet: the photo fills the screen, the form sits on a pale card. */
+@media (min-width: 640px) {
+  .photo {
+    display: block;
+    position: fixed;
+    inset: 0;
+  }
+
+  .photo picture {
+    display: block;
+    height: 100%;
+  }
+
+  .photoImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .fade {
+    position: absolute;
+    inset: 0;
+    background: var(--color-photo-fade-red);
+  }
+
+  .photoLogo {
+    position: absolute;
+    top: var(--space-16);
+    left: var(--space-16);
+    width: 164px;
+    height: auto;
+  }
+
+  .headline {
+    display: none;
+  }
+
+  .main {
+    position: relative;
+    align-items: flex-end;
+    padding: 260px var(--space-16) var(--space-10);
+  }
+
+  .card {
+    max-width: 660px;
+    margin-inline: auto;
+    padding: var(--space-16) var(--space-16) var(--space-12);
+    border-radius: 40px;
+    background: var(--color-auth-card);
+    backdrop-filter: blur(24px);
+  }
+
+  .mobileLogo,
+  .pattern {
+    display: none;
+  }
+
+  .top-red {
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .top-red .lead {
+    color: var(--color-text-muted);
+  }
+
+  .footer {
+    margin-top: 0;
+  }
+}
+
+/* Web: the photo on the left half, the form centred on the right. */
+@media (min-width: 1024px) {
+  .page {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .photo {
+    position: sticky;
+    top: var(--space-4);
+    height: calc(100dvh - 2 * var(--space-4));
+    margin: var(--space-4);
+    border-radius: var(--landing-card-radius);
+    overflow: hidden;
+  }
+
+  .photoLogo {
+    top: var(--space-10);
+    left: var(--space-10);
+    width: 144px;
+  }
+
+  .headline {
+    display: block;
+    position: absolute;
+    left: var(--space-10);
+    right: var(--space-10);
+    bottom: var(--space-10);
+    font-family: var(--font-display);
+    font-weight: var(--weight-semibold);
+    font-size: var(--landing-display);
+    line-height: var(--landing-display-leading);
+    letter-spacing: var(--landing-display-tracking);
+    color: var(--color-on-accent);
+  }
+
+  .main {
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-16) var(--page-margin);
+  }
+
+  .card {
+    max-width: 400px;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+  }
+}
