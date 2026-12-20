@@ -2,13 +2,14 @@
 
 import { usePathname } from 'next/navigation';
 import { useCallback, useState } from 'react';
-import { Menu, Search, X } from 'lucide-react';
+import { Bell, Menu, Search, X } from 'lucide-react';
 import { AnchoredMenu, PressButton } from '@/src/shared/ui';
 import { AccountLinks } from './AccountMenu';
 import { useMenuFigures } from './MenuFigures';
 import { MenuLinks } from './MenuLinks';
 import { PersonRow } from './PersonRow';
 import { appGroup, homeItem, navGroups } from './navigation';
+import { useNotificationsPanel } from './notifications';
 import { useOpenSearch } from './search';
 import styles from './AppShell.module.css';
 
@@ -34,6 +35,7 @@ function MenuBody({ close }: { close: () => void }) {
   const pathname = usePathname();
   const figures = useMenuFigures();
   const openSearch = useOpenSearch();
+  const notifications = useNotificationsPanel();
   return (
     <div className={styles.phoneMenu}>
       <PersonRow onPick={close} />
@@ -51,6 +53,23 @@ function MenuBody({ close }: { close: () => void }) {
           <Search size={20} aria-hidden />
         </span>
         <span className="text-label">Search</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={styles.menuLink}
+        onClick={() => {
+          close();
+          notifications.open();
+        }}
+      >
+        <span className={styles.menuIcon}>
+          <Bell size={20} aria-hidden />
+        </span>
+        <span className="text-label">
+          Notifications
+          {notifications.unread > 0 && <span className="text-muted">{` (${notifications.unread} unread)`}</span>}
+        </span>
       </button>
       {navGroups.map((g) => (
         <div key={g.label}>

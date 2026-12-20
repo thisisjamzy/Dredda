@@ -290,3 +290,29 @@
   width: calc(var(--drawer-width) - 2 * var(--space-3));
   min-width: 0;
 }
+
+.bell {
+  position: relative;
+  display: inline-grid;
+}
+
+.unread {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 calc(var(--border-thin) * 2) var(--color-bg-page);
+}
+
+button.link {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-body-sm);
+  cursor: pointer;
+}

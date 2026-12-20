@@ -3,12 +3,13 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Menu, PanelLeft, Search } from 'lucide-react';
+import { Bell, Menu, PanelLeft, Search } from 'lucide-react';
 import { PressButton, PressLink } from '@/src/shared/ui';
 import { exit, snap } from '@/src/shared/motion/tokens';
 import { AccountButton } from './AccountButton';
 import { Logo } from './Logo';
 import { addItem, homeItem, isActive, navGroups, settingsItem, type NavItem } from './navigation';
+import { useNotificationsPanel } from './notifications';
 import { searchKeys, useOpenSearch } from './search';
 import { useNavOpen } from './useNavOpen';
 import styles from './SideNav.module.css';
@@ -111,7 +112,10 @@ function Column({ full, onToggle, open }: { full: boolean; onToggle: () => void;
         ))}
       </nav>
       <div className={styles.foot}>
-        <ul>{row(settingsItem)}</ul>
+        <ul>
+          <NotificationsRow full={full} />
+          {row(settingsItem)}
+        </ul>
         <AccountButton full={full} />
       </div>
     </div>
@@ -126,6 +130,23 @@ function Row({ item, full, active }: { item: NavItem; full: boolean; active: boo
         <Icon size={20} aria-hidden className={styles.icon} />
         {full && <span>{item.label}</span>}
       </PressLink>
+    </li>
+  );
+}
+
+function NotificationsRow({ full }: { full: boolean }) {
+  const { open, unread } = useNotificationsPanel();
+  const label = unread ? `Notifications, ${unread} unread` : 'Notifications';
+  return (
+    <li className={styles.item}>
+      <PressButton className={styles.link} aria-label={full ? undefined : label} title={full ? undefined : label} aria-haspopup="dialog" onClick={open}>
+        <span className={styles.bell}>
+          <Bell size={20} aria-hidden className={styles.icon} />
+          {unread > 0 && <span className={styles.unread} aria-hidden />}
+        </span>
+        {full && <span>Notifications</span>}
+        {full && unread > 0 && <span className="visually-hidden">, {unread} unread</span>}
+      </PressButton>
     </li>
   );
 }

@@ -1,23 +1,31 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { useHideOnOpen } from '@/src/entities/Money';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useHideOnOpen, useNotificationInbox, useNotificationsRunner } from '@/src/entities/Money';
 import { SearchDialog } from '@/src/features/Search';
 import { BottomBar } from './BottomBar';
 import { allPages, newEntryHref } from './navigation';
+import { NotificationsContext } from './notifications';
+import { NotificationsPanel } from './NotificationsPanel';
 import { SearchContext, searchKeys } from './search';
 import { SideNav } from './SideNav';
 import styles from './AppShell.module.css';
 
 /** The signed-in frame around every page: the navigation down the side from
- *  640 up, the bottom bar on phones, and Search over any of them. */
+ *  640 up, the bottom bar on phones, Search and the notifications over any of them. */
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
   const closeSearch = useCallback(() => setSearching(false), []);
   useHideOnOpen();
+  useNotificationsRunner();
+  const inbox = useNotificationInbox();
+  const [notifying, setNotifying] = useState(false);
+  const openNotifications = useCallback(() => setNotifying(true), []);
+  const closeNotifications = useCallback(() => setNotifying(false), []);
+  const notifications = useMemo(() => ({ open: openNotifications, unread: inbox.unread }), [openNotifications, inbox.unread]);
 
   // Ctrl K or Command K opens Search; N starts a new entry.
   useEffect(() => {
@@ -40,6 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <SearchContext.Provider value={openSearch}>
+      <NotificationsContext.Provider value={notifications}>
       <div className={styles.shell}>
         <a href="#content" className={styles.skipLink}>
           Skip to content
@@ -51,6 +60,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <BottomBar />
       </div>
       <SearchDialog open={searching} onClose={closeSearch} pages={allPages} keys={searchKeys()} />
+      <NotificationsPanel open={notifying} onClose={closeNotifications} inbox={inbox} />
+      </NotificationsContext.Provider>
     </SearchContext.Provider>
   );
 }
