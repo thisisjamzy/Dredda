@@ -2,14 +2,16 @@
 
 import Image from 'next/image';
 import { useId } from 'react';
-import { Download } from 'lucide-react';
+import { motion } from 'motion/react';
+import { ArrowDownToLine } from 'lucide-react';
+import { nudge, nudgeTransition } from '@/src/shared/motion/tokens';
 import { AnchoredMenu, PressButton, PressLink } from '@/src/shared/ui';
 import { useInstall } from './InstallProvider';
 import styles from './InstallButton.module.css';
 
 type Props = {
-  /** dark: black pill. light: white pill with red words (on the red band). */
-  tone?: 'dark' | 'light';
+  /** dark: black pill. light: white pill on black. accent: red pill. */
+  tone?: 'dark' | 'light' | 'accent';
   size?: 'md' | 'lg';
   /** Fill the width on small screens. */
   block?: boolean;
@@ -37,7 +39,7 @@ export function InstallButton({ tone = 'dark', size = 'lg', block = false, align
   if (kind === 'manual') {
     return (
       <PressLink href={fallbackHref} className={className}>
-        <Download size={20} aria-hidden />
+        <InstallArrow />
         Install Dredda
       </PressLink>
     );
@@ -48,10 +50,10 @@ export function InstallButton({ tone = 'dark', size = 'lg', block = false, align
   return (
     <div className={`${styles.anchor} ${block ? styles.block : ''}`}>
       <PressButton className={className} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpenId(open ? null : id)}>
-        <Download size={20} aria-hidden />
+        <InstallArrow />
         Install Dredda
       </PressButton>
-      <AnchoredMenu open={open} onClose={close} align={align} label="Install Dredda" role="dialog">
+      <AnchoredMenu open={open} onClose={close} align={align} label="Install Dredda" role="dialog" className={align === 'end' ? styles.besideMenu : block ? styles.underButton : undefined}>
         {kind === 'prompt' && (
           <div className={styles.panel}>
             <div className={styles.appRow}>
@@ -101,5 +103,14 @@ export function InstallButton({ tone = 'dark', size = 'lg', block = false, align
         )}
       </AnchoredMenu>
     </div>
+  );
+}
+
+/** The arrow nudges down once when the button first shows. */
+function InstallArrow() {
+  return (
+    <motion.span className={styles.arrow} initial={false} whileInView={nudge} viewport={{ once: true }} transition={nudgeTransition} aria-hidden>
+      <ArrowDownToLine size={18} />
+    </motion.span>
   );
 }

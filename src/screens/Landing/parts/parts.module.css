@@ -1,0 +1,102 @@
+/* Small pieces shared by the landing page's sections. */
+
+.float {
+  position: absolute;
+  z-index: 2;
+}
+
+.floatCard,
+.floatBox {
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  border-radius: var(--lp-float-radius);
+  box-shadow: var(--shadow-3);
+}
+
+.floatCard {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-4) var(--space-4);
+  white-space: nowrap;
+}
+
+.floatWords {
+  display: grid;
+}
+
+.floatValue {
+  font-weight: var(--weight-semibold);
+}
+
+@media (max-width: 639px) {
+  .notOnPhone {
+    display: none;
+  }
+}
+
+.floatIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+}
+
+.pink {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.red {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.black {
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+}
+
+.ivory {
+  background: var(--color-bg-ivory);
+  color: var(--color-accent);
+}
+
+.arrowLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: var(--touch-target);
+  padding: 0 var(--lp-arrow-inset) 0 var(--lp-arrow-pad);
+  border-radius: var(--radius-full);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.onBlack {
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+}
+
+.onWhite {
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+}
+
+.wide {
+  width: 100%;
+}
+
+.arrowCircle {
+  display: grid;
+  place-items: center;
+  width: var(--lp-arrow-size);
+  height: var(--lp-arrow-size);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}

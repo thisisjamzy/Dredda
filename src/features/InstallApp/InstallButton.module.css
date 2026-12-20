@@ -32,7 +32,17 @@
 
 .light {
   background: var(--color-bg-page);
-  color: var(--color-accent);
+  color: var(--color-action-primary);
+}
+
+.accent {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.arrow {
+  display: grid;
+  flex-shrink: 0;
 }
 
 .block {
@@ -48,6 +58,8 @@
 .panel {
   display: grid;
   gap: var(--space-4);
+  color: var(--color-text-primary);
+  text-align: start;
   width: min(var(--install-panel-width), calc(100vw - 2 * var(--page-margin)));
   padding: var(--space-2);
 }
@@ -122,4 +134,26 @@
   color: var(--color-accent);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
+}
+
+/* On phones the pop-up keeps to the page. In the bar, the menu button sits to
+ * the right of Install, so it reaches past it to the margin; under a
+ * full-width button it is exactly as wide as the button. */
+@media (max-width: 639px) {
+  .anchor .besideMenu {
+    right: calc(-1 * (var(--control-md) + var(--space-2)));
+  }
+
+  .besideMenu .panel {
+    width: min(var(--install-panel-width), calc(100vw - 2 * var(--page-margin) - var(--space-5)));
+  }
+
+  .anchor .underButton {
+    right: 0;
+    min-width: 0;
+  }
+
+  .underButton .panel {
+    width: auto;
+  }
 }

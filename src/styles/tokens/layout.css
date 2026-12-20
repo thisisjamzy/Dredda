@@ -55,34 +55,94 @@
   }
 }
 
-/* The landing page's measures, from the Landing frames. */
+/* The landing page's measures, from the Landing frames (424880, 426560,
+ * 428558). Welcome and the sign in pages borrow the first group. */
 :root {
-  --landing-nav-height: 64px;
-  --landing-section-pad: var(--space-12);
-  --landing-photo-radius: 24px;
   --landing-card-radius: 20px;
   --landing-display: 40px;
   --landing-display-leading: 42px;
   --landing-display-tracking: -0.8px;
-  --landing-band-height: 420px;
+
+  --lp-content: 1200px;
+  --lp-nav: 64px;
+  --lp-gap: 72px;
+  --lp-head: 32px;
+  --lp-head-leading: 35px;
+  --lp-head-tracking: -0.48px;
+  --lp-hero: 40px;
+  --lp-hero-leading: 42px;
+  --lp-title: 24px;
+  --lp-title-leading: 29px;
+  --lp-figure: 40px;
+  --lp-figure-leading: 42px;
+  --lp-cell-title: 20px;
+  --lp-cell-title-leading: 25px;
+  --lp-cell: 340px;
+  --lp-tile-radius: 28px;
+  --lp-radius: 24px;
+  --lp-row-radius: 20px;
+  --lp-float-radius: 18px;
+  --lp-icon-radius: 14px;
+  --lp-phone: 207px;
+  --lp-phone-big: 207px;
+  --lp-art: 360px;
+  --lp-window: 1040px;
+  --lp-stage-phone: 248px;
+  --lp-over: 281px;
+  --lp-rings: 600px;
+  --lp-grid: 16px;
+  --lp-field: 47px;
+  --lp-savings: 280px;
+  --lp-arrow-size: 34px;
+  --lp-arrow-inset: 5px;
+  --lp-arrow-pad: 18px;
+  --lp-person: 270px;
+  --lp-person-height: 400px;
+  --lp-reading: 560px;
 }
 
 @media (min-width: 640px) {
   :root {
-    --landing-nav-height: 72px;
-    --landing-section-pad: var(--space-16);
     --landing-display: 64px;
     --landing-display-leading: 67px;
     --landing-display-tracking: -1.28px;
-    --landing-band-height: 480px;
+
+    --lp-nav: 72px;
+    --lp-gap: 96px;
+    --lp-head: 48px;
+    --lp-head-leading: 53px;
+    --lp-head-tracking: -0.72px;
+    --lp-hero: 48px;
+    --lp-hero-leading: 53px;
+    --lp-title: 36px;
+    --lp-title-leading: 41px;
+    --lp-figure: 64px;
+    --lp-figure-leading: 67px;
+    --lp-cell-title: 22px;
+    --lp-cell-title-leading: 28px;
+    --lp-cell: 380px;
+    --lp-tile-radius: 36px;
+    --lp-radius: 28px;
+    --lp-phone: 190px;
+    --lp-phone-big: 257px;
+    --lp-art: 320px;
+    --lp-over: 212px;
+    --lp-person-height: 420px;
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   :root {
-    --landing-nav-height: 84px;
-    --landing-section-pad: 72px;
-    --landing-photo-radius: 28px;
-    --landing-band-height: 560px;
+    --lp-nav: 80px;
+    --lp-gap: 128px;
+    --lp-hero: 64px;
+    --lp-hero-leading: 67px;
+    --lp-cell: 400px;
+    --lp-phone: 232px;
+    --lp-art: 397px;
+    --lp-over: 309px;
+    --lp-rings: 1220px;
+    --lp-grid: 24px;
+    --lp-person-height: 440px;
   }
 }

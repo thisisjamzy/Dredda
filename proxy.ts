@@ -7,7 +7,7 @@ import { SIGNED_IN_COOKIE } from '@/src/entities/Session/model/nextStep';
 import { PREVIEW_COOKIE, previewAsked } from '@/src/shared/lib/preview';
 
 /** Pages anyone can open. */
-const PUBLIC = new Set(['/', '/privacy', '/terms', '/contact', '/~offline']);
+const PUBLIC = new Set(['/', '/privacy', '/terms', '/about', '/careers', '/contact', '/~offline']);
 /** For signed-out visitors; a signed-in one goes on to the app. */
 const SIGNED_OUT_ONLY = new Set(['/welcome', '/sign-in', '/sign-up', '/forgot-password']);
 /** Steps between sign in and the app; the browser decides who may stay. */

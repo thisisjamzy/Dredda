@@ -64,6 +64,12 @@
   --color-auth-card: rgb(255 255 255 / 0.8);
   --color-photo-fade-red: linear-gradient(180deg, transparent 45%, rgb(233 4 30 / 0.85) 85%, var(--red-700) 100%);
   --color-photo-shade: linear-gradient(90deg, transparent 30%, rgb(0 0 0 / 0.55) 100%);
+  /* Landing: shades over photos, and faint white on black. */
+  --color-photo-shade-top: linear-gradient(180deg, rgb(0 0 0 / 0.78) 0%, transparent 50%);
+  --color-photo-shade-foot: linear-gradient(180deg, transparent 40%, rgb(0 0 0 / 0.82) 100%);
+  --color-on-dark-faint: rgb(255 255 255 / 0.1);
+  --color-on-dark-bar: rgb(255 255 255 / 0.22);
+  --color-on-dark-soft: rgb(255 255 255 / 0.7);
   --color-tonal: color-mix(in srgb, var(--color-bg-surface) 93%, var(--color-text-primary));
   --color-subtle-hover: color-mix(in srgb, var(--color-bg-page) 94%, var(--color-text-primary));
   --color-nav-selected: color-mix(in srgb, var(--color-bg-page) 92%, var(--color-text-primary));
