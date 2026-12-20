@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePreview } from '@/src/shared/lib/usePreview';
+import { clearSignedIn } from './sessionFlags';
 import { useAuthUser } from './useAuthUser';
 
 /** For the steps between sign in and the app (confirm email, PIN): they
@@ -13,7 +14,10 @@ export function useFlowUser() {
   const preview = usePreview();
 
   useEffect(() => {
-    if (auth.status === 'out' && preview === false) router.replace('/sign-in');
+    if (auth.status !== 'out' || preview !== false) return;
+    // Without this, proxy.ts would still count them as signed in and send them to Home.
+    clearSignedIn();
+    router.replace('/sign-in');
   }, [auth.status, preview, router]);
 
   return { user: auth.user, ready: auth.status === 'in' || preview === true, preview: preview === true };

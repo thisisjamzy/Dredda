@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { clearSignedIn } from '@/src/entities/Session';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { useSessionFacts } from './useSessionFacts';
 import styles from './SessionGate.module.css';
@@ -15,7 +16,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const step = gate.status === 'ready' && preview === false ? gate.step : undefined;
 
   useEffect(() => {
-    if (step) router.replace(step);
+    if (!step) return;
+    // The session has ended but the browser still holds its signed-in cookie.
+    // Left there, proxy.ts would send Welcome straight back here, for ever.
+    if (step === '/welcome') clearSignedIn();
+    router.replace(step);
   }, [step, router]);
 
   if (preview) return <>{children}</>;
