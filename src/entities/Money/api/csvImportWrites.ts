@@ -26,7 +26,7 @@ export async function existingEntries(uid: string | null, days: string[], timeZo
   const snap = await getDocs(query(transactionsRef(uid), where('date', '>=', Timestamp.fromDate(from)), where('date', '<', Timestamp.fromDate(to))));
   return snap.docs.map((d) => {
     const t = d.data() as FirestoreTransaction;
-    return { importId: t.importId ?? null, day: zonedDay((t.occurredAt ?? t.date).toDate(), timeZone), amount: t.amount, accountId: t.accountId };
+    return { importId: t.importId ?? null, docId: d.id, day: zonedDay((t.occurredAt ?? t.date).toDate(), timeZone), amount: t.amount, accountId: t.accountId };
   });
 }
 

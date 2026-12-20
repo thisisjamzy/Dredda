@@ -65,3 +65,5 @@ export { useArchivedBaskets, restoreBasket, deleteArchivedBasket, linkedPayments
 export * from './model/csvImport';
 export { existingEntries, importRows, undoImport } from './api/csvImportWrites';
 export { sampleStatement } from './api/sampleImport';
+export * from './model/exportData';
+export { exportCounts, loadExport, type ExportCounts, type ExportResult } from './api/exportData';

@@ -23,7 +23,11 @@ import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
 import { buildMonthBudget, monthKeyOf, setAsideHistory } from '@/src/core/shared/budget/monthBudget';
 import { monthTotals } from '@/src/core/shared/budget/monthTotals';
+import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import type {
+  FirestoreAccount,
+  FirestoreBucketLineItem,
+  FirestoreCategory,
   FirestoreIncomeLine,
   FirestoreAllocation,
   FirestoreBucket,
@@ -97,49 +101,10 @@ export function useMonthBudget(monthOrNull: string | null) {
   const { data: categoryDocs, loading: categoriesLoading } = useCategories();
   const { ctx, loading: ctxLoading } = useCurrencyContext();
 
-  const budget = useMemo(() => {
-    const accountCurrency = new Map(accounts.map((account) => [account.id, account.currency]));
-    const categories = new Map(
-      categoryDocs.map((category) => [category.id, { name: category.name, transactionType: category.transactionType }])
-    );
-    const toMonthed = (t: FirestoreTransfer) => ({ ...t, month: monthKeyOf(t.date.toDate()) });
-    const accountType = new Map(accounts.map((account) => [account.id, account.type]));
-    const display = (amount: number, currency: string) => toDisplay(ctx, amount, currency);
-    const built = buildMonthBudget({
-      setAsideHistory: setAsideHistory({
-        month,
-        transactions: linkedEver.filter(countsInFigures),
-        accountType,
-        accountCurrency,
-        baseCurrency: ctx.base,
-        toDisplay: display,
-      }),
-      month,
-      buckets,
-      itemsByBucket: itemsByBucket,
-      transactions: datedTransactions.map((t) => ({
-        ...t,
-        month: t.month ?? monthKeyOf(t.date.toDate()),
-      })),
-      transfers: datedTransfers.map(toMonthed),
-      allocations,
-      justifications,
-      accountCurrency,
-      accountType,
-      categories,
-      baseCurrency: ctx.base,
-      toDisplay: display,
-    });
-    const lines = incomeLineDocs.map((d) => {
-      const v = incomeLineView(d.id, d);
-      const cur = d.currency ?? accountCurrency.get(d.walletId) ?? ctx.display;
-      return { ...v, amount: display(v.amount, cur), trickleAmount: v.trickleAmount == null ? null : display(v.trickleAmount, cur), changesFrom: plansIn(v.changesFrom, (n) => display(n, cur)), monthOverrides: plansIn(v.monthOverrides, (n) => display(n, cur)) };
-    });
-    const receipts = datedTransactions
-      .filter((t) => t.type === 'Income' && t.incomeLineId && t.incomeSubtype !== 'debt_financing' && !t.bucketItem)
-      .map((t) => ({ lineId: t.incomeLineId!, transactionId: t.id, amount: display(t.amount, accountCurrency.get(t.accountId) ?? ctx.base) }));
-    return withIncomeLines(built, lines, receipts);
-  }, [month, buckets, itemsByBucket, datedTransactions, datedTransfers, linkedEver, allocations, justifications, accounts, categoryDocs, ctx, incomeLineDocs]);
+  const budget = useMemo(
+    () => monthBudgetFrom({ month, buckets, itemsByBucket, transactions: datedTransactions, transfers: datedTransfers, linkedEver, allocations, justifications, accounts, categories: categoryDocs, incomeLines: incomeLineDocs, ctx }),
+    [month, buckets, itemsByBucket, datedTransactions, datedTransfers, linkedEver, allocations, justifications, accounts, categoryDocs, ctx, incomeLineDocs]
+  );
 
   // Per flow type: expected, received, spent, saved, moved, available.
   const totals = useMemo(() => monthTotals(budget, new Date()), [budget]);
@@ -182,4 +147,75 @@ export function useMonthBudget(monthOrNull: string | null) {
       categoriesLoading ||
       ctxLoading,
   };
+}
+
+export interface MonthBudgetSources {
+  month: string;
+  buckets: FirestoreBucket[];
+  itemsByBucket: Record<string, FirestoreBucketLineItem[]>;
+  /** The month's transactions that count in the figures. */
+  transactions: FirestoreTransaction[];
+  /** The month's transfers. */
+  transfers: FirestoreTransfer[];
+  /** Every transaction linked to a basket item, ever. */
+  linkedEver: FirestoreTransaction[];
+  allocations: FirestoreAllocation[];
+  justifications: FirestoreOverspendJustification[];
+  accounts: FirestoreAccount[];
+  categories: FirestoreCategory[];
+  incomeLines: FirestoreIncomeLine[];
+  ctx: CurrencyContext;
+}
+
+/**
+ * One month's budget from records already read: what useMonthBudget
+ * shows, and what Export data writes for each month it covers.
+ */
+export function monthBudgetFrom(src: MonthBudgetSources) {
+  const { month, buckets, itemsByBucket, linkedEver, allocations, justifications, accounts, ctx } = src;
+  const datedTransactions = src.transactions;
+  const datedTransfers = src.transfers;
+  const categoryDocs = src.categories;
+  const incomeLineDocs = src.incomeLines;
+  const accountCurrency = new Map(accounts.map((account) => [account.id, account.currency]));
+  const categories = new Map(
+    categoryDocs.map((category) => [category.id, { name: category.name, transactionType: category.transactionType }])
+  );
+  const toMonthed = (t: FirestoreTransfer) => ({ ...t, month: monthKeyOf(t.date.toDate()) });
+  const accountType = new Map(accounts.map((account) => [account.id, account.type]));
+  const display = (amount: number, currency: string) => toDisplay(ctx, amount, currency);
+  const built = buildMonthBudget({
+    setAsideHistory: setAsideHistory({
+      month,
+      transactions: linkedEver.filter(countsInFigures),
+      accountType,
+      accountCurrency,
+      baseCurrency: ctx.base,
+      toDisplay: display,
+    }),
+    month,
+    buckets,
+    itemsByBucket: itemsByBucket,
+    transactions: datedTransactions.map((t) => ({
+      ...t,
+      month: t.month ?? monthKeyOf(t.date.toDate()),
+    })),
+    transfers: datedTransfers.map(toMonthed),
+    allocations,
+    justifications,
+    accountCurrency,
+    accountType,
+    categories,
+    baseCurrency: ctx.base,
+    toDisplay: display,
+  });
+  const lines = incomeLineDocs.map((d) => {
+    const v = incomeLineView(d.id, d);
+    const cur = d.currency ?? accountCurrency.get(d.walletId) ?? ctx.display;
+    return { ...v, amount: display(v.amount, cur), trickleAmount: v.trickleAmount == null ? null : display(v.trickleAmount, cur), changesFrom: plansIn(v.changesFrom, (n) => display(n, cur)), monthOverrides: plansIn(v.monthOverrides, (n) => display(n, cur)) };
+  });
+  const receipts = datedTransactions
+    .filter((t) => t.type === 'Income' && t.incomeLineId && t.incomeSubtype !== 'debt_financing' && !t.bucketItem)
+    .map((t) => ({ lineId: t.incomeLineId!, transactionId: t.id, amount: display(t.amount, accountCurrency.get(t.accountId) ?? ctx.base) }));
+  return withIncomeLines(built, lines, receipts);
 }

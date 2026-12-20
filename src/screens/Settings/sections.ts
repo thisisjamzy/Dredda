@@ -22,7 +22,7 @@ export const SECTIONS: SectionInfo[] = [
   s('checks', 'Balance checks', '/settings/balance-check', Check, 'Every time you counted your wallets. Revert one to undo what it recorded.'),
   s('archived', 'Archived baskets', '/settings/archived-baskets', ShoppingBasket, 'Baskets you no longer use. Their history stays in your records.'),
   s('import', 'Import data', '/settings/import', Upload, 'Bring in entries from a spreadsheet.'),
-  s('export', 'Export data', '/settings/export', Download, 'Take a copy of your records with you.'),
+  s('export', 'Export data', '/settings/export', Download, 'Download your records to keep, to share with an accountant, or to import again.'),
   s('security', 'Security', '/settings/security', Lock, 'Your PIN and how you sign in.'),
 ];
 

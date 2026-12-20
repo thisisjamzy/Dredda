@@ -218,6 +218,8 @@ export function readRows(file: CsvFile, fields: ImportField[], c: ReadContext): 
 
 export interface ExistingEntry {
   importId: string | null;
+  /** The record's own ID: what Export data writes in the ID column. */
+  docId?: string;
   day: string;
   amount: number;
   accountId: string;
@@ -234,7 +236,7 @@ export interface CheckedRows {
 const same = (r: ImportRow, e: ExistingEntry) => e.day === r.day && e.accountId === r.walletId && Math.abs(e.amount - r.amount) < 0.005;
 
 export function checkRows(rows: ImportRow[], existing: ExistingEntry[]): CheckedRows {
-  const ids = new Set(existing.map((e) => e.importId).filter(Boolean));
+  const ids = new Set(existing.flatMap((e) => [e.importId, e.docId]).filter(Boolean));
   const out: CheckedRows = { fresh: [], already: [], repeats: [] };
   // Each entry already in Dredda explains one row at most.
   const left = [...existing];

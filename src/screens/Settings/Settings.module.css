@@ -771,3 +771,26 @@
     border-right: var(--border-thin) solid var(--color-border-subtle);
   }
 }
+
+/* ---- Export data ---- */
+
+.fieldset {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.exportRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.fieldset > legend {
+  padding: 0;
+}
