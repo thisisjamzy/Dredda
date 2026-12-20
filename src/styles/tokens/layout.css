@@ -33,6 +33,8 @@
   --z-drawer: 40;
   --z-panel: 50;
   --z-dialog: 60;
+  --z-toast: 70;
+  --toast-width: 520px;
 }
 
 @media (min-width: 640px) {

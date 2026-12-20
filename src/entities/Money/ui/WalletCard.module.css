@@ -23,9 +23,31 @@
   background: var(--color-card-gunmetal);
 }
 
+.grey {
+  background: var(--color-card-grey);
+}
+
 .light {
-  background: var(--color-bg-surface);
+  background: var(--color-card-light);
   color: var(--color-text-primary);
+}
+
+/* The wallet's own page and the forms' preview: a little more room. */
+.lg {
+  padding: var(--space-6);
+}
+
+.lg .type {
+  font-size: var(--text-body);
+}
+
+.lg .name {
+  font-size: var(--text-body-sm);
+}
+
+.lg .balance {
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
 }
 
 .type {
@@ -53,6 +75,17 @@
   filter: grayscale(1);
 }
 
+/* The leaf is drawn in its own grey, so it keeps its colour on light cards. */
+.light .growth {
+  opacity: 1;
+  filter: none;
+}
+
+.growth {
+  width: 52%;
+  right: 8%;
+}
+
 .balance {
   font-family: var(--font-display);
   font-weight: var(--weight-semibold);
@@ -71,4 +104,13 @@
 .number {
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Two cards a row on phones: the number gets the smallest size so it stays on one line. */
+@media (max-width: 639px) {
+  .number:not(.lg .number) {
+    font-size: var(--text-label-3);
+    letter-spacing: var(--tracking-label-3);
+  }
 }

@@ -20,6 +20,10 @@ type Props = {
   onOpen: (row: LedgerRow) => void;
   /** Phones start choosing with a long press on a row. */
   onLongPress: (row: LedgerRow) => void;
+  /** A wallet's history: what was left in it after each row, in place of the wallet column. */
+  left?: Map<string, number>;
+  /** Show the date with the time (a list not grouped by day). */
+  withDate?: boolean;
 };
 
 const LONG_PRESS_MS = 500;
@@ -31,12 +35,13 @@ function Pill({ plan }: { plan: LedgerRow['plan'] }) {
   return <span className={`${styles.pill} ${plan === 'Unplanned' ? styles.pillOff : ''}`}>{plan === 'Planned' ? 'Planned' : 'Not planned'}</span>;
 }
 
-function Row({ row, index, choosing, chosen, onToggle, onOpen, onLongPress }: { row: LedgerRow; index: number } & Omit<Props, 'days' | 'grouped' | 'now' | 'chosen'> & { chosen: boolean }) {
+function Row({ row, index, choosing, chosen, onToggle, onOpen, onLongPress, left, withDate }: { row: LedgerRow; index: number } & Omit<Props, 'days' | 'grouped' | 'now' | 'chosen'> & { chosen: boolean }) {
   const isPhone = useIsPhone();
   const timer = useRef<number | null>(null);
   const pressed = useRef(false);
-  const amountText = row.kind === 'income' ? signed(row.amount) : amount(listedAmount(row));
-  const time = clockTime(row.date);
+  const amountText = row.amount > 0 ? signed(row.amount) : amount(listedAmount(row));
+  const time = withDate ? `${dayMonthYear(row.date)}, ${clockTime(row.date)}` : clockTime(row.date);
+  const after = left?.get(row.id);
 
   const start = () => {
     if (!isPhone || choosing) return;
@@ -95,7 +100,7 @@ function Row({ row, index, choosing, chosen, onToggle, onOpen, onLongPress }: { 
         <span className={styles.budget}>
           <Pill plan={row.plan} />
         </span>
-        <span className={styles.wallet}>{row.wallet}</span>
+        <span className={styles.wallet}>{left ? (after === undefined ? '' : <><span className={styles.leftWord}>Left </span>{amount(after)}</>) : row.wallet}</span>
         <span className={styles.amount}>
           <span className={styles.figure}>{amountText}</span>
           <span className={styles.time}>{time}</span>
@@ -106,7 +111,7 @@ function Row({ row, index, choosing, chosen, onToggle, onOpen, onLongPress }: { 
 }
 
 /** Every transaction, grouped by day with what came in less what went out. */
-export function LedgerList({ days, grouped, now, choosing, chosen, onToggle, onOpen, onLongPress }: Props) {
+export function LedgerList({ days, grouped, now, choosing, chosen, onToggle, onOpen, onLongPress, left, withDate = false }: Props) {
   let index = 0;
   return (
     <div className={`${styles.list} ${choosing ? styles.choosing : ''}`}>
@@ -115,8 +120,8 @@ export function LedgerList({ days, grouped, now, choosing, chosen, onToggle, onO
         <span>Basket item</span>
         <span>Basket and category</span>
         <span>In the budget?</span>
-        <span>Wallet</span>
-        <span className={styles.right}>Amount and time</span>
+        <span>{left ? 'Left in wallet' : 'Wallet'}</span>
+        <span className={styles.right}>{withDate ? 'Amount and date' : 'Amount and time'}</span>
       </div>
       {days.map((day) => (
         <section key={day.key} className={styles.day} aria-label={grouped ? dayTitle(day.date, now) : 'Transactions'}>
@@ -128,7 +133,7 @@ export function LedgerList({ days, grouped, now, choosing, chosen, onToggle, onO
           )}
           <ul className={styles.rows}>
             {day.rows.map((row) => (
-              <Row key={row.id} row={row} index={index++} choosing={choosing} chosen={chosen.has(row.id)} onToggle={onToggle} onOpen={onOpen} onLongPress={onLongPress} />
+              <Row key={row.id} row={row} index={index++} choosing={choosing} chosen={chosen.has(row.id)} onToggle={onToggle} onOpen={onOpen} onLongPress={onLongPress} left={left} withDate={withDate} />
             ))}
           </ul>
         </section>

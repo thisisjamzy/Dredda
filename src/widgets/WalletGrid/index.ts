@@ -1,0 +1,1 @@
+export { WalletGrid } from './WalletGrid';

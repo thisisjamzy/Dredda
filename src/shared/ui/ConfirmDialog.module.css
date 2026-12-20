@@ -1,0 +1,48 @@
+.body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+}
+
+.lead {
+  color: var(--color-text-muted);
+}
+
+/* Errors are black, never red. */
+.error {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-primary);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+@media (max-width: 639px) {
+  .actions {
+    grid-template-columns: 1fr;
+  }
+
+  .confirm {
+    order: -1;
+  }
+}

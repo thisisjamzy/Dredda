@@ -41,7 +41,8 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 
 ## Sign in and the PIN (19 December 2026)
 
-- Same Firebase project as Dreda (`.env.local`), so a Dreda account signs in to Dredda as is.
+- Its own Firebase project, `dredda-2bcb5` (`.env.local`, `.firebaserc`), since 20 December 2026. Until then Dredda shared Dreda's project. It moved because Dreda's users must keep their data untouched while Dredda is built. The data layout under `users/{uid}` is still Dreda's, so data can be copied across later. A Dreda account does not sign in to Dredda: people sign up again.
+- `firestore.rules` and `firestore.indexes.json` are Dreda's (`Dreda/Kraig`, last changed 11 December 2026), copied unchanged and deployed to `dredda-2bcb5` on 20 December 2026 with `firebase deploy --only firestore`. Dreda's Cloud Functions are not deployed: Dredda calls none. When Dreda's rules change, copy them across and deploy again. Never deploy from this repo to Dreda's project.
 - `ensureUserDoc` is ported unchanged (`src/entities/Session/api/ensureUserDoc.ts`), including the Unjustified wallet.
 - The PIN lives where Dreda kept it, `users/{uid}/private/pin` as `{ pinHash, updatedAt }` with bcrypt. Dreda's `setPin` and `verifyPin` Cloud Functions are not deployed (Spark plan) and its rules let the owner read and write that document, so Dredda hashes and checks in the browser (`src/entities/Session/api/pin.ts`), and caches the hash on the device for offline use.
 - Order of steps (`nextStep`, tested): signed in, then email confirmed, then a PIN, then unlocked. Five wrong PINs ask for the password again.
@@ -65,3 +66,13 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - Rows are named as Dreda names them: the basket item, else the category, else the description.
 - New to Dredda and tested (`test/moneyLedger.test.ts`): the list rows, day totals, figures, one item's history and what a delete changes (`src/entities/Money/model/ledger.ts`).
 - Not built yet: filter groups (and/or), editing an entry (`/new?edit=`) and making a basket item from an entry (`/baskets?newItem=1`).
+
+## Wallets (20 December 2026)
+
+- `src/core/shared/firestore/walletWrites.ts` is Dreda's, ported unchanged: `walletEditPatch` refuses any change to the balance or currency, so a wallet's amount only moves through entries.
+- Blocking a wallet sets Dreda's `notSpendable`. Unblocking clears `notSpendable` and `frozen`. Dreda's `frozen` would also stop moves out, and `lockedAmount` does not cover money that comes in later, so neither is used to block. Blocked wallets and Savings Accounts count as savings everywhere (Home, Wallets, the block question).
+- Two new optional fields on `accounts`: `use` (what the wallet is for) and `cardTone` (`brand`, `dark`, `gunmetal`, `grey` or `light`). Dreda ignores both. Dreda's `color` is left as it is.
+- Deleting a wallet is Dreda's archive (`archived: true`, the rules refuse hard deletes). Its money moves to another wallet by a transfer, or is recorded as an expense "Closing <name>". This month's payments move to the chosen wallet (each basket item's `accountId`). Undo, on the toast, reverses all three.
+- "Move money here" and "Move money" open `/new?type=transfer&from=&to=&amount=`. The move itself comes with New entry.
+- "Check again" and "Check it" open `/settings/balance-check`, which is not built yet. In Dreda a balance check sets the wallet to what was counted; Dredda only reads the latest check here.
+- Left for later: spending or moving from a blocked wallet (design frames 99493 and 99998, with New entry), what a wallet is made of and Reinvest returns (with Investments).

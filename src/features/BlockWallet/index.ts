@@ -1,0 +1,1 @@
+export { BlockWalletDialog } from './BlockWalletDialog';

@@ -17,7 +17,7 @@ import { sampleHome } from './sampleHome';
 
 const RECENT = 6;
 
-function toHomeItem(i: ItemMonth): HomeItem {
+export function toHomeItem(i: ItemMonth): HomeItem {
   return {
     key: i.key,
     bucketId: i.bucketId,

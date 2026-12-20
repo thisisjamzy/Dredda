@@ -1,0 +1,464 @@
+.h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+}
+
+.h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-semibold);
+}
+
+.sub {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.smallButton {
+  height: var(--control-md);
+  padding-inline: var(--space-5);
+  font-size: var(--text-body-sm);
+}
+
+.dot {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.dotIn {
+  background: var(--color-part-2);
+}
+
+.dotOut {
+  background: var(--color-part-1);
+}
+
+.figNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+/* ---- Upcoming payments ---- */
+
+.upcoming {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.cover {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+}
+
+.trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  width: 100%;
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.trio dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.trio dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+}
+
+.track {
+  width: 100%;
+  height: var(--progress-height);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-canvas);
+  overflow: hidden;
+}
+
+.trackFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-part-1);
+  transform-origin: left;
+}
+
+.missing {
+  margin-top: var(--space-4);
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+}
+
+.covered {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.cover .smallButton {
+  margin-top: var(--space-5);
+}
+
+.payList {
+  display: grid;
+}
+
+.payList li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.payList li + li {
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.dateBox {
+  display: grid;
+  justify-items: center;
+  width: var(--control-md);
+  padding-block: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-canvas);
+}
+
+.dateDay {
+  font-weight: var(--weight-semibold);
+}
+
+.dateWeek {
+  color: var(--color-text-muted);
+  font-size: var(--text-label-3);
+}
+
+.payText {
+  display: grid;
+  min-width: 0;
+}
+
+.payName {
+  font-weight: var(--weight-semibold);
+}
+
+.payNote {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.payAmount {
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- Cash flow ---- */
+
+.flow {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.range {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.flowTotals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.flowTotals dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.flowTotals dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+}
+
+.chart {
+  position: relative;
+  height: 14rem;
+  margin-top: var(--space-2);
+  padding-left: var(--space-12);
+  padding-bottom: var(--space-6);
+}
+
+.grid {
+  position: absolute;
+  inset: 0 0 var(--space-6) 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.grid li {
+  height: 0;
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.grid li:last-child {
+  border-top-color: var(--color-border);
+}
+
+.grid span {
+  display: block;
+  width: var(--space-12);
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  font-size: var(--text-label-3);
+  text-align: right;
+  padding-right: var(--space-2);
+  background: var(--color-bg-page);
+}
+
+.bars {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  height: 100%;
+}
+
+.slot {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: 100%;
+}
+
+.pair {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  height: 100%;
+}
+
+.bar {
+  width: var(--space-6);
+  height: 100%;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  transform-origin: bottom;
+}
+
+.barIn {
+  background: var(--color-part-2);
+}
+
+.barOut {
+  background: var(--color-part-1);
+}
+
+.slotLabel {
+  position: absolute;
+  top: 100%;
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-label-3);
+  white-space: nowrap;
+}
+
+/* ---- How you use it ---- */
+
+.use {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.useFigures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
+  margin: 0;
+}
+
+.useFigures dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.useFigures dd {
+  margin: 0;
+}
+
+.useFigures dd:not(.figNote) {
+  margin-block: var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- Side sections ---- */
+
+.sideSection {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.splitBar {
+  display: flex;
+  gap: var(--space-1);
+  height: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.splitPlanned,
+.splitUnplanned {
+  flex-basis: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-part-2);
+}
+
+.splitUnplanned {
+  background: var(--color-part-1);
+}
+
+.splitList {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+}
+
+.splitList div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+.splitList dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.splitList dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.splitList .figNote {
+  grid-column: 1 / -1;
+  padding-left: var(--space-4);
+  font-weight: var(--weight-regular);
+}
+
+.pays {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.paysRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-body-sm);
+}
+
+.paysTrack {
+  display: block;
+  height: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.paysFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-part-1);
+  transform-origin: left;
+}
+
+/* ---- Balance check ---- */
+
+.check {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.statement {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.statement div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.statement dd {
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+.statement .strong {
+  color: var(--color-text-primary);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.checkFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.checkStatus {
+  display: flex;
+  gap: var(--space-2);
+}
+
+@media (min-width: 640px) {
+  .useFigures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .useFigures > div + div {
+    padding-left: var(--space-4);
+    border-left: var(--border-thin) solid var(--color-border);
+  }
+
+  .chart {
+    height: 16rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .upcoming {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}

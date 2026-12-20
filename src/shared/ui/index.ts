@@ -12,3 +12,5 @@ export { Switch } from './Switch';
 export { RangeCalendar } from './RangeCalendar';
 export { Select, type SelectOption } from './Select';
 export { IconButton } from './IconButton';
+export { Toast } from './Toast';
+export { ConfirmDialog } from './ConfirmDialog';

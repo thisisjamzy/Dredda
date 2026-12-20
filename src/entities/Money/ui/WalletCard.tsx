@@ -1,28 +1,46 @@
 import { walletCardNumber } from '@/src/core/viewmodels/wallets';
-import { walletTone } from '../model/home';
+import { walletTone, type WalletTone } from '../model/home';
 import { Amount } from './Amount';
 import styles from './WalletCard.module.css';
 
-type Props = { id: string; name: string; type: string; balance: number };
+type Props = {
+  id: string;
+  name: string;
+  type: string;
+  balance: number;
+  /** The colour chosen for the card; else the type's. */
+  tone?: WalletTone;
+  /** Savings and blocked wallets wear the leaf; the rest the coin. */
+  pattern?: 'coin' | 'growth';
+  /** A wallet still being made has no number yet: show this one. */
+  number?: string;
+  size?: 'md' | 'lg';
+};
+
+const PATTERN: Record<'coin' | 'growth', Record<'onDark' | 'onLight', string>> = {
+  coin: { onDark: '/login/pattern-white.svg', onLight: '/login/pattern-red.svg' },
+  growth: { onDark: '/wallets/pattern-growth-white.svg', onLight: '/wallets/pattern-growth.svg' },
+};
 
 /** A wallet as a card: its type, its name, the balance and a wallet number
- *  that is only for show (never a real card number). Colour by type. */
-export function WalletCard({ id, name, type, balance }: Props) {
-  const tone = walletTone(type);
+ *  that is only for show (never a real card number). */
+export function WalletCard({ id, name, type, balance, tone, pattern = type === 'Savings Account' ? 'growth' : 'coin', number, size = 'md' }: Props) {
+  const look = tone ?? walletTone(type);
+  const light = look === 'light';
   return (
-    <div className={`${styles.card} ${styles[tone]}`}>
+    <div className={`${styles.card} ${styles[look]} ${size === 'lg' ? styles.lg : ''}`}>
       <div>
         <p className={styles.type}>{type}</p>
-        <p className={styles.name}>{name}</p>
+        <p className={styles.name}>{name || 'New wallet'}</p>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={tone === 'light' ? '/login/pattern-red.svg' : '/login/pattern-white.svg'} alt="" className={styles.pattern} />
+      <img src={PATTERN[pattern][light ? 'onLight' : 'onDark']} alt="" className={`${styles.pattern} ${styles[pattern]}`} />
       <div>
         <p className={styles.balance}>
           <Amount value={balance} currency />
         </p>
         <p className={styles.numberLabel}>Wallet number</p>
-        <p className={styles.number}>{walletCardNumber(id)}</p>
+        <p className={styles.number}>{number ?? walletCardNumber(id)}</p>
       </div>
     </div>
   );

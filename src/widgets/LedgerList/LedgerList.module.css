@@ -259,6 +259,11 @@
     font-size: var(--text-body-sm);
   }
 
+  /* The column head says it on wide screens. */
+  .leftWord {
+    display: none;
+  }
+
   .figure {
     font-size: var(--text-body);
   }

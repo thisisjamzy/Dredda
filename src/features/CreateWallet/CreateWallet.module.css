@@ -1,0 +1,216 @@
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.stepOn {
+  color: var(--color-text-primary);
+}
+
+.stepDot {
+  display: grid;
+  place-items: center;
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-canvas);
+  font-size: var(--text-caption);
+}
+
+.stepOn .stepDot {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.stepBar {
+  grid-column: 1 / -1;
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-canvas);
+  overflow: hidden;
+}
+
+.stepFill {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  transform-origin: left;
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.form {
+  min-width: 0;
+}
+
+.stepBody {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.names {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.preview {
+  display: none;
+}
+
+/* Phones: the card shows on the last step, above the summary. */
+.checking .preview {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  align-items: start;
+  gap: var(--space-4);
+  order: -1;
+}
+
+.check {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.checkHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.checkHead h3 {
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.edit {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-link);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-size: var(--text-body-sm);
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.error {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-primary);
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+}
+
+.done {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.doneCard {
+  width: 11rem;
+  margin-bottom: var(--space-3);
+}
+
+.doneTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.doneActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 639px) {
+  .actions > * {
+    flex: 1;
+  }
+
+  .actions > span:empty {
+    display: none;
+  }
+
+  .doneActions {
+    grid-template-columns: 1fr;
+  }
+
+  .doneActions > :last-child {
+    order: -1;
+  }
+}
+
+@media (min-width: 640px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 13rem;
+    gap: var(--space-8);
+  }
+
+  .preview,
+  .checking .preview {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: var(--space-4);
+    order: 0;
+  }
+
+  .names {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}

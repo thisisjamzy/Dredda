@@ -1,0 +1,1 @@
+export { EditWalletDialog } from './EditWalletDialog';

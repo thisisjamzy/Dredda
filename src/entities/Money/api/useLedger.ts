@@ -17,7 +17,7 @@ import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
 import { recordedAt } from '@/src/core/shared/time/recordedAt';
 import { usePreview } from '@/src/shared/lib/usePreview';
-import { ledgerRows, type LedgerNames, type LedgerRow } from '../model/ledger';
+import { ledgerRows, type LedgerNames, type LedgerRow, type LedgerTransfer, type LedgerTx } from '../model/ledger';
 import type { LedgerLookups } from '../model/ledgerFields';
 import { SAMPLE_WALLETS } from './sampleHome';
 import { SAMPLE_LOOKUPS, SAMPLE_NAMES, sampleLedger } from './sampleLedger';
@@ -80,10 +80,21 @@ export function useLedgerLookups() {
         id: a.id,
         name: a.name,
         balance: toDisplay(ctx, a.currentBalance, a.currency),
-        blocked: Boolean(a.frozen) || (a.lockedAmount ?? 0) > 0,
+        blocked: Boolean(a.frozen || a.notSpendable) || a.type === 'Savings Account' || (a.lockedAmount ?? 0) > 0,
       }));
     return { loading: accountsLoading || categoriesLoading || ctxLoading || bucketsLoading, lookups, names, wallets };
   }, [preview, accounts, categories, buckets, itemsByBucket, ctx, accountsLoading, categoriesLoading, ctxLoading, bucketsLoading]);
+}
+
+/** A transaction as the ledger reads it, or null when it never shows (left
+ *  out of the figures, or the paired half of a transfer). */
+export function ledgerTxOf(t: FirestoreTransaction): LedgerTx | null {
+  if (!countsInFigures(t) || t.pairedTransferId) return null;
+  return { ...t, date: recordedAt(t).date, bucketItem: t.bucketItem ?? null, fixed: Boolean(t.isDebtRepayment || t.isUnjustifiedAdjustment) };
+}
+
+export function ledgerTransferOf(t: FirestoreTransfer): LedgerTransfer {
+  return { ...t, date: recordedAt(t).date };
 }
 
 function recordsQuery<T>(ref: CollectionReference<T>, from: number | null, to: number | null): Query<T> {
@@ -107,16 +118,8 @@ export function useLedger(window: { from: number; to: number } | null, names: Le
   return useMemo((): { rows: LedgerRow[]; loading: boolean; capped: boolean; error: Error | null } => {
     if (preview) return { rows: sampleLedger(), loading: false, capped: false, error: null };
     const rows = ledgerRows(
-      txDocs
-        .filter(countsInFigures)
-        .filter((t) => !t.pairedTransferId)
-        .map((t) => ({
-          ...t,
-          date: recordedAt(t).date,
-          bucketItem: t.bucketItem ?? null,
-          fixed: Boolean(t.isDebtRepayment || t.isUnjustifiedAdjustment),
-        })),
-      trDocs.map((t) => ({ ...t, date: recordedAt(t).date })),
+      txDocs.map(ledgerTxOf).filter((t): t is LedgerTx => t !== null),
+      trDocs.map(ledgerTransferOf),
       names,
     );
     const cap = from === null ? PAGE_SIZE : WINDOW_CAP;

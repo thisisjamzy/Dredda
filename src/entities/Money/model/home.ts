@@ -4,7 +4,7 @@
 
 import { upcomingLines } from '@/src/core/viewmodels/home';
 
-export type WalletTone = 'brand' | 'dark' | 'gunmetal' | 'light';
+export type WalletTone = 'brand' | 'dark' | 'gunmetal' | 'grey' | 'light';
 
 export interface HomeWallet {
   id: string;
@@ -42,10 +42,11 @@ export function walletTone(type: string): WalletTone {
   if (type === 'Current Account' || type === 'Debit Card') return 'brand';
   if (type === 'Mobile Money' || type === 'E-wallet') return 'dark';
   if (type === SAVINGS) return 'light';
+  if (/card/i.test(type)) return 'grey';
   return 'gunmetal';
 }
 
-const TONE_ORDER: WalletTone[] = ['brand', 'dark', 'gunmetal', 'light'];
+const TONE_ORDER: WalletTone[] = ['brand', 'dark', 'gunmetal', 'grey', 'light'];
 
 export function orderWallets<T extends HomeWallet>(wallets: T[]): T[] {
   return [...wallets].sort((a, b) => TONE_ORDER.indexOf(walletTone(a.type)) - TONE_ORDER.indexOf(walletTone(b.type)) || b.balance - a.balance);
@@ -62,7 +63,8 @@ export function balanceOf(wallets: HomeWallet[]): Balance {
   return {
     total: wallets.reduce((s, w) => s + w.balance, 0),
     spendable: wallets.reduce((s, w) => s + spendableOf(w), 0),
-    savings: wallets.filter(isSavings).reduce((s, w) => s + w.balance, 0),
+    // Blocking a wallet turns its money into savings (handover, Money and wallets).
+    savings: wallets.filter((w) => isSavings(w) || w.frozen || w.notSpendable).reduce((s, w) => s + w.balance, 0),
     walletCount: wallets.length,
   };
 }

@@ -81,6 +81,8 @@
   --color-card-brand: var(--red-700);
   --color-card-dark: var(--ink-500);
   --color-card-gunmetal: var(--gunmetal-500);
+  --color-card-grey: var(--gunmetal-400);
+  --color-card-light: var(--mist-100);
   --color-on-card: var(--white);
 
   /* Charts: the design file's chart variables (chart/1 to chart/5). */

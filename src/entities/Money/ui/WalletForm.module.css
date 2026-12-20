@@ -1,0 +1,145 @@
+.fieldset {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+}
+
+.types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--space-2);
+}
+
+.type {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-lg);
+  padding-inline: var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.typeIcon {
+  flex: none;
+  color: var(--color-accent);
+}
+
+.on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+
+.uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.use {
+  min-height: var(--control-md);
+  padding-inline: var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  cursor: pointer;
+}
+
+.tones {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.toneButton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.swatch {
+  width: 75%;
+  height: 75%;
+  border-radius: 50%;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  border: var(--border-thick) solid var(--color-accent);
+  border-radius: 50%;
+}
+
+.brand {
+  background: var(--color-card-brand);
+}
+
+.dark {
+  background: var(--color-card-dark);
+}
+
+.gunmetal {
+  background: var(--color-card-gunmetal);
+}
+
+.grey {
+  background: var(--color-card-grey);
+}
+
+.light {
+  background: var(--color-card-light);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.blockBox {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.blockRow {
+  border-bottom: 0;
+}
+
+.blockLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.red {
+  color: var(--color-accent);
+}
+
+.blockNote {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
