@@ -115,6 +115,8 @@ export const SAMPLE_BASKET_CATEGORIES: Record<string, string> = {
   'cat-rent-in': 'Rent',
 };
 
+export const SAMPLE_CATEGORY_TYPES: Record<string, string> = { 'cat-savings': 'Savings', 'cat-salary': 'Income', 'cat-business': 'Income', 'cat-rent-in': 'Income' };
+
 const pay = (bucketId: string, itemId: string, amount: number, y: number, m: number, d: number, walletId: string): BasketPayment => ({ bucketId, itemId, amount, date: new Date(y, m, d, 10, 0), walletId });
 
 /** Six months of bills before December, all paid on their day, the water twice missed. */

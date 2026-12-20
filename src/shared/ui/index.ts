@@ -14,3 +14,5 @@ export { Select, type SelectOption } from './Select';
 export { IconButton } from './IconButton';
 export { Toast } from './Toast';
 export { ConfirmDialog } from './ConfirmDialog';
+export { DateField } from './DateField';
+export { ChoiceChips } from './ChoiceChips';

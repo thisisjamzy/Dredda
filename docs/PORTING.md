@@ -88,3 +88,22 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - Every entry is written with `withTransactionTime` (the chosen day, and the time typed or the time it is saved), in the user's settings time zone.
 - A link fills the form: `/new?type=transfer&from=&to=&amount=` (Wallets' "Move money") and `/new?wallet=` (a wallet's add button).
 - Left for later: templates (the header's copy button and "Save as a template"), paid from income, money a balance check found unaccounted, borrowing more or being paid back on a debt, investment returns, and recording from a planned debt or income line. Also left for later: the warning for spending or moving from a blocked wallet (Wallets frames 99493 and 99998). For now a blocked wallet can still be chosen to pay an expense, a transfer or a repayment; only savings leaves blocked wallets out of "From wallet". Every type that takes money out checks the wallet holds enough.
+
+## Baskets (20 December 2026)
+
+- **Data.** Baskets are Dreda's `buckets` and their `lineItems`, read as they are. What a basket has paid comes from transactions and transfers whose `bucketItem` points at one of its items, filled into each occurrence in date order. Each occurrence comes from Dreda's `itemOccurrenceDetail` and `basketCadenceOf`. Dreda's managed debt-repayment basket is hidden: Debts will show it.
+- **Writes.** New basket, Edit basket, the item form and Delete basket use Dreda's `createBucket`, `createBucketLineItem`, `updateBucket`, `updateBucketLineItem`, `deleteBucketLineItem` and `archiveBucket`/`restoreBucket`, unchanged.
+  - Delete archives the basket, so Undo and Settings can bring it back.
+  - An item with payments cannot be deleted; Dreda's own message says so.
+- **Kept on edit.** Dreda's updates overwrite whole documents, so the forms carry over what they do not show:
+  - for an item: priority, necessity, how it repeats, the savings wallet, charges and sub-items;
+  - for a basket: description, currency and defaults.
+  - How often (cadence) is written only when it changes. An older basket with no stored cadence keeps its items' own schedules; writing one would make its one-off items repeat.
+  - A start month is written only when one is chosen.
+- **Share or print** reuses the Transactions sheet, PDF and print code, with a basket sheet for one month (or the whole of a one-time basket).
+- **Left for later:**
+  - "Or start from what you already do" suggestions, and "People also add" chips, in New basket.
+  - Making each month's one-time basket by itself.
+  - Paying an item due in a month after this one (no Pay button there).
+  - Savings baskets are saved as Dreda buckets of type Savings. New entry's savings choice still lists `savingsGoals`, so linking a saving to a savings basket waits for Savings goals.
+  - "Filter items" is not in the three-dot menu: the filter sits by Items instead.

@@ -69,3 +69,27 @@
     background: var(--color-subtle-hover);
   }
 }
+
+/* DateField */
+.placeholder {
+  color: var(--color-text-muted);
+}
+
+.calendarMenu {
+  width: min(20rem, calc(100vw - 2 * var(--page-margin)));
+  padding: var(--space-3);
+}
+
+.clearDate {
+  width: 100%;
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-link);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}

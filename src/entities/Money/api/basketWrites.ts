@@ -1,0 +1,73 @@
+// Saving baskets with Dreda's own write functions (aggregation.ts), so the
+// documents are exactly what Dreda writes: createBucket and
+// createBucketLineItem (both guarded against double submits), updateBucket,
+// updateBucketLineItem, deleteBucketLineItem, and archive or restore for
+// delete and its Undo.
+
+import {
+  archiveBucket,
+  createBucket,
+  createBucketLineItem,
+  deleteBucketLineItem,
+  restoreBucket,
+  updateBucket,
+  updateBucketLineItem,
+  type CreateBucketInput,
+  type CreateBucketLineItemInput,
+} from '@/src/core/shared/firestore/aggregation';
+import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
+
+/** A new basket and the items it starts with. */
+export async function createBasket(uid: string, input: CreateBucketInput, items: CreateBucketLineItemInput[]): Promise<string> {
+  const id = await createBucket(uid, input);
+  for (const item of items) await createBucketLineItem(uid, id, input.kind, item);
+  return id;
+}
+
+/** Add an item, or save changes to one. */
+export async function saveBasketItem(uid: string, basketId: string, basketKind: 'Fixed' | 'Variable', itemId: string | null, input: CreateBucketLineItemInput): Promise<string> {
+  if (itemId) {
+    await updateBucketLineItem(uid, basketId, itemId, input);
+    return itemId;
+  }
+  return createBucketLineItem(uid, basketId, basketKind, input);
+}
+
+/** Delete an item. Dreda refuses one with payments recorded against it, and says why. */
+export async function removeBasketItem(uid: string, basketId: string, itemId: string): Promise<void> {
+  await deleteBucketLineItem(uid, basketId, itemId);
+}
+
+/** What a saved bucket holds, as the input updateBucket takes. Fields it never had stay unset. */
+export function savedBucketInput(b: FirestoreBucket): CreateBucketInput {
+  const keep = <K extends keyof FirestoreBucket>(k: K) => (b[k] === undefined ? {} : { [k]: b[k] });
+  return {
+    name: b.name,
+    description: b.description ?? '',
+    deadline: b.deadline?.toDate() ?? null,
+    currency: b.currency,
+    kind: b.kind ?? 'Variable',
+    type: b.type ?? 'Expense',
+    ...keep('categoryId'),
+    ...keep('startMonth'),
+    ...keep('repeats'),
+    ...keep('defaultPaidFrom'),
+    ...keep('automationDefault'),
+    ...keep('targetAmount'),
+    ...keep('cadence'),
+    ...keep('cadenceRule'),
+  } as CreateBucketInput;
+}
+
+export async function editBasket(uid: string, basketId: string, input: CreateBucketInput): Promise<void> {
+  await updateBucket(uid, basketId, input);
+}
+
+/** Delete is an archive: what was paid stays, and Undo (or Settings, archived baskets) brings it back. */
+export async function deleteBasket(uid: string, basketId: string): Promise<void> {
+  await archiveBucket(uid, basketId);
+}
+
+export async function undoDeleteBasket(uid: string, basketId: string): Promise<void> {
+  await restoreBucket(uid, basketId);
+}

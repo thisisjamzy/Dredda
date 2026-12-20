@@ -1,13 +1,15 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { CalendarDays, ChevronRight, Clock, Pencil, Plus, Repeat, ShoppingBasket, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
 import { filterCount } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, BASKET_DEFAULTS, basketFields, BASKETS_LIST_ID, basketsOverview, monthLine, monthWord, onlyMonth, useBaskets } from '@/src/entities/Money';
+import { amount, takeBasketDelete, undoDeleteBasket, useWalletWriter, BASKET_DEFAULTS, basketFields, BASKETS_LIST_ID, basketsOverview, monthLine, monthWord, onlyMonth, useBaskets } from '@/src/entities/Money';
 import { AddFilter, FilterChips, SearchControl, type FieldLook } from '@/src/features/SortAndFilter';
+import { CreateBasketDialog } from '@/src/features/CreateBasket';
 import { AheadNote, BasketTable, SixMonths, SummaryCard } from '@/src/widgets/BasketsOverview';
-import { Button, IconButton, PressButton, PressLink } from '@/src/shared/ui';
+import { Button, IconButton, PressButton, PressLink, Toast } from '@/src/shared/ui';
 import styles from './Baskets.module.css';
 
 const ICONS: Record<string, LucideIcon> = { kind: ShoppingBasket, often: Repeat, month: CalendarDays, wallet: Wallet, next: Clock, left: BarChart3, name: Pencil };
@@ -15,7 +17,8 @@ const ICONS: Record<string, LucideIcon> = { kind: ShoppingBasket, often: Repeat,
 /** Baskets (design page Baskets, section 1): every basket, never limited
  *  to one month, with what it needs this month and next. */
 export function BasketsScreen() {
-  const { plans, wallets, now, loading } = useBaskets();
+  const router = useRouter();
+  const { plans, wallets, categories, now, loading } = useBaskets();
   const overview = useMemo(() => basketsOverview(plans, now), [plans, now]);
   const fields = useMemo(() => basketFields(overview.rows, wallets, now), [overview.rows, wallets, now]);
   const list = useListQuery({ listId: BASKETS_LIST_ID, fields, defaults: BASKET_DEFAULTS });
@@ -28,7 +31,27 @@ export function BasketsScreen() {
   const monthAmounts = useMemo(() => new Map(month ? shown.map((r) => [r.id, byId.get(r.id)!.planned[month] ?? 0]) : []), [month, shown, byId]);
   const without = month ? overview.rows.filter((r) => !shown.some((s) => s.id === r.id)).map((r) => r.name) : [];
   const [creating, setCreating] = useState(false);
+  // A basket deleted on its own page arrives here with its Undo.
+  const [deleted, setDeleted] = useState(() => takeBasketDelete());
+  const [toast, setToast] = useState<string | null>(() => (deleted ? `${deleted.name} deleted` : null));
+  const writer = useWalletWriter();
   const onNew = () => setCreating(true);
+
+  const dialog = (
+    <CreateBasketDialog
+      open={creating}
+      onClose={() => setCreating(false)}
+      now={now}
+      wallets={wallets.map((w) => ({ id: w.id, name: w.name, savings: Boolean(w.savings) }))}
+      categories={categories}
+      savingsCategoryId={categories.find((c) => c.type === 'Savings')?.id ?? null}
+      names={plans.map((p) => p.name)}
+      onCreated={(id, name) => {
+        if (id) router.push(`/baskets/${encodeURIComponent(id)}`);
+        else setToast(`${name} saved. The preview keeps nothing.`);
+      }}
+    />
+  );
 
   const header = (
     <header className={styles.header}>
@@ -57,6 +80,7 @@ export function BasketsScreen() {
             New basket
           </Button>
         </section>
+        {dialog}
       </div>
     );
 
@@ -138,6 +162,15 @@ export function BasketsScreen() {
           }
         />
       </div>
+      {dialog}
+      <Toast
+        message={toast}
+        onClose={() => {
+          setToast(null);
+          setDeleted(null);
+        }}
+        action={deleted ? { label: 'Undo', run: () => void (deleted.id ? writer.run((uid) => undoDeleteBasket(uid, deleted.id!)) : null) } : undefined}
+      />
     </div>
   );
 }

@@ -1,0 +1,47 @@
+'use client';
+
+import { DateField, Select, TextField } from '@/src/shared/ui';
+import { itemProblems, type ItemDraft } from '../model/basketForm';
+import styles from './ItemFields.module.css';
+
+type Choice = { id: string; name: string };
+
+type Props = {
+  item: ItemDraft;
+  onChange: (next: ItemDraft) => void;
+  categories: Choice[];
+  wallets: Choice[];
+  /** Shown under the amount: "For Holiday trip". */
+  basketName: string;
+  /** Show problems once Add (or Save) has been pressed. */
+  tried: boolean;
+  /** Income: "Goes into"; savings and spending: "Pay from". */
+  walletLabel?: string;
+};
+
+/** A basket item: the amount, what it is, its category and date, the wallet, and notes
+ *  (design: Forms, "New basket item"). */
+export function ItemFields({ item, onChange, categories, wallets, basketName, tried, walletLabel = 'Pay from' }: Props) {
+  const problems = itemProblems(item);
+  const set = (patch: Partial<ItemDraft>) => onChange({ ...item, ...patch });
+  return (
+    <div className={styles.fields}>
+      <label className={styles.amountBox}>
+        <span className={styles.caption}>Amount</span>
+        <span className={styles.amountRow}>
+          <input className={styles.amount} inputMode="decimal" autoComplete="off" placeholder="0" value={item.amount} onChange={(e) => set({ amount: e.target.value.replace(/[^\d\s.,]/g, '') })} aria-invalid={tried && Boolean(problems.amount)} />
+          <span className={styles.caption}>FCFA</span>
+        </span>
+        <span className={styles.caption}>For {basketName}</span>
+      </label>
+      {tried && problems.amount && <p className={styles.problem}>{problems.amount}</p>}
+      <TextField label="What is it?" value={item.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} autoComplete="off" />
+      <div className={styles.pair}>
+        <Select label="Category" showLabel value={item.categoryId ?? ''} options={[{ value: '', label: 'No category' }, ...categories.map((c) => ({ value: c.id, label: c.name }))]} onChange={(v) => set({ categoryId: v || null })} />
+        <DateField label="Due" value={item.due} onChange={(due) => set({ due })} clearable placeholder="No date" align="end" />
+      </div>
+      <Select label={walletLabel} showLabel value={item.walletId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />
+      <TextField label="Notes" value={item.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Anything to remember" autoComplete="off" />
+    </div>
+  );
+}

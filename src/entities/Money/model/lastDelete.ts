@@ -15,3 +15,16 @@ export function takeDelete(): { name: string; done: DeleteDone | null } | null {
   last = null;
   return was;
 }
+
+// The same for a deleted basket: its id brings it back (null in the preview).
+let lastBasket: { name: string; id: string | null } | null = null;
+
+export function handOverBasketDelete(name: string, id: string | null) {
+  lastBasket = { name, id };
+}
+
+export function takeBasketDelete(): { name: string; id: string | null } | null {
+  const was = lastBasket;
+  lastBasket = null;
+  return was;
+}

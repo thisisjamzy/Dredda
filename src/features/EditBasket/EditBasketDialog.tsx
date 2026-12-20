@@ -1,0 +1,175 @@
+'use client';
+
+import { useState } from 'react';
+import { ArrowUpDown, CalendarDays, History, Trash2 } from 'lucide-react';
+import {
+  basketProblems,
+  deleteBasket,
+  draftOfBucket,
+  editBasket,
+  editedBucketInput,
+  fcfa,
+  monthWord,
+  OFTEN_CHOICES,
+  savedBucketInput,
+  useWalletWriter,
+  type BasketDraft,
+  type BasketPlan,
+  type BasketSource,
+} from '@/src/entities/Money';
+import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
+import { Button, ChoiceChips, DateField, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
+import styles from './EditBasket.module.css';
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  now: Date;
+  plan: BasketPlan;
+  source: BasketSource;
+  /** The saved document (null in the preview). */
+  bucket: FirestoreBucket | null;
+  names: string[];
+  wallets: { id: string; name: string; savings: boolean }[];
+  onSaved: (message: string) => void;
+  onDeleted: (name: string) => void;
+};
+
+/** Edit basket, and Delete basket from it (design: Forms, section 9). */
+export function EditBasketDialog({ open, onClose, now, plan, source, bucket, names, wallets, onSaved, onDeleted }: Props) {
+  const [initial] = useState<BasketDraft>(() => draftOfBucket(source, now));
+  const [draft, setDraft] = useState<BasketDraft>(initial);
+  const [tried, setTried] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const { run, busy, error, clearError } = useWalletWriter();
+  const problems = basketProblems({ ...draft, each: '1', walletId: draft.walletId ?? 'x', fromId: draft.fromId ?? 'x', toId: 'y' }, names, plan.name);
+  const set = (patch: Partial<BasketDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const months = Array.from({ length: 25 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 12 + i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return { value: key, label: monthWord(key, true) };
+  });
+
+  const close = () => {
+    clearError();
+    setDeleting(false);
+    onClose();
+  };
+
+  const save = async () => {
+    if (problems.name) {
+      setTried(true);
+      return;
+    }
+    const { ok } = await run((uid) => editBasket(uid, plan.id, editedBucketInput(savedBucketInput(bucket!), { ...draft, fromId: draft.walletId }, draft.often !== initial.often)));
+    if (ok) {
+      onSaved(`${draft.name.trim()} saved`);
+      close();
+    }
+  };
+
+  const remove = async () => {
+    const { ok } = await run((uid) => deleteBasket(uid, plan.id));
+    if (ok) {
+      onDeleted(plan.name);
+      close();
+    }
+  };
+
+  if (deleting) {
+    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const paidNow = plan.paid[current] ?? 0;
+    const open_ = (plan.rows[current] ?? []).filter((r) => !r.done);
+    const leftNow = open_.reduce((s, r) => s + r.amount - r.paid, 0);
+    return (
+      <Dialog open={open} onClose={close} title={`Delete ${plan.name}?`} header={false}>
+        <div className={styles.confirm}>
+          <span className={styles.bin} aria-hidden>
+            <Trash2 size={20} />
+          </span>
+          <h2 className={styles.h2}>Delete {plan.name}?</h2>
+          <p className={styles.muted}>Here is what happens if you go ahead.</p>
+          <ul className={styles.effects}>
+            <li>
+              <ArrowUpDown size={18} aria-hidden className={styles.red} />
+              <span>
+                <strong>What you paid stays</strong>
+                <span className={styles.muted}>{paidNow > 0 ? `${fcfa(paidNow)} stays in your history and in the ${monthWord(current)} budget.` : 'Everything already recorded stays in your history.'}</span>
+              </span>
+            </li>
+            <li>
+              <CalendarDays size={18} aria-hidden className={styles.red} />
+              <span>
+                <strong>
+                  {open_.length} {open_.length === 1 ? 'payment leaves' : 'payments leave'} your budget
+                </strong>
+                <span className={styles.muted}>{open_.length ? `${fcfa(leftNow)} will no longer be planned. You still have to pay them yourself.` : 'Nothing else is planned from it.'}</span>
+              </span>
+            </li>
+            <li>
+              <History size={18} aria-hidden className={styles.red} />
+              <span>
+                <strong>Past budgets do not change</strong>
+                <span className={styles.muted}>Earlier months stay as they were.</span>
+              </span>
+            </li>
+          </ul>
+          <p className={styles.muted}>You can undo this, and bring it back later from Settings, archived baskets.</p>
+          {error && (
+            <p className={styles.problem} role="alert">
+              {error}
+            </p>
+          )}
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={() => setDeleting(false)}>
+              Keep basket
+            </Button>
+            <Button onClick={remove} loading={busy}>
+              Delete basket
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
+
+  const spendWallets = wallets.filter((w) => !w.savings);
+  return (
+    <Dialog open={open} onClose={close} title="Edit basket" phone="page">
+      <div className={styles.body}>
+        <TextField label="Basket name" value={draft.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} autoComplete="off" />
+        {draft.kind === 'expense' && <ChoiceChips label="How often?" value={draft.often} options={OFTEN_CHOICES} onChange={(often) => set({ often })} />}
+        {draft.kind === 'income' && <ChoiceChips label="How often?" value={draft.often === 'once' ? 'month' : draft.often} options={OFTEN_CHOICES.filter((o) => o.value !== 'once')} onChange={(often) => set({ often })} />}
+        {draft.kind === 'savings' && <TextField label="How much do you need?" inputMode="decimal" value={draft.target} onChange={(e) => set({ target: e.target.value })} suffix="FCFA" placeholder="0" />}
+        <Select
+          label={draft.kind === 'income' ? 'Goes into' : draft.kind === 'savings' ? 'Take from' : 'Pay from'}
+          showLabel
+          value={draft.walletId ?? ''}
+          options={[{ value: '', label: 'Set on each item' }, ...(draft.kind === 'income' ? wallets : spendWallets).map((w) => ({ value: w.id, label: w.name }))]}
+          onChange={(v) => set({ walletId: v || null })}
+        />
+        {draft.often === 'once' && draft.kind === 'expense' ? (
+          <DateField label="Needed by" value={draft.neededBy} onChange={(neededBy) => set({ neededBy })} clearable placeholder="No date" />
+        ) : (
+          <div className={styles.pair}>
+            <Select label="Starts" showLabel value={draft.startMonth} options={[...(draft.startMonth ? [] : [{ value: '', label: 'When its items start' }]), ...months]} onChange={(startMonth) => set({ startMonth })} />
+            <Select label="Ends" showLabel value={draft.endMonth ?? ''} options={[{ value: '', label: 'No end date' }, ...months.slice(12)]} onChange={(v) => set({ endMonth: v || null })} />
+          </div>
+        )}
+        <p className={styles.muted}>Changing how often or the wallet changes the basket for the months ahead. Each item keeps its own date and wallet.</p>
+        {error && (
+          <p className={styles.problem} role="alert">
+            {error}
+          </p>
+        )}
+        <PressButton className={styles.deleteLink} onClick={() => setDeleting(true)}>
+          <Trash2 size={16} aria-hidden />
+          Delete this basket
+        </PressButton>
+        <Button onClick={save} loading={busy}>
+          Save changes
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

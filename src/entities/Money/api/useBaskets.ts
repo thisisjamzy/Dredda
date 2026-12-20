@@ -17,9 +17,9 @@ import { addMonths, buildLegacyLinks, monthKeyOf, resolveLink } from '@/src/core
 import type { FirestoreBucket, FirestoreBucketLineItem, FirestoreTransaction, FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { countsInFigures } from '@/src/core/shared/firestore/types';
 import { usePreview } from '@/src/shared/lib/usePreview';
-import { buildBasketPlans, monthsFrom, type BasketPayment, type BasketPlan, type BasketWallet } from '../model/baskets';
-import { abbreviate } from '../model/wallets';
-import { SAMPLE_BASKETS, SAMPLE_BASKET_CATEGORIES, SAMPLE_BASKET_ITEMS, SAMPLE_BASKET_PAYMENTS } from './sampleBaskets';
+import { buildBasketPlans, monthsFrom, type BasketItemSource, type BasketPayment, type BasketPlan, type BasketSource, type BasketWallet } from '../model/baskets';
+import { abbreviate, countsAsSavings } from '../model/wallets';
+import { SAMPLE_BASKETS, SAMPLE_BASKET_CATEGORIES, SAMPLE_CATEGORY_TYPES, SAMPLE_BASKET_ITEMS, SAMPLE_BASKET_PAYMENTS } from './sampleBaskets';
 import { SAMPLE_WALLET_VIEWS } from './sampleWallets';
 import type { DreddaAccount } from './useWallets';
 
@@ -85,9 +85,12 @@ export interface BasketsData {
   plans: BasketPlan[];
   wallets: BasketWallet[];
   categoryName: (id: string | null) => string;
-  /** The raw documents, for edits. */
+  categories: { id: string; name: string; type: string }[];
+  /** The saved baskets and items, for the edit forms (the sample ones in the preview). */
+  sources: BasketSource[];
+  itemSources: Record<string, BasketItemSource[]>;
+  /** The raw documents, for edits that keep what the forms do not show. */
   buckets: FirestoreBucket[];
-  itemsByBucket: Record<string, FirestoreBucketLineItem[]>;
   ctx: CurrencyContext | null;
 }
 
@@ -117,10 +120,12 @@ export function useBaskets(): BasketsData {
         loading: preview === null,
         now,
         plans,
-        wallets: SAMPLE_WALLET_VIEWS.map((w) => ({ id: w.id, name: w.name, shortName: w.shortName, blocked: w.id === 'rainy' })),
+        wallets: SAMPLE_WALLET_VIEWS.map((w) => ({ id: w.id, name: w.name, shortName: w.shortName, blocked: w.id === 'rainy', savings: w.id === 'rainy' || countsAsSavings(w) })),
         categoryName: (id) => (id ? (SAMPLE_BASKET_CATEGORIES[id] ?? '') : ''),
+        categories: Object.entries(SAMPLE_BASKET_CATEGORIES).map(([id, name]) => ({ id, name, type: SAMPLE_CATEGORY_TYPES[id] ?? 'Expense' })),
+        sources: preview === true ? SAMPLE_BASKETS : [],
+        itemSources: preview === true ? SAMPLE_BASKET_ITEMS : {},
         buckets: [],
-        itemsByBucket: {},
         ctx: null,
       };
     }
@@ -138,10 +143,12 @@ export function useBaskets(): BasketsData {
       loading: authLoading || bucketsLoading || itemsLoading || txLoading || moveLoading || accountsLoading || ctxLoading,
       now,
       plans,
-      wallets: open.map((a) => ({ id: a.id, name: a.name, shortName: a.shortName || abbreviate(a.name), blocked: Boolean(a.notSpendable || a.frozen) })),
+      wallets: open.filter((a) => !a.archived).map((a) => ({ id: a.id, name: a.name, shortName: a.shortName || abbreviate(a.name), blocked: Boolean(a.notSpendable || a.frozen), savings: countsAsSavings({ type: a.type, blocked: Boolean(a.notSpendable || a.frozen) }) })),
       categoryName: (id) => (id ? (names.get(id) ?? '') : ''),
+      categories: categories.map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
+      sources: buckets,
+      itemSources: itemsByBucket,
       buckets,
-      itemsByBucket,
       ctx,
     };
   }, [preview, now, buckets, itemsByBucket, txs, moves, accounts, categories, ctx, authLoading, bucketsLoading, itemsLoading, txLoading, moveLoading, accountsLoading, ctxLoading]);

@@ -1,0 +1,335 @@
+// The basket forms (design page Forms, sections 7 to 9): New basket in
+// three kinds (things to pay for, money coming in, something to save for),
+// a basket item, and Edit basket. Drafts hold what is typed; these turn
+// them into Dreda's own bucket and line item inputs. Pure: tested in
+// test/moneyBasketForm.test.ts.
+
+import type { BasketCadence, Frequency, IncomeMode } from '@/src/core/shared/firestore/types';
+import type { CreateBucketInput, CreateBucketLineItemInput } from '@/src/core/shared/firestore/aggregation';
+import { amountOf } from './wallets';
+import { amount as group } from './format';
+import { monthWord } from './baskets';
+
+export type BasketKindChoice = 'expense' | 'income' | 'savings';
+export type HowOften = 'once' | 'week' | 'month' | 'year';
+export type SaveOften = 'week' | 'twice' | 'month';
+
+export const KIND_CHOICES: { value: BasketKindChoice; title: string; note: string }[] = [
+  { value: 'expense', title: 'Things to pay for', note: 'Bills, a trip, school, a party' },
+  { value: 'income', title: 'Money coming in', note: 'Salary, sales, rent you collect' },
+  { value: 'savings', title: 'Something to save for', note: 'A goal, kept in a savings wallet' },
+];
+
+export const OFTEN_CHOICES: { value: HowOften; label: string }[] = [
+  { value: 'once', label: 'One time' },
+  { value: 'week', label: 'Every week' },
+  { value: 'month', label: 'Every month' },
+  { value: 'year', label: 'Every year' },
+];
+
+export const SAVE_OFTEN_CHOICES: { value: SaveOften; label: string }[] = [
+  { value: 'week', label: 'Every week' },
+  { value: 'twice', label: 'Twice a month' },
+  { value: 'month', label: 'Every month' },
+];
+
+const CADENCE: Record<HowOften, BasketCadence> = { once: 'Once', week: 'Weekly', month: 'Monthly', year: 'Yearly' };
+const OFTEN_OF: Partial<Record<BasketCadence, HowOften>> = { Once: 'once', Weekly: 'week', Monthly: 'month', Yearly: 'year' };
+
+export interface ItemDraft {
+  key: string;
+  /** Set when editing an item that is saved. */
+  id: string | null;
+  name: string;
+  amount: string;
+  categoryId: string | null;
+  /** yyyy-MM-dd, or '' for no date. */
+  due: string;
+  walletId: string | null;
+  notes: string;
+}
+
+export interface BasketDraft {
+  kind: BasketKindChoice;
+  name: string;
+  often: HowOften;
+  /** One time: the day it is needed by (yyyy-MM-dd). */
+  neededBy: string;
+  /** Where items are paid from (income: where the money goes). */
+  walletId: string | null;
+  /** yyyy-MM: the first month ('' when a saved basket never had one). */
+  startMonth: string;
+  /** yyyy-MM: the last month, or null for no end. */
+  endMonth: string | null;
+  items: ItemDraft[];
+  // Money coming in
+  incomeMode: IncomeMode;
+  each: string;
+  /** Every week: 0 (Sunday) to 6. Every month or year: the day of the month. */
+  expectedOn: number;
+  categoryId: string | null;
+  // Something to save for
+  target: string;
+  saveOften: SaveOften;
+  fromId: string | null;
+  toId: string | null;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+export const dayKeyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const monthKeyOfDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+export const dateOfDay = (day: string): Date | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+let seq = 0;
+export function emptyItem(walletId: string | null = null, categoryId: string | null = null): ItemDraft {
+  seq += 1;
+  return { key: `item-${seq}`, id: null, name: '', amount: '', categoryId, due: '', walletId, notes: '' };
+}
+
+export function emptyBasket(kind: BasketKindChoice, now: Date): BasketDraft {
+  return {
+    kind,
+    name: '',
+    often: kind === 'income' ? 'month' : 'month',
+    neededBy: '',
+    walletId: null,
+    startMonth: monthKeyOfDate(now),
+    endMonth: null,
+    items: [],
+    incomeMode: 'lump_sum',
+    each: '',
+    expectedOn: kind === 'income' ? 28 : 1,
+    categoryId: null,
+    target: '',
+    saveOften: 'month',
+    fromId: null,
+    toId: null,
+  };
+}
+
+export interface BasketProblems {
+  name: string | null;
+  each: string | null;
+  wallet: string | null;
+  to: string | null;
+  items: string | null;
+}
+
+/** What stops the basket step being saved, in plain words. */
+export function basketProblems(d: BasketDraft, names: string[], exceptName?: string): BasketProblems {
+  const name = d.name.trim();
+  const taken = names.some((n) => n.trim().toLowerCase() === name.toLowerCase() && n.trim().toLowerCase() !== exceptName?.trim().toLowerCase());
+  return {
+    name: !name ? (d.kind === 'savings' ? 'Say what you are saving for.' : 'Give the basket a name.') : taken ? `You already have a basket called ${name}.` : null,
+    each: (d.kind === 'income' || d.kind === 'savings') && amountOf(d.each) <= 0 ? (d.kind === 'income' ? 'Say about how much comes in.' : 'Say how much you put aside each time.') : null,
+    wallet: d.kind === 'income' && !d.walletId ? 'Choose the wallet it goes into.' : d.kind === 'savings' && !d.fromId ? 'Choose where the money comes from.' : null,
+    to: d.kind === 'savings' && !d.toId ? 'Choose the savings wallet it is kept in.' : d.kind === 'savings' && d.toId === d.fromId ? 'Keep it in a different wallet from the one it comes from.' : null,
+    items: null,
+  };
+}
+
+export const hasProblem = (p: BasketProblems) => Object.values(p).some(Boolean);
+
+export interface ItemProblems {
+  name: string | null;
+  amount: string | null;
+}
+
+export function itemProblems(i: ItemDraft): ItemProblems {
+  return {
+    name: i.name.trim() ? null : 'Say what it is.',
+    amount: amountOf(i.amount) > 0 ? null : 'Type the amount.',
+  };
+}
+
+/** Total of the items typed so far. */
+export const itemsTotal = (items: ItemDraft[]) => items.reduce((s, i) => s + amountOf(i.amount), 0);
+
+/** How many saves a month at this pace. */
+const SAVES_A_MONTH: Record<SaveOften, number> = { week: 52 / 12, twice: 2, month: 1 };
+
+/** "At this pace you reach 500 000 in June 2027." Null when it cannot be worked out. */
+export function savingsForecast(d: BasketDraft, savedSoFar: number, now: Date): string | null {
+  const target = amountOf(d.target);
+  const each = amountOf(d.each);
+  if (target <= 0 || each <= 0) return null;
+  const left = Math.max(0, target - savedSoFar);
+  if (left <= 0) return `You already have ${group(target)}.`;
+  const months = Math.ceil(left / (each * SAVES_A_MONTH[d.saveOften]));
+  const when = new Date(now.getFullYear(), now.getMonth() + months, 1);
+  return `At this pace you reach ${group(target)} in ${monthWord(monthKeyOfDate(when), true)}.`;
+}
+
+/** The next date on or after `from` that falls on `weekday` (0 is Sunday). */
+function nextWeekday(from: Date, weekday: number): Date {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  d.setDate(d.getDate() + ((weekday - d.getDay() + 7) % 7));
+  return d;
+}
+
+const firstOf = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, 1);
+};
+const dayIn = (month: string, day: number) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, Math.min(day, new Date(y, m, 0).getDate()));
+};
+
+/** Dreda's bucket for the draft. */
+export function bucketInputOf(d: BasketDraft, currency: string): CreateBucketInput {
+  const cadence: BasketCadence = d.kind === 'savings' ? (d.saveOften === 'week' ? 'Weekly' : 'Monthly') : d.kind === 'income' ? CADENCE[d.often === 'once' ? 'month' : d.often] : CADENCE[d.often];
+  const once = cadence === 'Once';
+  const end = d.endMonth ? new Date(firstOf(d.endMonth).getFullYear(), firstOf(d.endMonth).getMonth() + 1, 0) : null;
+  return {
+    name: d.name.trim(),
+    description: '',
+    deadline: once ? dateOfDay(d.neededBy) : end,
+    currency,
+    kind: once ? 'Variable' : 'Fixed',
+    type: d.kind === 'income' ? 'Income' : d.kind === 'savings' ? 'Savings' : 'Expense',
+    cadence,
+    repeats: once ? 'once' : 'monthly',
+    startMonth: d.startMonth || null,
+    defaultPaidFrom: (d.kind === 'savings' ? d.fromId : d.walletId) ? `account:${d.kind === 'savings' ? d.fromId : d.walletId}` : null,
+    categoryId: d.kind === 'income' ? d.categoryId : null,
+    targetAmount: d.kind === 'savings' && amountOf(d.target) > 0 ? amountOf(d.target) : null,
+  };
+}
+
+const ITEM_BASE = { description: '', priority: 'Medium' as const, necessity: 'MustHave' as const };
+
+/** One item of a basket, as Dreda saves it. Items run on the basket's cadence, from their date. */
+export function itemInputOf(i: ItemDraft, d: Pick<BasketDraft, 'kind' | 'startMonth' | 'neededBy'>): CreateBucketLineItemInput {
+  const due = dateOfDay(i.due);
+  return {
+    ...ITEM_BASE,
+    name: i.name.trim(),
+    description: i.notes.trim(),
+    amount: amountOf(i.amount),
+    categoryId: i.categoryId ?? '',
+    categoryType: d.kind === 'income' ? 'Income' : d.kind === 'savings' ? 'Savings' : 'Expense',
+    accountId: i.walletId,
+    dueDate: due ?? dateOfDay(d.neededBy) ?? null,
+  };
+}
+
+/** The items a new basket starts with: those typed, or for income and savings the ones the form implies. */
+export function itemInputsOf(d: BasketDraft, savingsCategoryId: string | null): CreateBucketLineItemInput[] {
+  if (d.kind === 'expense') return d.items.filter((i) => !itemProblems(i).name && !itemProblems(i).amount).map((i) => itemInputOf(i, d));
+  const each = amountOf(d.each);
+  if (d.kind === 'income') {
+    const start = firstOf(d.startMonth);
+    const due = d.often === 'week' ? nextWeekday(start, d.expectedOn) : dayIn(d.startMonth, d.expectedOn);
+    return [
+      {
+        ...ITEM_BASE,
+        name: d.name.trim(),
+        amount: each,
+        categoryId: d.categoryId ?? '',
+        categoryType: 'Income',
+        accountId: d.walletId,
+        toAccountId: d.walletId,
+        dueDate: due,
+        incomeMode: d.incomeMode,
+      },
+    ];
+  }
+  const saving = (name: string, due: Date): CreateBucketLineItemInput => ({
+    ...ITEM_BASE,
+    name,
+    amount: each,
+    categoryId: savingsCategoryId ?? '',
+    categoryType: 'Savings',
+    accountId: d.fromId,
+    toAccountId: d.toId,
+    dueDate: due,
+  });
+  if (d.saveOften === 'twice') return [saving('Start of the month', dayIn(d.startMonth, 1)), saving('End of the month', dayIn(d.startMonth, 28))];
+  if (d.saveOften === 'week') return [saving('Every week', nextWeekday(firstOf(d.startMonth), 1))];
+  return [saving('Each month', dayIn(d.startMonth, 28))];
+}
+
+/** Edit basket: the fields of a saved bucket the form shows. */
+export function draftOfBucket(
+  b: { name: string; type?: string; cadence?: BasketCadence | null; repeats?: 'monthly' | 'once' | null; kind?: 'Fixed' | 'Variable'; deadline: { toDate(): Date } | null; startMonth?: string | null; defaultPaidFrom?: string | null; targetAmount?: number | null },
+  now: Date,
+): BasketDraft {
+  const kind: BasketKindChoice = b.type === 'Income' ? 'income' : b.type === 'Savings' ? 'savings' : 'expense';
+  const cadence = b.cadence ?? ((b.repeats ?? (b.kind === 'Fixed' ? 'monthly' : 'once')) === 'monthly' ? 'Monthly' : 'Once');
+  const often = OFTEN_OF[cadence] ?? 'month';
+  const deadline = b.deadline?.toDate() ?? null;
+  const wallet = b.defaultPaidFrom?.startsWith('account:') ? b.defaultPaidFrom.slice(8) : null;
+  return {
+    ...emptyBasket(kind, now),
+    name: b.name,
+    often,
+    neededBy: often === 'once' && deadline ? dayKeyOf(deadline) : '',
+    endMonth: often !== 'once' && deadline ? monthKeyOfDate(deadline) : null,
+    // Left unset when it never had one: writing it could move dateless items.
+    startMonth: b.startMonth ?? '',
+    walletId: wallet,
+    fromId: wallet,
+    target: b.targetAmount ? String(b.targetAmount) : '',
+  };
+}
+
+/**
+ * Edit basket keeps what the form does not show (description, currency,
+ * defaults) and changes the rest. How often is written only when it was
+ * changed: an older basket with no stored cadence keeps its items' own
+ * schedules, and writing one would make its one-off items repeat.
+ */
+export function editedBucketInput(saved: CreateBucketInput, d: BasketDraft, oftenChanged: boolean): CreateBucketInput {
+  const next = bucketInputOf({ ...d, kind: saved.type === 'Income' ? 'income' : saved.type === 'Savings' ? 'savings' : 'expense' }, saved.currency);
+  return {
+    ...saved,
+    name: next.name,
+    deadline: next.deadline,
+    kind: oftenChanged ? next.kind : saved.kind,
+    cadence: oftenChanged && d.kind !== 'savings' ? next.cadence : saved.cadence,
+    repeats: oftenChanged ? next.repeats : saved.repeats,
+    startMonth: d.startMonth ? next.startMonth : saved.startMonth,
+    defaultPaidFrom: next.defaultPaidFrom,
+    targetAmount: d.kind === 'savings' ? next.targetAmount : saved.targetAmount,
+  };
+}
+
+/** An item's form from a saved item. */
+export function draftOfItem(i: { id: string; name: string; amount: number; categoryId?: string | null; dueDate: { toDate(): Date } | null; accountId: string | null; description?: string }): ItemDraft {
+  return {
+    ...emptyItem(),
+    id: i.id,
+    name: i.name,
+    amount: String(i.amount),
+    categoryId: i.categoryId || null,
+    due: i.dueDate ? dayKeyOf(i.dueDate.toDate()) : '',
+    walletId: i.accountId,
+    notes: i.description ?? '',
+  };
+}
+
+type SavedItemExtras = {
+  priority?: CreateBucketLineItemInput['priority'];
+  necessity?: CreateBucketLineItemInput['necessity'];
+  toAccountId?: string | null;
+  charges?: number | null;
+  recurrence?: { frequency: Frequency; interval: number; rule?: string | null } | null;
+  subItems?: CreateBucketLineItemInput['subItems'] | null;
+};
+
+/** What Dreda's item update would otherwise overwrite: kept as saved, since the form does not show it. */
+export function keptOfItem(saved: SavedItemExtras): Partial<CreateBucketLineItemInput> {
+  return {
+    ...(saved.priority ? { priority: saved.priority } : {}),
+    ...(saved.necessity ? { necessity: saved.necessity } : {}),
+    toAccountId: saved.toAccountId ?? null,
+    charges: saved.charges ?? null,
+    recurrence: saved.recurrence ? { frequency: saved.recurrence.frequency, interval: saved.recurrence.interval ?? 1, rule: saved.recurrence.rule ?? null } : null,
+    subItems: saved.subItems ?? [],
+  };
+}

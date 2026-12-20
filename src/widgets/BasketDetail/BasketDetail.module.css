@@ -200,6 +200,16 @@
   min-width: 0;
 }
 
+.rowOpen {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .rowName {
   overflow: hidden;
   font-weight: var(--weight-semibold);

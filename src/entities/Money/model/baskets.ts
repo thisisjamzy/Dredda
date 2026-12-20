@@ -399,6 +399,8 @@ export interface BasketWallet {
   name: string;
   shortName: string;
   blocked: boolean;
+  /** Blocked as savings, or a savings account: where savings are kept. */
+  savings?: boolean;
 }
 
 export type StatIcon = 'paid' | 'next' | 'wallet' | 'ends' | 'usually' | 'biggest' | 'items' | 'month' | 'repeat' | 'goal' | 'started' | 'togo';

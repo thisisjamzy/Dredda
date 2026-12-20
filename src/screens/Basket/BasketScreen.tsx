@@ -6,10 +6,16 @@ import { ArrowLeft, CalendarDays, Check, ChevronLeft, MoreHorizontal, Pencil, Pl
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { filterCount } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, useBaskets, type BasketPlan } from '@/src/entities/Money';
+import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, handOverBasketDelete, orderRows, useBaskets, type BasketPlan, type ItemDraft, type PlanRow } from '@/src/entities/Money';
+import { firstName } from '@/src/entities/Session';
+import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
+import { BasketItemDialog } from '@/src/features/BasketItem';
+import { EditBasketDialog } from '@/src/features/EditBasket';
+import { ShareDialog } from '@/src/features/ShareEntries';
+import { usePreview } from '@/src/shared/lib/usePreview';
 import { BasketCard, BasketItems, BasketStats } from '@/src/widgets/BasketDetail';
-import { AnchoredMenu, IconButton, PressButton, PressLink } from '@/src/shared/ui';
+import { AnchoredMenu, IconButton, PressButton, PressLink, Toast } from '@/src/shared/ui';
 import styles from './Basket.module.css';
 
 const ICONS: Record<string, LucideIcon> = { status: Check, category: Tag, wallet: Wallet, amount: BarChart3, name: Pencil };
@@ -59,6 +65,28 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
   const month = asked && /^\d{4}-\d{2}$/.test(asked) ? asked : current;
   const view = useMemo(() => basketPage(plan, month, now, wallets), [plan, month, now, wallets]);
   const [menu, setMenu] = useState<MenuView>(null);
+  const [item, setItem] = useState<{ draft: ItemDraft; saved: Parameters<typeof BasketItemDialog>[0]['saved'] } | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const preview = usePreview();
+  const { user } = useFirebaseUser();
+  const owner = preview ? 'Ama' : firstName(user?.displayName ?? '');
+  const source = data.sources.find((b) => b.id === plan.id) ?? null;
+  const bucket = data.buckets.find((b) => b.id === plan.id) ?? null;
+  const savedItems = data.itemSources[plan.id] ?? [];
+  const itemCategories = data.categories.filter((c) => c.type === (plan.flow === 'income' ? 'Income' : plan.flow === 'savings' ? 'Savings' : 'Expense'));
+  const itemWallets = wallets.filter((w) => (plan.flow === 'expense' ? !w.savings : true));
+
+  const openItem = (r: PlanRow | null) => {
+    if (!r) {
+      setItem({ draft: { ...emptyItem(plan.walletId), due: '' }, saved: null });
+      return;
+    }
+    const saved = savedItems.find((i) => i.id === r.itemId);
+    if (!saved) return;
+    setItem({ draft: draftOfItem(saved), saved });
+  };
   const walletName = (wid: string | null) => wallets.find((w) => w.id === wid)?.name ?? '';
 
   const fields = useMemo(() => basketItemFields(view.rows, categoryName, walletName), [view.rows, categoryName, wallets]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -102,9 +130,25 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
                   </>
                 ) : (
                   <>
-                    <MenuItem icon={Pencil} title="Edit basket" note="Name, wallet, dates, or delete it" onClick={() => setMenu(null)} />
+                    <MenuItem
+                      icon={Pencil}
+                      title="Edit basket"
+                      note="Name, wallet, dates, or delete it"
+                      onClick={() => {
+                        setMenu(null);
+                        setEditing(true);
+                      }}
+                    />
                     {!view.wholeBasket && view.months.length > 0 && <MenuItem icon={CalendarDays} title="See one month" note="Items and totals for one month" onClick={() => setMenu('months')} />}
-                    <MenuItem icon={Share2} title="Share or print" note="A receipt you can send or save" onClick={() => setMenu(null)} />
+                    <MenuItem
+                      icon={Share2}
+                      title="Share or print"
+                      note="A receipt you can send or save"
+                      onClick={() => {
+                        setMenu(null);
+                        setSharing(true);
+                      }}
+                    />
                   </>
                 )}
               </AnchoredMenu>
@@ -131,10 +175,11 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
         categoryName={categoryName}
         walletName={walletName}
         actionHref={(r) => (month > current ? null : basketActionHref(plan, r, now))}
+        onOpen={(r) => openItem(r)}
         tools={
           <>
             {view.rows.length > 0 && <AddFilter list={list} look={look} as="icon" />}
-            <IconButton icon={Plus} label="Add an item" tone="accent" />
+            <IconButton icon={Plus} label="Add an item" tone="accent" onClick={() => openItem(null)} />
           </>
         }
         empty={
@@ -150,6 +195,54 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
           )
         }
       />
+      {item && (
+        <BasketItemDialog
+          open
+          onClose={() => setItem(null)}
+          basket={{ id: plan.id, name: plan.name, flow: plan.flow, fixed: plan.shape !== 'once' }}
+          item={item.draft}
+          saved={item.saved}
+          categories={itemCategories}
+          wallets={itemWallets}
+          onDone={(m) => setToast(preview ? `${m}. The preview keeps nothing.` : m)}
+        />
+      )}
+      {editing && source && (
+        <EditBasketDialog
+          open
+          onClose={() => setEditing(false)}
+          now={now}
+          plan={plan}
+          source={source}
+          bucket={bucket}
+          names={data.plans.map((p) => p.name)}
+          wallets={wallets.map((w) => ({ id: w.id, name: w.name, savings: Boolean(w.savings) }))}
+          onSaved={(m) => setToast(preview ? `${m}. The preview keeps nothing.` : m)}
+          onDeleted={(name) => {
+            handOverBasketDelete(name, preview ? null : plan.id);
+            router.push('/baskets');
+          }}
+        />
+      )}
+      {sharing && (
+        <ShareDialog
+          open
+          onClose={() => setSharing(false)}
+          owner={owner}
+          now={now}
+          what={{
+            kind: 'basket',
+            name: plan.name,
+            flow: plan.flow,
+            month: view.wholeBasket ? 'all' : month,
+            months: view.wholeBasket
+              ? [{ value: 'all', label: 'The whole basket', rows: view.rows }]
+              : view.months.map((m) => ({ value: m.month, label: m.label, rows: orderRows(plan.rows[m.month] ?? []) })),
+            walletName,
+          }}
+        />
+      )}
+      <Toast message={toast} onClose={() => setToast(null)} />
       {filtered && (
         <div className={styles.chips}>
           <FilterChips list={list} look={look} />

@@ -3,7 +3,7 @@
 // print and the PDF all draw from this. Pure; tested in
 // test/shareSheet.test.ts.
 
-import { amount, basketLabel, categoryLabel, ledgerTotals, listedAmount, signed, type LedgerRow } from '@/src/entities/Money';
+import { amount, basketLabel, categoryLabel, ledgerTotals, listedAmount, signed, type BasketFlow, type LedgerRow, type PlanRow } from '@/src/entities/Money';
 import { clockTime, dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
 
 export interface ListOptions {
@@ -89,6 +89,50 @@ export function periodSheet(rows: LedgerRow[], period: string, walletName: strin
     lines: lines(rows),
     total: null,
     options,
+  };
+}
+
+export interface BasketOptions {
+  paid: boolean;
+  open: boolean;
+  dates: boolean;
+  wallet: boolean;
+}
+
+/** A basket for one month (or the whole of a one-time basket) as a receipt: "Monthly bills, December 2026". */
+export function basketSheet(
+  b: { name: string; label: string; flow: BasketFlow; rows: PlanRow[]; walletName: (id: string | null) => string },
+  owner: string,
+  now: Date,
+  o: BasketOptions,
+): ListSheet {
+  const planned = b.rows.reduce((s, r) => s + r.amount, 0);
+  const paid = b.rows.reduce((s, r) => s + r.paid, 0);
+  const shown = b.rows.filter((r) => (r.done ? o.paid : o.open));
+  const [done, todo, left] = b.flow === 'income' ? ['In', 'To come', 'Still to come'] : b.flow === 'savings' ? ['Saved', 'To save', 'Left to save'] : ['Paid', 'To pay', 'Left to pay'];
+  return {
+    kind: 'list',
+    title: b.name,
+    subtitle: `${b.label}. ${owner ? `Shared by ${owner}, ` : 'Shared '}${dayMonthYear(now)}`,
+    figures: [
+      { label: 'Planned', value: amount(planned) },
+      { label: done, value: amount(paid) },
+      { label: left, value: amount(Math.max(0, planned - paid)) },
+    ],
+    lines: shown.map((r) => {
+      const when = r.done ? r.paidOn : r.due;
+      return {
+        date: o.dates && when ? `${when.getDate()} ${shortMonth(when)}` : '',
+        name: r.name,
+        basket: r.done ? done : todo,
+        wallet: b.walletName(b.flow === 'income' ? (r.toWalletId ?? r.walletId) : r.walletId),
+        time: '',
+        note: '',
+        amount: amount(r.done ? r.paid : r.amount),
+      };
+    }),
+    total: null,
+    options: { basket: true, wallet: o.wallet, time: false, notes: false },
   };
 }
 
