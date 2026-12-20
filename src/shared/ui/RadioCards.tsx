@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import type React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { PressButton } from './PressButton';
 import styles from './RadioCards.module.css';
@@ -13,7 +14,8 @@ export interface RadioCard<V extends string> {
 }
 
 type Props<V extends string> = {
-  label: string;
+  /** Its heading; it can hold a line under the name. */
+  label: React.ReactNode;
   value: V;
   options: RadioCard<V>[];
   onChange: (value: V) => void;

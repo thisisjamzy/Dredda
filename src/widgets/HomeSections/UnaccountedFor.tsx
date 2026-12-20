@@ -8,7 +8,7 @@ import styles from './HomeSections.module.css';
 export function UnaccountedFor({ value }: { value: number }) {
   if (value <= 0) return null;
   return (
-    <PressLink href="/settings/balance-check" className={styles.nextBill}>
+    <PressLink href="/settings/unaccounted" className={styles.nextBill}>
       <span className={`${styles.iconCircle} ${styles.iconPlain}`}>
         <CircleAlert size={20} aria-hidden />
       </span>

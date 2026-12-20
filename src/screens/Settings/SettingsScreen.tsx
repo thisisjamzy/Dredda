@@ -9,7 +9,9 @@ import { usePreview } from '@/src/shared/lib/usePreview';
 import { ConfirmDialog, PressButton, PressLink } from '@/src/shared/ui';
 import { PreferencesSection } from './PreferencesSection';
 import { ProfileSection } from './ProfileSection';
-import { PHONE_GROUPS, SECTIONS, sectionOf, type SettingsSection } from './sections';
+import { ChecksSection, UnaccountedSection } from './ChecksSection';
+import { ReconcileSection } from './ReconcileSection';
+import { PARENT, PHONE_GROUPS, SECTIONS, sectionOf, type SettingsSection } from './sections';
 import styles from './Settings.module.css';
 
 /** Settings (design page Settings, section 1). On a tablet and a computer:
@@ -21,11 +23,14 @@ export function SettingsScreen({ section }: { section: SettingsSection | null })
   const open = section ?? 'profile';
   const info = sectionOf(open);
   const onPhone = section ? info.label : 'Settings';
+  // A page inside a section keeps that section marked, and goes back to it.
+  const marked = PARENT[open] ?? open;
+  const back = PARENT[open] ? sectionOf(PARENT[open]).href : '/settings';
 
   return (
     <div className={`container ${styles.page}`}>
       <div className={styles.phoneOnly}>
-        <PageHead title={onPhone} back={section ? '/settings' : '/home'} backLabel={section ? 'Back to Settings' : 'Back to Home'} />
+        <PageHead title={onPhone} back={section ? back : '/home'} backLabel={section ? `Back to ${PARENT[open] ? sectionOf(PARENT[open]).label : 'Settings'}` : 'Back to Home'} />
       </div>
       <div className={styles.wideOnly}>
         <PageHead main title="Settings" back="/home" backLabel="Back to Home" />
@@ -36,7 +41,7 @@ export function SettingsScreen({ section }: { section: SettingsSection | null })
           <ul>
             {SECTIONS.map((x) => (
               <li key={x.id}>
-                <PressLink href={x.href} className={`${styles.sideLink} ${x.id === open ? styles.current : ''}`} aria-current={x.id === open ? 'page' : undefined}>
+                <PressLink href={x.href} className={`${styles.sideLink} ${x.id === marked ? styles.current : ''}`} aria-current={x.id === open ? 'page' : undefined}>
                   <x.icon size={18} aria-hidden className={styles.icon} />
                   {x.label}
                 </PressLink>
@@ -70,6 +75,9 @@ export function SettingsScreen({ section }: { section: SettingsSection | null })
 function Section({ id }: { id: SettingsSection }) {
   if (id === 'profile') return <ProfileSection />;
   if (id === 'preferences') return <PreferencesSection />;
+  if (id === 'reconcile') return <ReconcileSection />;
+  if (id === 'checks') return <ChecksSection />;
+  if (id === 'unaccounted') return <UnaccountedSection />;
   return <p className={styles.soon}>This section is being built.</p>;
 }
 

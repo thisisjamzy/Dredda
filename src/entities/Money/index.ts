@@ -57,3 +57,6 @@ export { useHeldReturns } from './api/useHeldReturns';
 export * from './api/investmentWrites';
 export { NUMBER_STYLES, readNumberStyle, chooseNumberStyle } from './model/numberStyle';
 export { usePreferences, savePreferences, useHideOnOpen, type PreferencesData } from './api/preferences';
+export * from './model/balanceChecks';
+export { useBalanceChecks } from './api/useBalanceChecks';
+export { reconcileWallets, revertCheck, revertPreview, type RevertWords } from './api/checkWrites';

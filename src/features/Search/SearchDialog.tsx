@@ -48,7 +48,7 @@ function SearchBody({ onClose, pages, keys }: Omit<Props, 'open'>) {
         label: 'Actions',
         hits: [
           { key: 'new', icon: 'new' as const, title: 'New transaction', end: 'N', href: '/new' },
-          { key: 'check', icon: 'wallet' as const, title: 'Reconcile wallets', href: '/settings/balance-check' },
+          { key: 'check', icon: 'wallet' as const, title: 'Reconcile wallets', href: '/settings/reconcile' },
         ],
       },
     ].filter((g) => g.hits.length > 0);

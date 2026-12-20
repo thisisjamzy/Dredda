@@ -300,7 +300,7 @@ export function BalanceCheck({ check }: { check: BalanceCheckView | null }) {
       {!check ? (
         <div className={styles.checkFoot}>
           <p className={styles.sub}>You have not counted this wallet yet. Count what is in it to see if it matches.</p>
-          <ButtonLink href="/settings/balance-check" variant="secondary" block={false} className={styles.smallButton}>
+          <ButtonLink href="/settings/reconcile" variant="secondary" block={false} className={styles.smallButton}>
             Check it
           </ButtonLink>
         </div>
@@ -336,7 +336,7 @@ export function BalanceCheck({ check }: { check: BalanceCheckView | null }) {
                 {check.status === 'off' && <p className={styles.payNote}>Record what is missing, or mark it unaccounted</p>}
               </div>
             </div>
-            <ButtonLink href="/settings/balance-check" variant="secondary" block={false} className={styles.smallButton}>
+            <ButtonLink href="/settings/reconcile" variant="secondary" block={false} className={styles.smallButton}>
               Check again
             </ButtonLink>
           </div>

@@ -1,6 +1,6 @@
-import { Bell, Download, Lock, LogOut, SlidersHorizontal, Tag, Upload, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, Check, Download, Lock, LogOut, ShoppingBasket, SlidersHorizontal, Tag, Upload, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 
-export type SettingsSection = 'profile' | 'preferences' | 'notifications' | 'categories' | 'reconcile' | 'import' | 'export' | 'security';
+export type SettingsSection = 'profile' | 'preferences' | 'notifications' | 'categories' | 'reconcile' | 'checks' | 'archived' | 'import' | 'export' | 'security' | 'unaccounted';
 
 export interface SectionInfo {
   id: SettingsSection;
@@ -18,18 +18,24 @@ export const SECTIONS: SectionInfo[] = [
   s('preferences', 'Preferences', '/settings/preferences', SlidersHorizontal, 'Change how Dredda counts and shows your money.'),
   s('notifications', 'Notifications', '/settings/notifications', Bell, 'What Dredda tells you about, and when.'),
   s('categories', 'Categories', '/settings/categories', Tag, 'The names your entries are grouped under.'),
-  s('reconcile', 'Reconcile wallets', '/settings/balance-check', Wallet, 'Count what is in each wallet and see if it matches.'),
+  s('reconcile', 'Reconcile wallets', '/settings/reconcile', Wallet, 'Count what each wallet holds right now. Dredda compares it with what it expects.'),
+  s('checks', 'Balance checks', '/settings/balance-check', Check, 'Every time you counted your wallets. Revert one to undo what it recorded.'),
+  s('archived', 'Archived baskets', '/settings/archived-baskets', ShoppingBasket, 'Baskets you put away. Restore one to use it again.'),
   s('import', 'Import data', '/settings/import', Upload, 'Bring in entries from a spreadsheet.'),
   s('export', 'Export data', '/settings/export', Download, 'Take a copy of your records with you.'),
   s('security', 'Security', '/settings/security', Lock, 'Your PIN and how you sign in.'),
 ];
 
-export const sectionOf = (id: SettingsSection) => SECTIONS.find((x) => x.id === id)!;
+/** Pages inside a section: they keep its place in the list. */
+const INSIDE: SectionInfo[] = [s('unaccounted', 'Unaccounted money', '/settings/unaccounted', Wallet, 'What went in or out without a record, from every time you reconciled.')];
+export const PARENT: Partial<Record<SettingsSection, SettingsSection>> = { unaccounted: 'checks' };
+
+export const sectionOf = (id: SettingsSection) => [...SECTIONS, ...INSIDE].find((x) => x.id === id)!;
 
 /** The phone's list, in its groups. */
 export const PHONE_GROUPS: { label: string; ids: SettingsSection[] }[] = [
   { label: 'Your money', ids: ['preferences', 'notifications', 'categories'] },
-  { label: 'Your data', ids: ['reconcile', 'import', 'export'] },
+  { label: 'Your data', ids: ['reconcile', 'checks', 'archived', 'import', 'export'] },
   { label: 'Account', ids: ['security'] },
 ];
 
