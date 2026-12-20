@@ -12,7 +12,7 @@ A module imports only from layers below it. ESLint enforces this (`eslint.config
 | app | `src/app/` | Global providers (Motion's reduced motion) and fonts. Next.js ignores `src/app` for routing because `app/` exists at the root |
 | processes | `src/processes/` | Workflows across several features (not used yet) |
 | screens | `src/screens/` | One folder per page: arranges widgets and features. No business logic |
-| widgets | `src/widgets/` | Large sections: `AppShell` (the three navigations), `PageHeader` |
+| widgets | `src/widgets/` | Large sections: `AppShell` (the navigation down the side, the bottom bar, Search's keys), `PageHeader` |
 | features | `src/features/` | One user action each: record an expense, block a wallet, close a debt |
 | entities | `src/entities/` | Dredda's business objects and their UI pieces (wallet card, transaction row) |
 | core | `src/core/` | Dreda's money logic, ported. See below |
@@ -41,10 +41,12 @@ Rules for `src/core/`:
 | Name | Width | Navigation |
 |---|---|---|
 | Mobile | under 640 | Bottom bar flush to the bottom: Home, Wallets, plus, Baskets, Budget |
-| Tablet | 640 to 1023 | Sticky top bar, hamburger opens the drawer |
-| Web | 1024 and up | Sticky nav bar: Home, Track, Plan, Review (menus on hover), New entry, account menu |
+| Tablet | 640 to 1023 | A rail of icons, 64 wide; its menu button slides the drawer over the page |
+| Web | 1024 and up | From 1280 a drawer beside the page, 256 wide, that folds to a rail of icons, 72 wide (the choice is kept on the device). From 1024 to 1279 the rail, with the drawer sliding over, because the full drawer would squeeze the page |
 
-All three navigations render; CSS shows the one that fits, so nothing jumps on first paint. Media queries use these numbers directly (CSS cannot read a variable there); `src/shared/config/breakpoints.ts` holds them for code. Page margins: 24, 40 and 64.
+The side navigation is `SideNav`, the phone one `BottomBar`; CSS shows the one that fits. A page has less room than the screen says, so tables tighten on laptops (from 1024 to 1439, Baskets to 1599). Media queries use these numbers directly (CSS cannot read a variable there); `src/shared/config/breakpoints.ts` holds them for code. Page margins: 24, 40 and 48.
+
+Search (`src/features/Search`) opens from the navigation, the phone menu, or Ctrl K (Command K on a Mac); N starts a new entry. Neither key does anything while another dialog is open.
 
 ## Motion
 

@@ -301,3 +301,12 @@ export function paymentFields(list: PlannedPayment[], walletName: (id: string | 
     { id: 'name', label: 'Name', type: 'text', get: (p) => p.name, searchable: true },
   ];
 }
+
+/** Where Pay goes: the expense, repayment or move, already filled in. Only for this month's. */
+export function payLink(p: PlannedPayment): string {
+  if (p.kind === 'move') return '/budget/moves';
+  const q = new URLSearchParams(p.kind === 'debt' ? { type: 'debt', debt: p.debtId! } : { type: 'expense', basket: p.bucketId!, item: p.itemId! });
+  q.set('amount', String(Math.round(p.amount * 100) / 100));
+  if (p.walletId) q.set('wallet', p.walletId);
+  return `/new?${q.toString()}`;
+}

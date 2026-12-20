@@ -200,3 +200,11 @@
     order: 3;
   }
 }
+
+/* Small laptops, beside the navigation: there is less room than the screen says. */
+@media (min-width: 1024px) and (max-width: 1599px) {
+  .layout {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}

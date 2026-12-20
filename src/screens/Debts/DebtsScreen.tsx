@@ -51,12 +51,12 @@ export function DebtsScreen() {
     </>
   );
 
-  if (loading) return <div className={`container ${styles.page}`}><PageHead title="Debts" back="/home" backLabel="Back to Home" /><div className={styles.loading} aria-label="Loading debts" /></div>;
+  if (loading) return <div className={`container ${styles.page}`}><PageHead main title="Debts" back="/home" backLabel="Back to Home" /><div className={styles.loading} aria-label="Loading debts" /></div>;
 
   if (data.failed)
     return (
       <div className={`container ${styles.page}`}>
-        <PageHead title="Debts" back="/home" backLabel="Back to Home" />
+        <PageHead main title="Debts" back="/home" backLabel="Back to Home" />
         <p>Your debts could not be loaded. Check your connection, then open this page again.</p>
       </div>
     );
@@ -64,7 +64,7 @@ export function DebtsScreen() {
   if (views.length === 0 && expected.length === 0)
     return (
       <div className={`container ${styles.page}`}>
-        <PageHead title="Debts" back="/home" backLabel="Back to Home" />
+        <PageHead main title="Debts" back="/home" backLabel="Back to Home" />
         <section className={styles.empty} aria-labelledby="no-debts">
           <span className={styles.emptyIcon} aria-hidden>
             <HandCoins size={28} />
@@ -83,7 +83,7 @@ export function DebtsScreen() {
 
   return (
     <div className={`container ${styles.page}`}>
-      <PageHead
+      <PageHead main
         title="Debts"
         sub={debtsCount(shown, views, list.query)}
         back="/home"

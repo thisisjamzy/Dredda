@@ -348,3 +348,18 @@
     color: var(--color-text-muted);
   }
 }
+
+/* Small laptops, beside the navigation: there is less room than the screen says. */
+@media (min-width: 1024px) and (max-width: 1599px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 5.5rem 5.5rem 7rem var(--space-5);
+  }
+
+  .row {
+    grid-template-columns: auto minmax(0, 1fr) 5.5rem 5.5rem 7rem var(--space-5);
+  }
+
+  .rowMonth {
+    grid-template-columns: auto minmax(0, 1fr) 8rem var(--space-5);
+  }
+}

@@ -19,3 +19,9 @@
   right: 0;
   transform-origin: top right;
 }
+
+.up {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+  transform-origin: bottom left;
+}

@@ -2,13 +2,14 @@
 
 import { usePathname } from 'next/navigation';
 import { useCallback, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, Search, X } from 'lucide-react';
 import { AnchoredMenu, PressButton } from '@/src/shared/ui';
 import { AccountLinks } from './AccountMenu';
 import { useMenuFigures } from './MenuFigures';
 import { MenuLinks } from './MenuLinks';
 import { PersonRow } from './PersonRow';
 import { appGroup, homeItem, navGroups } from './navigation';
+import { useOpenSearch } from './search';
 import styles from './AppShell.module.css';
 
 /** Phone: the menu button a page puts in its own header row. Opens a menu
@@ -32,10 +33,25 @@ export function PhoneMenu() {
 function MenuBody({ close }: { close: () => void }) {
   const pathname = usePathname();
   const figures = useMenuFigures();
+  const openSearch = useOpenSearch();
   return (
     <div className={styles.phoneMenu}>
       <PersonRow onPick={close} />
       <MenuLinks group={{ label: 'Home', items: [homeItem] }} onPick={close} pathname={pathname} />
+      <button
+        type="button"
+        role="menuitem"
+        className={styles.menuLink}
+        onClick={() => {
+          close();
+          openSearch();
+        }}
+      >
+        <span className={styles.menuIcon}>
+          <Search size={20} aria-hidden />
+        </span>
+        <span className="text-label">Search</span>
+      </button>
       {navGroups.map((g) => (
         <div key={g.label}>
           <p className={`text-caption text-muted ${styles.menuGroupLabel}`}>{g.label}</p>

@@ -171,7 +171,6 @@
 
 @media (min-width: 640px) {
   .trial {
-    top: calc(var(--top-bar-height) + var(--space-2));
     align-items: center;
   }
 
@@ -211,10 +210,6 @@
 }
 
 @media (min-width: 1024px) {
-  .trial {
-    top: calc(var(--nav-bar-height) + var(--space-2));
-  }
-
   .top {
     grid-template-columns: 26.25rem minmax(0, 1fr);
   }

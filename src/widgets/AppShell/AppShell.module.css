@@ -1,11 +1,18 @@
-/* Which navigation shows. Mobile under 640, tablet 640 to 1023, web from 1024. */
+/* The frame around every page. Phones have the bottom bar; from 640 the
+   navigation stands down the left side (SideNav.module.css). */
 .mobileOnly {
   display: block;
 }
 
-.tabletOnly,
-.desktopOnly {
-  display: none;
+.shell {
+  min-height: 100dvh;
+}
+
+/* Clipped sideways, so a band across the page stops at the navigation. */
+.main {
+  min-width: 0;
+  padding-block: var(--space-6) calc(var(--bottom-bar-height) + var(--space-6) + env(safe-area-inset-bottom));
+  overflow-x: clip;
 }
 
 @media (min-width: 640px) {
@@ -13,37 +20,12 @@
     display: none;
   }
 
-  .tabletOnly {
+  .shell {
     display: flex;
   }
-}
 
-@media (min-width: 1024px) {
-  .tabletOnly {
-    display: none;
-  }
-
-  .desktopOnly {
-    display: block;
-  }
-}
-
-.shell {
-  min-height: 100dvh;
-}
-
-.main {
-  padding-block: var(--space-6) calc(var(--bottom-bar-height) + var(--space-6) + env(safe-area-inset-bottom));
-}
-
-@media (min-width: 640px) {
   .main {
-    padding-block: var(--space-8) var(--space-12);
-  }
-}
-
-@media (min-width: 1024px) {
-  .main {
+    flex: 1;
     padding-block: var(--space-10) var(--space-16);
   }
 }
@@ -52,7 +34,7 @@
   position: absolute;
   left: var(--space-4);
   top: calc(-1 * var(--space-16));
-  z-index: var(--z-drawer);
+  z-index: var(--z-toast);
   padding: var(--space-2) var(--space-4);
   background: var(--color-action-primary);
   color: var(--color-action-on-primary);
@@ -73,98 +55,7 @@
   position: relative;
 }
 
-/* Buttons. */
-.primaryButton {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--control-md);
-  padding-inline: var(--space-4) var(--space-5);
-  border-radius: var(--radius-full);
-  background: var(--color-action-primary);
-  color: var(--color-action-on-primary);
-  font-weight: var(--weight-semibold);
-  font-size: var(--text-label);
-}
-
-.iconButton,
-.iconButtonPrimary,
-.avatarButton {
-  display: inline-grid;
-  place-items: center;
-  width: var(--touch-target);
-  height: var(--touch-target);
-  border-radius: var(--radius-full);
-}
-
-.iconButtonPrimary {
-  background: var(--color-action-primary);
-  color: var(--color-action-on-primary);
-}
-
-.avatarButton {
-  background: var(--color-bg-surface);
-  border: var(--border-thin) solid var(--color-border-subtle);
-}
-
-/* Web nav bar. */
-.navBar {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-bar);
-  background: var(--color-bg-page);
-  border-bottom: var(--border-thin) solid var(--color-border-subtle);
-}
-
-.navInner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  height: var(--nav-bar-height);
-  max-width: calc(var(--content-max) + 2 * var(--page-margin));
-  margin-inline: auto;
-  padding-inline: var(--page-margin);
-}
-
-.navItems {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: 1;
-}
-
-.navActions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.navTab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: var(--control-md);
-  padding-inline: var(--space-4);
-  border-radius: var(--radius-full);
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-}
-
-.navLabel {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.navHighlight {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-full);
-  background: var(--color-nav-selected);
-}
-
-/* Menu contents (web menus and account). */
+/* Menu contents (the phone menu and the account menu). */
 .menuList {
   display: grid;
   gap: var(--space-1);
@@ -174,36 +65,25 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
+  text-align: left;
 }
 
 @media (hover: hover) {
   .menuLink:hover {
     background: var(--color-subtle-hover);
   }
-
-  .drawerLink:hover {
-    background: var(--color-subtle-hover);
-  }
 }
 
 .menuIcon {
   display: inline-grid;
-  place-items: center;
-  width: var(--control-md);
-  height: var(--control-md);
   flex-shrink: 0;
-  border-radius: var(--radius-full);
-  background: var(--color-bg-surface);
-  color: var(--color-accent);
-}
-
-/* Without hints the icon stands alone, as in the phone and account menus. */
-.menuPlain .menuIcon {
+  place-items: center;
   width: var(--space-6);
   height: var(--space-8);
-  background: none;
+  color: var(--color-accent);
 }
 
 .menuLink[aria-current='page'] {
@@ -248,85 +128,9 @@
   text-overflow: ellipsis;
 }
 
-.drawerIcon {
-  color: var(--color-accent);
-}
-
-.drawerFoot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: var(--space-4);
-  border-top: var(--border-thin) solid var(--color-border);
-}
-
 .menuText {
   min-width: 0;
   display: grid;
-}
-
-/* Tablet top bar and drawer. */
-.topBar {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-bar);
-  align-items: center;
-  justify-content: space-between;
-  height: var(--top-bar-height);
-  padding-inline: var(--page-margin);
-  background: var(--color-bg-page);
-  border-bottom: var(--border-thin) solid var(--color-border-subtle);
-}
-
-.scrim {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-drawer);
-  background: var(--color-scrim);
-}
-
-.drawer {
-  position: fixed;
-  inset-block: 0;
-  left: 0;
-  z-index: var(--z-drawer);
-  flex-direction: column;
-  width: var(--drawer-width);
-  max-width: 85vw;
-  padding: var(--space-4) var(--space-4) var(--space-8);
-  overflow-y: auto;
-  background: var(--color-bg-page);
-  box-shadow: var(--shadow-3);
-}
-
-.drawerHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-inline: var(--space-3) 0;
-  margin-bottom: var(--space-4);
-}
-
-.drawerGroups {
-  display: grid;
-  gap: var(--space-5);
-}
-
-.drawerGroupLabel {
-  padding: 0 var(--space-3) var(--space-2);
-}
-
-.drawerLink {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--touch-target);
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-md);
-}
-
-.drawerLink[aria-current='page'] {
-  background: var(--color-nav-selected);
 }
 
 /* Mobile bottom bar: flush to the bottom edge, never floating. */
@@ -388,40 +192,7 @@
   color: var(--color-action-on-primary);
 }
 
-/* Account button (web) and the phone menu. */
-.accountButton {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--touch-target);
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--color-tonal);
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-}
-
-.avatarDot {
-  display: grid;
-  place-items: center;
-  width: var(--control-md);
-  height: var(--control-md);
-  border-radius: var(--radius-full);
-  background: var(--color-bg-page);
-}
-
-.accountName {
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.signOut {
-  width: 100%;
-  text-align: left;
-}
-
+/* The phone menu. */
 .menuButton {
   display: grid;
   place-items: center;

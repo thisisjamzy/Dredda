@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { CalendarClock, Check, CircleAlert, FolderOpen, Lock, MoreHorizontal } from 'lucide-react';
-import { amount, lateWords, type PlannedPayment } from '@/src/entities/Money';
+import { amount, lateWords, payLink, type PlannedPayment } from '@/src/entities/Money';
 import { AnchoredMenu, IconButton, PressLink } from '@/src/shared/ui';
 import { MenuRow } from '@/src/widgets/PageHeader';
 import styles from './Payments.module.css';
@@ -25,15 +25,6 @@ export function Note({ children }: { children: ReactNode }) {
       {children}
     </span>
   );
-}
-
-/** Where Pay goes: the expense, repayment or move, already filled in. Only for this month's. */
-export function payLink(p: PlannedPayment): string {
-  if (p.kind === 'move') return '/budget/moves';
-  const q = new URLSearchParams(p.kind === 'debt' ? { type: 'debt', debt: p.debtId! } : { type: 'expense', basket: p.bucketId!, item: p.itemId! });
-  q.set('amount', String(Math.round(p.amount * 100) / 100));
-  if (p.walletId) q.set('wallet', p.walletId);
-  return `/new?${q.toString()}`;
 }
 
 type Props = {

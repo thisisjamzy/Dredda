@@ -6,7 +6,7 @@ import { PressLink } from '@/src/shared/ui';
 import styles from './AppShell.module.css';
 
 /** Who is signed in, opening their profile. */
-export function PersonRow({ onPick, note }: { onPick: () => void; note?: string }) {
+export function PersonRow({ onPick }: { onPick: () => void }) {
   const { name } = usePerson();
   return (
     <PressLink href="/profile" className={styles.person} onClick={onPick}>
@@ -15,7 +15,7 @@ export function PersonRow({ onPick, note }: { onPick: () => void; note?: string 
       </span>
       <span className={styles.menuText}>
         <span className={styles.personName}>{name || 'Your account'}</span>
-        <span className={`text-caption text-muted ${styles.personNote}`}>{note || 'See your profile'}</span>
+        <span className={`text-caption text-muted ${styles.personNote}`}>See your profile</span>
       </span>
     </PressLink>
   );

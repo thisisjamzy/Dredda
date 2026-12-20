@@ -3,8 +3,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Amount, debtsSummary, debtView, isDebt, plannedSpendingLeft, useDebts, useBudget, useHome } from '@/src/entities/Money';
 
-/** The figure beside each page in the phone menu and the tablet drawer, by
- *  address. Use it only inside an open menu: it reads the live data. A
+/** The figure beside each page in the phone menu, by address. Use it only inside an open menu: it reads the live data. A
  *  page with nothing to say gets no figure. */
 export function useMenuFigures(): Record<string, ReactNode> {
   const home = useHome();

@@ -268,3 +268,15 @@
     font-size: var(--text-body);
   }
 }
+
+/* Small laptops, beside the navigation: there is less room than the screen says. */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .head,
+  .rowButton {
+    grid-template-columns: var(--control-md) minmax(0, 1fr) 11rem 6rem 9rem 8rem;
+  }
+
+  .choosing .head {
+    grid-template-columns: var(--checkbox-size) var(--control-md) minmax(0, 1fr) 11rem 6rem 9rem 8rem;
+  }
+}

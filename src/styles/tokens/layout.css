@@ -1,6 +1,6 @@
 /* Page layout. The design's frames: mobile 390 (content from 24, 342
- * wide), tablet 834 (from 40, 754 wide), desktop 1440 (from 64, 1312
- * wide). The screens win over the file's layout variables (handover 8).
+ * wide), tablet 834 (from 40, 754 wide), desktop 1408 beside the
+ * navigation (from 48, 1312 wide). The screens win over the file's layout variables (handover 8).
  *
  * Breakpoints are fixed numbers, because CSS cannot read a variable in a
  * media query: tablet from 640, laptop from 1024, desktop from 1280, large
@@ -11,15 +11,20 @@
   --page-margin: var(--space-6);
   --content-max: 1312px;
   --summary-column: 400px;
-  --nav-bar-height: 72px;
-  --top-bar-height: 64px;
   --bottom-bar-height: 72px;
-  --drawer-width: 320px;
+  --drawer-width: 256px;
+  --rail-width: 64px;
+  /* One page in the navigation: 40 high, spread out to fill a tall screen. */
+  --nav-row: 42px;
+  --nav-row-most: 64px;
+  --nav-row-least: 30px;
   --menu-width: 280px;
   --install-panel-width: 336px;
   /* Dialogs and the side panel, from the Transactions frames. */
   --dialog-width: 520px;
   --dialog-wide-width: 780px;
+  --dialog-top: 120px;
+  --search-width: 640px;
   --panel-width: 520px;
   --filter-panel-width: 360px;
   --sheet-handle-width: 40px;
@@ -45,7 +50,8 @@
 
 @media (min-width: 1024px) {
   :root {
-    --page-margin: var(--space-16);
+    --page-margin: var(--space-12);
+    --rail-width: 72px;
   }
 }
 

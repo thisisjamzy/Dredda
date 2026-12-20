@@ -254,3 +254,10 @@
     margin-bottom: calc(-1 * var(--space-4));
   }
 }
+
+/* Small laptops, beside the navigation: there is less room than the screen says. */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .grid {
+    column-gap: var(--space-8);
+  }
+}

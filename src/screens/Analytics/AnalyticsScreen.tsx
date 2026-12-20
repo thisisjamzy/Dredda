@@ -45,7 +45,7 @@ export function AnalyticsScreen() {
 
   return (
     <div className={`container ${styles.page}`}>
-      <PageHead
+      <PageHead main
         title="Analytics"
         sub={loading ? undefined : period.line}
         back="/home"

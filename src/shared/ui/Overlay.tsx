@@ -22,12 +22,14 @@ type Props = {
   /** Phones: a dialog rises from the bottom (sheet) or fills the screen (page).
    *  The side panel always fills the screen on phones. */
   phone?: 'sheet' | 'page';
+  /** Dialogs: near the top of the screen with little padding, so a list that grows never jumps (Search). */
+  top?: boolean;
   children: ReactNode;
 };
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
-function Overlay({ kind, open, onClose, title, header = true, wide = false, phone = 'sheet', children }: Props & { kind: Kind }) {
+function Overlay({ kind, open, onClose, title, header = true, wide = false, phone = 'sheet', top = false, children }: Props & { kind: Kind }) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const isPhone = useIsPhone();
@@ -35,7 +37,7 @@ function Overlay({ kind, open, onClose, title, header = true, wide = false, phon
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
-    const first = box.current?.querySelector<HTMLElement>(FOCUSABLE);
+    const first = box.current?.querySelector<HTMLElement>('[data-autofocus]') ?? box.current?.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -61,7 +63,7 @@ function Overlay({ kind, open, onClose, title, header = true, wide = false, phon
   }, [open, onClose]);
 
   if (typeof document === 'undefined') return null;
-  const place = kind === 'panel' ? styles.panel : `${styles.dialog} ${wide ? styles.wide : ''} ${phone === 'page' ? styles.phonePage : styles.phoneSheet}`;
+  const place = kind === 'panel' ? styles.panel : `${styles.dialog} ${wide ? styles.wide : ''} ${top ? styles.top : ''} ${phone === 'page' ? styles.phonePage : styles.phoneSheet}`;
   // Where it comes in from: the side panel from the right, a phone sheet
   // from the bottom edge, everything else a short rise.
   const hidden = kind === 'panel' ? { opacity: 0, x: '100%' } : isPhone && phone === 'sheet' ? { opacity: 1, y: '100%' } : { opacity: 0, y: 8 };
@@ -69,7 +71,7 @@ function Overlay({ kind, open, onClose, title, header = true, wide = false, phon
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className={`${styles.layer} ${kind === 'panel' ? styles.layerPanel : ''}`}>
+        <div className={`${styles.layer} ${kind === 'panel' ? styles.layerPanel : ''} ${top ? styles.layerTop : ''}`}>
           <motion.div className={styles.scrim} onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: exit }} transition={snap} />
           <motion.div
             ref={box}

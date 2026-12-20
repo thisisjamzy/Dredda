@@ -16,7 +16,7 @@ export function AccountLinks({ onPick, group = accountGroup, pathname }: { onPic
       <button
         type="button"
         role="menuitem"
-        className={`${styles.menuLink} ${styles.menuPlain} ${styles.signOut}`}
+        className={`${styles.menuLink} ${styles.signOut}`}
         onClick={async () => {
           onPick();
           await signOut();

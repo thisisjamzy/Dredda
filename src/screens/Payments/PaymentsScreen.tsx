@@ -90,14 +90,14 @@ export function PaymentsScreen() {
   if (data.failed)
     return (
       <div className={`container ${styles.page}`}>
-        <PageHead title="Payments calendar" back="/budget" backLabel="Back to Budget" />
+        <PageHead main title="Payments calendar" back="/budget" backLabel="Back to Budget" />
         <p>Your payments could not be loaded. Check your connection, then open this page again.</p>
       </div>
     );
 
   return (
     <div className={`container ${styles.page}`}>
-      <PageHead
+      <PageHead main
         title="Payments calendar"
         sub={loading ? undefined : summary.line}
         back="/budget"
