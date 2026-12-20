@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { PlannedScreen } from '@/src/screens/Planned';
+import { SettingsScreen } from '@/src/screens/Settings';
 
 export const metadata: Metadata = { title: 'Categories' };
 
-export default function CategoriesPage() {
-  return <PlannedScreen title="Categories" />;
+export default function Page() {
+  return <SettingsScreen section={'categories'} />;
 }

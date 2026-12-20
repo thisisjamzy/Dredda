@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useHideOnOpen } from '@/src/entities/Money';
 import { SearchDialog } from '@/src/features/Search';
 import { BottomBar } from './BottomBar';
 import { allPages, newEntryHref } from './navigation';
@@ -16,6 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
   const closeSearch = useCallback(() => setSearching(false), []);
+  useHideOnOpen();
 
   // Ctrl K or Command K opens Search; N starts a new entry.
   useEffect(() => {

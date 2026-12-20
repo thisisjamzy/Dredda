@@ -55,7 +55,7 @@ export const navGroups: NavGroup[] = [
   },
 ];
 
-const profileItem: NavItem = { label: 'Profile', href: '/profile', icon: UserRound };
+const profileItem: NavItem = { label: 'Profile', href: '/settings/profile', icon: UserRound };
 const categoriesItem: NavItem = { label: 'Categories', href: '/settings/categories', icon: Tag };
 const helpItem: NavItem = { label: 'Help', href: '/help', icon: CircleHelp };
 

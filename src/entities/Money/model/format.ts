@@ -6,9 +6,17 @@ import { shortMonth } from '@/src/shared/lib/dates';
 
 const THIN = '\u202f';
 
+/** How groups of three are split: a thin space unless the person chose
+ *  otherwise in Preferences (model/numberStyle.ts sets it on this device). */
+let group = THIN;
+export type NumberStyle = 'space' | 'comma' | 'dot';
+export function setNumberStyle(style: NumberStyle): void {
+  group = style === 'comma' ? ',' : style === 'dot' ? '.' : THIN;
+}
+
 export function amount(n: number): string {
   const whole = Math.round(Math.abs(n));
-  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, THIN);
+  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, group);
   return n < -0.5 ? `-${grouped}` : grouped;
 }
 

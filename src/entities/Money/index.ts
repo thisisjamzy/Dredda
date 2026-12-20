@@ -55,3 +55,5 @@ export * from './model/walletParts';
 export { useInvestments, type InvestmentsData } from './api/useInvestments';
 export { useHeldReturns } from './api/useHeldReturns';
 export * from './api/investmentWrites';
+export { NUMBER_STYLES, readNumberStyle, chooseNumberStyle } from './model/numberStyle';
+export { usePreferences, savePreferences, useHideOnOpen, type PreferencesData } from './api/preferences';

@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { ChevronUp, UserRound } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
 import { motion } from 'motion/react';
-import { usePerson } from '@/src/entities/Session';
+import { Avatar, usePerson, useProfile } from '@/src/entities/Session';
 import { spring } from '@/src/shared/motion/tokens';
 import { AnchoredMenu, PressButton } from '@/src/shared/ui';
 import { AccountLinks } from './AccountMenu';
@@ -14,13 +14,12 @@ export function AccountButton({ full }: { full: boolean }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const { name, email } = usePerson();
+  const { avatar } = useProfile();
   const shown = name || 'Account';
   return (
     <div className={styles.account}>
       <PressButton className={styles.person} aria-label={`Account, ${shown}`} title={full ? undefined : shown} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className={styles.avatar}>
-          <UserRound size={20} aria-hidden />
-        </span>
+        <Avatar id={avatar} />
         {full && (
           <>
             <span className={styles.who}>

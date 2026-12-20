@@ -1,8 +1,7 @@
 'use client';
 
-import { UserRound } from 'lucide-react';
 import { greetingFor } from '@/src/core/viewmodels/home';
-import { firstName } from '@/src/entities/Session';
+import { Avatar, firstName, useProfile } from '@/src/entities/Session';
 import { longDate, monthName, useHome } from '@/src/entities/Money';
 import { PhoneMenu } from '@/src/widgets/AppShell';
 import { Balance, MoneyToMove, NextBill, PaymentsCalendar, QuickLinks, RecentTransactions, UnaccountedFor, UpcomingPayments, Wallets, WhereItWent } from '@/src/widgets/HomeSections';
@@ -12,6 +11,7 @@ import styles from './Home.module.css';
 export function HomeScreen() {
   const home = useHome();
   const name = firstName(home.name);
+  const { avatar } = useProfile();
   const month = monthName(home.now);
   const walletName = (id: string | null) => (id ? (home.wallets.find((w) => w.id === id)?.name ?? '') : '');
   const date = longDate(home.now);
@@ -19,9 +19,7 @@ export function HomeScreen() {
   return (
     <div className={`container ${styles.grid}`} aria-busy={home.loading}>
       <header className={styles.header}>
-        <span className={styles.avatar} aria-hidden>
-          <UserRound size={22} />
-        </span>
+        <Avatar id={avatar} className={styles.avatar} />
         <div className={styles.greeting}>
           <h1 className={styles.title}>{greetingFor(home.now, name)}</h1>
           <p className={styles.date}>

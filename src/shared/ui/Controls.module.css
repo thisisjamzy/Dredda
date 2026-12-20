@@ -84,3 +84,9 @@
   outline: var(--border-focus) solid var(--color-focus);
   outline-offset: var(--space-1);
 }
+
+/* A setting shown as it is: it cannot be changed. */
+.switchRow:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

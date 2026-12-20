@@ -1,8 +1,6 @@
-import type { Metadata } from 'next';
-import { PlannedScreen } from '@/src/screens/Planned';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Profile' };
-
+/** The account menu's Profile is the Profile section of Settings. */
 export default function ProfilePage() {
-  return <PlannedScreen title="Profile" />;
+  redirect('/settings/profile');
 }
