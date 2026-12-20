@@ -20,7 +20,7 @@ export const SECTIONS: SectionInfo[] = [
   s('categories', 'Categories', '/settings/categories', Tag, 'The names your entries are grouped under.'),
   s('reconcile', 'Reconcile wallets', '/settings/reconcile', Wallet, 'Count what each wallet holds right now. Dredda compares it with what it expects.'),
   s('checks', 'Balance checks', '/settings/balance-check', Check, 'Every time you counted your wallets. Revert one to undo what it recorded.'),
-  s('archived', 'Archived baskets', '/settings/archived-baskets', ShoppingBasket, 'Baskets you put away. Restore one to use it again.'),
+  s('archived', 'Archived baskets', '/settings/archived-baskets', ShoppingBasket, 'Baskets you no longer use. Their history stays in your records.'),
   s('import', 'Import data', '/settings/import', Upload, 'Bring in entries from a spreadsheet.'),
   s('export', 'Export data', '/settings/export', Download, 'Take a copy of your records with you.'),
   s('security', 'Security', '/settings/security', Lock, 'Your PIN and how you sign in.'),

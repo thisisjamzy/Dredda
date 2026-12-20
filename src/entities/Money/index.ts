@@ -60,3 +60,5 @@ export { usePreferences, savePreferences, useHideOnOpen, type PreferencesData } 
 export * from './model/balanceChecks';
 export { useBalanceChecks } from './api/useBalanceChecks';
 export { reconcileWallets, revertCheck, revertPreview, type RevertWords } from './api/checkWrites';
+export * from './model/archivedBaskets';
+export { useArchivedBaskets, restoreBasket, deleteArchivedBasket, linkedPayments as linkedBasketPayments } from './api/useArchivedBaskets';
