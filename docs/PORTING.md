@@ -178,3 +178,13 @@ Left for later: expected returns from investments (not designed yet).
 - A wallet filter applies to every question. A basket, category or plan filter can only describe spending, so the other questions are left out and the page says so.
 - Amounts inside sentences are marked in the model, so Hide amounts covers them too. Every chart has its figures in a table for screen readers.
 - The phone menu's "left" beside Budget is what planned spending still has to pay, the same figure as the first card here.
+
+## Forecast (20 December 2026)
+
+- `/forecast` shows what is left at the end of this month and the next six. `src/entities/Money/model/forecast.ts` turns month budgets into what Dreda's engine (`core/viewmodels/plans/engine.ts`) reads; `test/moneyForecast.test.ts` checks it against the design.
+- `api/useFinance.ts` is the shared reading of several months (it was inside `useAnalytics`). It now also counts a payment made early or late in the month it was for, as `useMonthBudget` does.
+- What counts: planned income, baskets, savings, debt repayments and the usual unplanned spending (Dreda's weighted average of up to six whole months). Money still to be borrowed does not count, and neither do moves between your own wallets.
+- One-off means once, quarterly or yearly. The items of a one-off basket move together on the board, and one by one on the calendar.
+- Trying a move saves nothing. "Keep it" uses `postponePayment` for each payment; if one fails, those before it go back.
+- The cushion is Dreda's `settings/planDraft.cushion`. With none set it is a month of must-have spending, as in Dreda.
+- Figures are month ends. When a month ends above zero but has days below it, the answer says so.

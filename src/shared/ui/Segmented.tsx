@@ -10,14 +10,16 @@ type Props<V extends string> = {
   value: V;
   options: { value: V; label: string }[];
   onChange: (value: V) => void;
+  /** Keep the label for screen readers only. */
+  quiet?: boolean;
 };
 
 /** Two or three choices side by side in one grey pill; the white part slides to the chosen one. */
-export function Segmented<V extends string>({ label, value, options, onChange }: Props<V>) {
+export function Segmented<V extends string>({ label, value, options, onChange, quiet = false }: Props<V>) {
   const id = useId();
   return (
     <div className={styles.field}>
-      <span id={id} className={styles.label}>
+      <span id={id} className={quiet ? 'visually-hidden' : styles.label}>
         {label}
       </span>
       <div role="radiogroup" aria-labelledby={id} className={styles.bar}>

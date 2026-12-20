@@ -67,6 +67,10 @@
 }
 
 @media (min-width: 640px) {
+  .main .back {
+    display: none;
+  }
+
   .h1 {
     font-size: var(--text-h2);
     line-height: var(--leading-h2);
@@ -77,5 +81,9 @@
     margin-top: calc(-1 * var(--space-2));
     padding-left: calc(var(--touch-target) + var(--space-3));
     font-size: var(--text-body);
+  }
+
+  .main .sub {
+    padding-left: 0;
   }
 }

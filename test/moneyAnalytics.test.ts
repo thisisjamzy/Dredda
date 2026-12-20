@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sampleAnalytics } from '../src/entities/Money/api/sampleAnalytics';
-import { ANALYTICS_DEFAULTS, analyticsCards, analyticsPeriod, analyticsScope, axisLabel, axisTicks, debtLeftAt, hasEnoughData, plainWords, wordParts, type AnalyticsCard, type AnalyticsInput, type PeriodKind } from '../src/entities/Money/model/analytics';
+import { ANALYTICS_DEFAULTS, analyticsCards, analyticsPeriod, analyticsScope, axisLabel, axisTicks, debtLeftAt, hasEnoughData, type AnalyticsCard, type AnalyticsInput, type PeriodKind } from '../src/entities/Money/model/analytics';
+import { plainWords, wordParts } from '../src/entities/Money/model/format';
 
 // The design's sample: Ama, Tuesday 15 December 2026.
 const input = sampleAnalytics();

@@ -12,6 +12,13 @@ export function amount(n: number): string {
   return n < -0.5 ? `-${grouped}` : grouped;
 }
 
+const MARK = '\u2063';
+/** An amount inside a sentence, marked so the page can hide it with the others. */
+export const marked = (n: number) => `${MARK}${amount(n)}${MARK}`;
+/** Splits a sentence into words and amounts. */
+export const wordParts = (text: string) => text.split(MARK).map((value, i) => ({ value, money: i % 2 === 1 }));
+export const plainWords = (text: string) => text.split(MARK).join('');
+
 export function signed(n: number): string {
   return n > 0.5 ? `+${amount(n)}` : amount(n);
 }

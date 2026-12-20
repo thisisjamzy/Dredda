@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Amount, amount, type BudgetCard as Card } from '@/src/entities/Money';
+import { Amount, amount, Words, type BudgetCard as Card } from '@/src/entities/Money';
 import { spring } from '@/src/shared/motion/tokens';
 import styles from './BudgetMonth.module.css';
 
@@ -39,7 +39,7 @@ export function BudgetCard({ card, picker }: { card: Card; picker: ReactNode }) 
               <motion.span className={styles.fill} initial={{ scaleX: 0 }} animate={{ scaleX: card.share }} transition={spring} />
             </span>
           )}
-          {card.line && <p className={styles.cardLine}>{card.line}</p>}
+          {card.line && <p className={styles.cardLine}><Words text={card.line} /></p>}
         </div>
       )}
     </section>

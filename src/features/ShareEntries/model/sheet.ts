@@ -7,11 +7,11 @@ import type { MonthBudget } from '@/src/core/shared/budget/monthBudget';
 import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
 // The model files, not the whole entity: this stays free of the interface, so it can be tested.
 import { monthWord, type BasketFlow, type PlanRow } from '@/src/entities/Money/model/baskets';
-import { amount, signed } from '@/src/entities/Money/model/format';
+import { amount, plainWords, signed } from '@/src/entities/Money/model/format';
 import { debtFacts, firstLine, interestLines, nextWords, repaymentRows, type DebtView } from '@/src/entities/Money/model/debts';
 import { basketLabel, categoryLabel, ledgerTotals, listedAmount, type LedgerRow } from '@/src/entities/Money/model/ledger';
 import { clockTime, dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
-import { plainWords, type AnalyticsCard } from '@/src/entities/Money/model/analytics';
+import type { AnalyticsCard } from '@/src/entities/Money/model/analytics';
 
 export interface ListOptions {
   basket: boolean;

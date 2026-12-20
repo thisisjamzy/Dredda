@@ -28,9 +28,9 @@ export function MenuRow({ icon: Icon, title, note, href, onClick }: { icon: Luci
 }
 
 /** Back, the title with its buttons on one row, and a line under it. */
-export function PageHead({ title, sub, back, backLabel, tools }: { title: string; sub?: string; back: string; backLabel: string; tools?: ReactNode }) {
+export function PageHead({ title, sub, back, backLabel, tools, main = false }: { title: string; sub?: string; back: string; backLabel: string; tools?: ReactNode; /** Opened from the menu itself: the back arrow is for phones only. */ main?: boolean }) {
   return (
-    <header className={styles.header}>
+    <header className={`${styles.header} ${main ? styles.main : ''}`}>
       <div className={styles.titleRow}>
         <PressLink href={back} className={styles.back} aria-label={backLabel}>
           <ArrowLeft size={20} aria-hidden />

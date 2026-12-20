@@ -13,7 +13,7 @@ import { balanceOf, replayDebt } from '@/src/core/viewmodels/debtInterest';
 import { shortMonth } from '@/src/shared/lib/dates';
 import { monthWord } from './baskets';
 import { debtView, isDebt, type DebtSource } from './debts';
-import { amount, shortDay } from './format';
+import { marked as m, shortDay } from './format';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const sum = <T>(xs: T[], of: (x: T) => number) => r2(xs.reduce((s, x) => s + of(x), 0));
@@ -22,12 +22,6 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 const startOfDay = (d: Date) => addDays(d, 0);
 const monthStart = (key: string) => new Date(Number(key.slice(0, 4)), Number(key.slice(5)) - 1, 1);
 const within = (d: Date, r: Range) => d >= r.start && d < r.end;
-
-const MARK = '\u2063';
-const m = (n: number) => `${MARK}${amount(n)}${MARK}`;
-/** Splits a sentence into words and amounts. */
-export const wordParts = (text: string) => text.split(MARK).map((value, i) => ({ value, money: i % 2 === 1 }));
-export const plainWords = (text: string) => text.split(MARK).join('');
 
 // ---------------------------------------------------------------------------
 // What it reads

@@ -1,0 +1,395 @@
+/* Forecast's chart, board and calendar (design page Forecast). */
+
+.section {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+}
+
+.small,
+.note,
+.due,
+.lowLine {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.due,
+.lowLine {
+  color: var(--color-accent);
+}
+
+.strong {
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- The chart ---- */
+
+.cushionKey {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-accent);
+  font-size: var(--text-caption);
+}
+
+.dash {
+  width: var(--space-6);
+  border-top: 2px dashed var(--color-accent);
+}
+
+.chart {
+  display: flex;
+}
+
+.axis {
+  flex-shrink: 0;
+  width: 3.5rem;
+  height: 248px;
+}
+
+.plot {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-border-subtle);
+}
+
+.floor {
+  stroke: var(--color-border-strong, var(--color-border));
+}
+
+.cushion {
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 8 6;
+}
+
+/* A white edge keeps a figure readable where the cushion line crosses it. */
+.value {
+  fill: var(--color-text-muted);
+  stroke: var(--color-bg-page);
+  stroke-width: 4;
+  paint-order: stroke;
+  font-size: 10px;
+}
+
+.month,
+.monthNow {
+  fill: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.monthNow {
+  fill: var(--color-text-primary);
+}
+
+.grey {
+  fill: var(--color-part-2);
+}
+
+.pink {
+  fill: var(--color-part-1);
+}
+
+.dark {
+  fill: var(--color-card-gunmetal);
+}
+
+.red {
+  fill: var(--color-accent);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.key {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.greyKey {
+  background: var(--color-part-2);
+}
+
+.darkKey {
+  background: var(--color-card-gunmetal);
+}
+
+/* ---- What can be moved ---- */
+
+.movable {
+  position: relative;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+  touch-action: manipulation;
+}
+
+.movable:active {
+  cursor: grabbing;
+}
+
+.over {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: var(--space-1);
+  border-radius: var(--radius-lg);
+}
+
+/* ---- The board ---- */
+
+.scroller {
+  margin-inline: calc(-1 * var(--page-margin));
+  padding: var(--space-1) var(--page-margin);
+  overflow-x: auto;
+}
+
+.board {
+  display: grid;
+  grid-auto-columns: 13.75rem;
+  grid-auto-flow: column;
+  gap: var(--space-3);
+  width: max-content;
+}
+
+.column {
+  min-width: 0;
+}
+
+.columnTitle {
+  font-weight: var(--weight-semibold);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.lane,
+.card {
+  display: grid;
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--border-thin) solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-canvas);
+}
+
+.card {
+  border-color: var(--color-border);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+}
+
+.laneFigure {
+  font-weight: var(--weight-semibold);
+}
+
+.note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardTop {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-body-sm);
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.cardFigure {
+  font-family: var(--font-display);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- The calendar ---- */
+
+.calendar {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.tile {
+  display: grid;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-body-sm);
+  text-align: left;
+}
+
+.tileOn {
+  border-color: var(--color-part-3);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.grid7 {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.grid7 th {
+  padding: 0 var(--space-2) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+  text-align: left;
+}
+
+.grid7 td {
+  height: 7rem;
+  padding: var(--space-2) var(--space-1);
+  border-top: var(--border-thin) solid var(--color-border);
+  border-left: var(--border-thin) solid var(--color-border);
+  vertical-align: top;
+}
+
+.grid7 td:last-child {
+  border-right: var(--border-thin) solid var(--color-border);
+}
+
+.grid7 tr:last-child td {
+  border-bottom: var(--border-thin) solid var(--color-border);
+}
+
+.grid7 tbody tr:first-child td:first-child {
+  border-top-left-radius: var(--radius-lg);
+}
+
+.grid7 tbody tr:first-child td:last-child {
+  border-top-right-radius: var(--radius-lg);
+}
+
+.grid7 tr:last-child td:first-child {
+  border-bottom-left-radius: var(--radius-lg);
+}
+
+.grid7 tr:last-child td:last-child {
+  border-bottom-right-radius: var(--radius-lg);
+}
+
+.dayNumber {
+  padding-left: var(--space-1);
+  font-size: var(--text-body-sm);
+}
+
+.chips {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.chip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  padding: var(--space-2) var(--space-1);
+  border: var(--border-thin) solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--text-caption);
+}
+
+.chipName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chipIn {
+  border-color: var(--color-border);
+  background: var(--color-bg-canvas);
+}
+
+.chipOut,
+.chipSaved {
+  background: var(--color-tonal);
+}
+
+.chipSaved {
+  color: var(--color-text-muted);
+}
+
+.chipOneOff {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.loose {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.looseList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.looseList .chip {
+  padding-inline: var(--space-2);
+}
+
+@media (min-width: 1024px) {
+  .tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .scroller {
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .board {
+    grid-auto-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+}

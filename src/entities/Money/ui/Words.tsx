@@ -1,6 +1,8 @@
 'use client';
 
-import { Amount, useHiddenAmounts, wordParts } from '@/src/entities/Money';
+import { wordParts } from '../model/format';
+import { useHiddenAmounts } from '../model/hiddenAmounts';
+import { Amount } from './Amount';
 
 const toNumber = (text: string) => Number(text.replace(/[^\d-]/g, ''));
 

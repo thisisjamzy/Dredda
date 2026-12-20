@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { Check, CircleAlert } from 'lucide-react';
-import { Amount, type AnalyticsCard } from '@/src/entities/Money';
+import { Amount, Words, type AnalyticsCard } from '@/src/entities/Money';
 import { Plot } from './Plot';
-import { Words } from './Words';
 import styles from './AnalyticsCards.module.css';
 
 /** One question: a figure and how it changed, one chart, one sentence. */

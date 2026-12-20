@@ -104,7 +104,7 @@ export const SAMPLE_TRANSFERS: WalletTransfer[] = [
 export const sampleMonthBudget = (month: string) => buildMonthBudget(sampleMonthInput(month));
 
 /** What that engine is given. */
-export function sampleMonthInput(month: string): MonthBudgetInput {
+export function sampleMonthInput(month: string, items: typeof SAMPLE_BASKET_ITEMS = SAMPLE_BASKET_ITEMS): MonthBudgetInput {
   const wallets = SAMPLE_WALLETS;
   const savings = SAMPLE_BASKET_PAYMENTS.map((p, n) => ({ p, n })).filter(({ p }) => bucketType.get(p.bucketId) === 'Savings');
   const links = new Map(SAMPLE_BASKET_PAYMENTS.map((p, n) => [`paid-${n}`, { bucketId: p.bucketId, itemId: p.itemId }]));
@@ -118,7 +118,7 @@ export function sampleMonthInput(month: string): MonthBudgetInput {
       kind: basketCadenceOf(b) === 'Once' ? 'Variable' : 'Fixed',
       cadence: b.cadence ?? null,
     })) as unknown as MonthBudgetInput['buckets'],
-    itemsByBucket: SAMPLE_BASKET_ITEMS as MonthBudgetInput['itemsByBucket'],
+    itemsByBucket: items as MonthBudgetInput['itemsByBucket'],
     transactions: SAMPLE_BUDGET_TXS.filter((t) => t.type !== 'Savings').map(
       (t) =>
         ({
