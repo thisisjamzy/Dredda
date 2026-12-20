@@ -1,6 +1,7 @@
 export { nextStep, triesLeft, firstName, MAX_PIN_TRIES, MIN_PASSWORD, type Step, type SessionFacts } from './model/nextStep';
 export { markSignedIn, clearSignedIn, markUnlocked, isUnlocked, pinTries, addPinTry, resetPinTries, SIGNED_IN_COOKIE } from './model/sessionFlags';
 export { useAuthUser, type AuthState } from './model/useAuthUser';
+export { usePerson } from './model/usePerson';
 export { signOut } from './model/signOut';
 export { authErrorMessage } from './api/firebaseErrors';
 export { ensureUserDoc } from './api/ensureUserDoc';

@@ -4,12 +4,13 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { motion } from 'motion/react';
 import { ChevronDown, Plus, UserRound } from 'lucide-react';
-import { firstName, useAuthUser } from '@/src/entities/Session';
+import { usePerson } from '@/src/entities/Session';
 import { AnchoredMenu, PressButton, PressLink } from '@/src/shared/ui';
 import { spring } from '@/src/shared/motion/tokens';
 import { AccountLinks } from './AccountMenu';
 import { Logo } from './Logo';
 import { MenuLinks } from './MenuLinks';
+import { PersonRow } from './PersonRow';
 import { groupFor, homeItem, isActive, navGroups, newEntryHref, type NavGroup } from './navigation';
 import styles from './AppShell.module.css';
 
@@ -20,8 +21,8 @@ export function DesktopNav() {
   const [open, setOpen] = useState<string | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const current = isActive(pathname, homeItem.href) ? homeItem.label : groupFor(pathname);
-  const auth = useAuthUser();
-  const name = firstName(auth.user?.displayName) || 'Account';
+  const person = usePerson();
+  const name = person.name || 'Account';
 
   return (
     <header className={`${styles.navBar} ${styles.desktopOnly}`}>
@@ -53,6 +54,7 @@ export function DesktopNav() {
               <ChevronDown size={16} aria-hidden />
             </PressButton>
             <AnchoredMenu open={open === 'Account'} onClose={close} align="end" label="Account">
+              <PersonRow onPick={close} note={person.email} />
               <AccountLinks onPick={close} />
             </AnchoredMenu>
           </div>

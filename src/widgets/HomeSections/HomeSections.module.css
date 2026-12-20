@@ -69,6 +69,17 @@
   color: var(--color-accent);
 }
 
+.iconPlain {
+  background: var(--color-tonal);
+  color: inherit;
+}
+
+.nextBill + .nextBill {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-border);
+}
+
 .h2 + .bigAmount {
   margin-top: var(--space-4);
 }

@@ -194,11 +194,74 @@
   width: var(--control-md);
   height: var(--control-md);
   flex-shrink: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: var(--color-bg-surface);
+  color: var(--color-accent);
+}
+
+/* Without hints the icon stands alone, as in the phone and account menus. */
+.menuPlain .menuIcon {
+  width: var(--space-6);
+  height: var(--space-8);
+  background: none;
+}
+
+.menuLink[aria-current='page'] {
+  background: var(--color-nav-selected);
+}
+
+.menuLink.signOut .menuIcon {
+  color: inherit;
+}
+
+.menuFigure {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+  white-space: nowrap;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.personIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+}
+
+.personName {
+  font-weight: var(--weight-semibold);
+}
+
+.personNote {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawerIcon {
+  color: var(--color-accent);
+}
+
+.drawerFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--space-4);
+  border-top: var(--border-thin) solid var(--color-border);
 }
 
 .menuText {
+  min-width: 0;
   display: grid;
 }
 
@@ -371,7 +434,8 @@
 .phoneMenu {
   display: grid;
   gap: var(--space-2);
-  max-height: min(70dvh, 560px);
+  width: min(calc(100vw - 2 * var(--page-margin) - 2 * var(--space-2)), 360px);
+  max-height: calc(100dvh - 2 * var(--bottom-bar-height) - var(--space-4));
   overflow-y: auto;
 }
 

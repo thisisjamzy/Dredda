@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { balanceOf, billsOf, dayMarks, moneyToMove, paymentsLeft, whereItWent, walletTone, type HomeItem, type HomeWallet } from '../src/entities/Money/model/home';
+import { balanceOf, billsOf, dayMarks, moneyToMove, paymentsLeft, unaccountedOf, whereItWent, walletTone, type HomeItem, type HomeWallet } from '../src/entities/Money/model/home';
 import { amount, fcfa, signed } from '../src/entities/Money/model/format';
 
 // The design's sample month: Ama, December 2026.
@@ -88,4 +88,10 @@ test('the preview sample matches the design figures', async () => {
   assert.equal(h.move?.amount, 26000);
   assert.equal(h.spending.total, 198000);
   assert.deepEqual(h.spending.slices.map((s) => s.amount), [96000, 62000, 22000, 18000]);
+});
+
+test('unaccounted for shows only what is missing', () => {
+  assert.equal(unaccountedOf(11500), 11500);
+  assert.equal(unaccountedOf(0.2), 0);
+  assert.equal(unaccountedOf(-4000), 0);
 });

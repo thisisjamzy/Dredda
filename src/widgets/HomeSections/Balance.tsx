@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarDays, Eye, EyeOff, Lock } from 'lucide-react';
+import { CalendarDays, CircleAlert, Eye, EyeOff, Lock } from 'lucide-react';
 import { Amount, useHiddenAmounts, type Balance as BalanceFigures, type Bills } from '@/src/entities/Money';
 import { PressButton } from '@/src/shared/ui';
 import styles from './HomeSections.module.css';
 
-type Props = { balance: BalanceFigures; bills: Bills; monthName: string };
+type Props = { balance: BalanceFigures; bills: Bills; unaccounted: number; monthName: string };
 
 function HideButton({ className }: { className?: string }) {
   const [hidden, setHidden] = useHiddenAmounts();
@@ -20,7 +20,7 @@ function HideButton({ className }: { className?: string }) {
 /** Account balance. Phone: a red card with three figures beside it.
  *  Tablet and web: the total, a bar split into spendable and savings, and
  *  the three figures as a list. */
-export function Balance({ balance, bills, monthName }: Props) {
+export function Balance({ balance, bills, unaccounted, monthName }: Props) {
   const walletsText = `Across ${balance.walletCount} ${balance.walletCount === 1 ? 'wallet' : 'wallets'}`;
   const billsText = bills.count === 0 ? `Nothing left to pay in ${monthName}` : `${bills.count} ${bills.count === 1 ? 'payment' : 'payments'} left in ${monthName}`;
   const spendShare = balance.total > 0 ? (balance.spendable / balance.total) * 100 : 50;
@@ -112,6 +112,20 @@ export function Balance({ balance, bills, monthName }: Props) {
             </span>
             <Amount value={bills.total} className={styles.figureValue} />
           </li>
+          {unaccounted > 0 && (
+            <li>
+              <CircleAlert size={16} aria-hidden />
+              <span>
+                <span className={styles.figureName}>Unaccounted for</span>
+                <span className={styles.figureNote}>
+                  <Link href="/settings/balance-check" className={styles.figureLink}>
+                    Found in your last balance check
+                  </Link>
+                </span>
+              </span>
+              <Amount value={unaccounted} className={styles.figureValue} />
+            </li>
+          )}
         </ul>
       </div>
     </section>

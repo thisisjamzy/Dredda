@@ -5,7 +5,7 @@ import { greetingFor } from '@/src/core/viewmodels/home';
 import { firstName } from '@/src/entities/Session';
 import { longDate, monthName, useHome } from '@/src/entities/Money';
 import { PhoneMenu } from '@/src/widgets/AppShell';
-import { Balance, MoneyToMove, NextBill, PaymentsCalendar, QuickLinks, RecentTransactions, UpcomingPayments, Wallets, WhereItWent } from '@/src/widgets/HomeSections';
+import { Balance, MoneyToMove, NextBill, PaymentsCalendar, QuickLinks, RecentTransactions, UnaccountedFor, UpcomingPayments, Wallets, WhereItWent } from '@/src/widgets/HomeSections';
 import styles from './Home.module.css';
 
 /** Home (design page 61436): the money at a glance. */
@@ -43,13 +43,14 @@ export function HomeScreen() {
       ) : (
         <>
           <div className={styles.balance}>
-            <Balance balance={home.balance} bills={home.bills} monthName={month} />
+            <Balance balance={home.balance} bills={home.bills} unaccounted={home.unaccounted} monthName={month} />
           </div>
           <div className={styles.quick}>
             <QuickLinks />
           </div>
           <div className={styles.next}>
             <NextBill payment={home.payments[0]} wallet={walletName(home.payments[0]?.accountId ?? null)} />
+            <UnaccountedFor value={home.unaccounted} />
           </div>
           <div className={styles.move}>
             <MoneyToMove move={home.move} walletName={walletName} />

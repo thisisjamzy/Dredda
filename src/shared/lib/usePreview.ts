@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { hasPreviewCookie, previewAsked } from './preview';
 
-/** Development only: ?preview shows a page with the design's sample data,
- *  without signing in. Always false in production. null until the
- *  address has been read in the browser. */
+/** Development only: ?preview shows the design's sample data without
+ *  signing in, and it stays on from page to page (see preview.ts). Always
+ *  false in production. null until the browser has been read. */
 export function usePreview(): boolean | null {
   const [preview, setPreview] = useState<boolean | null>(null);
   useEffect(() => {
-    // The address is only known in the browser.
+    // The address and the cookie are only known in the browser.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPreview(process.env.NODE_ENV === 'development' && new URLSearchParams(window.location.search).has('preview'));
+    setPreview(process.env.NODE_ENV === 'development' && (previewAsked(new URLSearchParams(window.location.search)) ?? hasPreviewCookie(document.cookie)));
   }, []);
   return preview;
 }

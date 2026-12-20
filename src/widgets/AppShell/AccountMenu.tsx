@@ -4,19 +4,19 @@ import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { signOut } from '@/src/entities/Session';
 import { MenuLinks } from './MenuLinks';
-import { accountGroup } from './navigation';
+import { accountGroup, type NavGroup } from './navigation';
 import styles from './AppShell.module.css';
 
 /** The account links and Sign out, for every account menu. */
-export function AccountLinks({ onPick }: { onPick: () => void }) {
+export function AccountLinks({ onPick, group = accountGroup, pathname }: { onPick: () => void; group?: NavGroup; pathname?: string }) {
   const router = useRouter();
   return (
     <>
-      <MenuLinks group={accountGroup} onPick={onPick} />
+      <MenuLinks group={group} onPick={onPick} pathname={pathname} />
       <button
         type="button"
         role="menuitem"
-        className={`${styles.menuLink} ${styles.signOut}`}
+        className={`${styles.menuLink} ${styles.menuPlain} ${styles.signOut}`}
         onClick={async () => {
           onPick();
           await signOut();

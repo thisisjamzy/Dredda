@@ -1,11 +1,14 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { AnchoredMenu, PressButton } from '@/src/shared/ui';
 import { AccountLinks } from './AccountMenu';
+import { useMenuFigures } from './MenuFigures';
 import { MenuLinks } from './MenuLinks';
-import { homeItem, navGroups } from './navigation';
+import { PersonRow } from './PersonRow';
+import { appGroup, homeItem, navGroups } from './navigation';
 import styles from './AppShell.module.css';
 
 /** Phone: the menu button a page puts in its own header row. Opens a menu
@@ -19,20 +22,30 @@ export function PhoneMenu() {
         {open ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
       </PressButton>
       <AnchoredMenu open={open} onClose={close} align="end" label="Menu">
-        <div className={styles.phoneMenu}>
-          <MenuLinks group={{ label: 'Home', items: [homeItem] }} onPick={close} />
-          {navGroups.map((g) => (
-            <div key={g.label}>
-              <p className={`text-caption text-muted ${styles.menuGroupLabel}`}>{g.label}</p>
-              <MenuLinks group={g} onPick={close} />
-            </div>
-          ))}
-          <div>
-            <p className={`text-caption text-muted ${styles.menuGroupLabel}`}>Account</p>
-            <AccountLinks onPick={close} />
-          </div>
-        </div>
+        <MenuBody close={close} />
       </AnchoredMenu>
+    </div>
+  );
+}
+
+/** Mounted only while the menu is open, so its figures are read then. */
+function MenuBody({ close }: { close: () => void }) {
+  const pathname = usePathname();
+  const figures = useMenuFigures();
+  return (
+    <div className={styles.phoneMenu}>
+      <PersonRow onPick={close} />
+      <MenuLinks group={{ label: 'Home', items: [homeItem] }} onPick={close} pathname={pathname} />
+      {navGroups.map((g) => (
+        <div key={g.label}>
+          <p className={`text-caption text-muted ${styles.menuGroupLabel}`}>{g.label}</p>
+          <MenuLinks group={g} onPick={close} pathname={pathname} figures={figures} />
+        </div>
+      ))}
+      <div>
+        <p className={`text-caption text-muted ${styles.menuGroupLabel}`}>{appGroup.label}</p>
+        <AccountLinks onPick={close} group={appGroup} pathname={pathname} />
+      </div>
     </div>
   );
 }

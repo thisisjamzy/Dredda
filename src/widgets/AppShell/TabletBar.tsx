@@ -9,7 +9,9 @@ import { signOut } from '@/src/entities/Session';
 import { PressButton, PressLink } from '@/src/shared/ui';
 import { exit, snap } from '@/src/shared/motion/tokens';
 import { Logo } from './Logo';
-import { accountGroup, homeItem, isActive, navGroups, newEntryHref } from './navigation';
+import { useMenuFigures } from './MenuFigures';
+import { PersonRow } from './PersonRow';
+import { appGroup, homeItem, isActive, navGroups, newEntryHref } from './navigation';
 import styles from './AppShell.module.css';
 
 /** Tablet (640 to 1023): a sticky top bar with a hamburger that opens the
@@ -68,7 +70,7 @@ export function TabletBar() {
                   <X size={24} aria-hidden />
                 </PressButton>
               </div>
-              <DrawerLinks pathname={pathname} />
+              <DrawerLinks pathname={pathname} close={() => setOpen(false)} />
             </motion.nav>
           </>
         )}
@@ -77,43 +79,48 @@ export function TabletBar() {
   );
 }
 
-function SignOutLink() {
+function SignOutButton() {
   const router = useRouter();
   return (
-    <button
-      type="button"
-      className={`${styles.drawerLink} ${styles.signOut}`}
+    <PressButton
+      className={styles.iconButton}
+      aria-label="Sign out"
       onClick={async () => {
         await signOut();
         router.replace('/sign-in');
       }}
     >
       <LogOut size={20} aria-hidden />
-      <span className="text-label">Sign out</span>
-    </button>
+    </PressButton>
   );
 }
 
-function DrawerLinks({ pathname }: { pathname: string }) {
-  const groups = [{ label: '', items: [homeItem] }, ...navGroups, accountGroup];
+/** Mounted only while the drawer is open, so its figures are read then. */
+function DrawerLinks({ pathname, close }: { pathname: string; close: () => void }) {
+  const figures = useMenuFigures();
+  const groups = [{ label: '', items: [homeItem] }, ...navGroups, appGroup];
   return (
     <div className={styles.drawerGroups}>
       {groups.map((g) => (
         <div key={g.label || 'home'}>
-          {g.label && <p className={`text-label-3 text-muted ${styles.drawerGroupLabel}`}>{g.label}</p>}
+          {g.label && <p className={`text-caption text-muted ${styles.drawerGroupLabel}`}>{g.label}</p>}
           <ul>
             {g.items.map(({ label, href, icon: Icon }) => (
               <li key={href}>
-                <Link href={href} className={styles.drawerLink} aria-current={isActive(pathname, href) ? 'page' : undefined}>
-                  <Icon size={20} aria-hidden />
+                <Link href={href} className={styles.drawerLink} aria-current={isActive(pathname, href) ? 'page' : undefined} onClick={close}>
+                  <Icon size={20} aria-hidden className={styles.drawerIcon} />
                   <span className="text-label">{label}</span>
+                  {figures[href] != null && <span className={styles.menuFigure}>{figures[href]}</span>}
                 </Link>
               </li>
             ))}
           </ul>
         </div>
       ))}
-      <SignOutLink />
+      <div className={styles.drawerFoot}>
+        <PersonRow onPick={close} />
+        <SignOutButton />
+      </div>
     </div>
   );
 }

@@ -2,18 +2,18 @@
 // the Track, Plan and Review menus; Account sits behind the avatar. The
 // tablet drawer lists every group. The mobile bottom bar has its own five.
 import {
-  ArrowLeftRight,
-  BarChart3,
-  CalendarDays,
+  ArrowDownUp,
+  Calendar,
+  ChartNoAxesColumn,
+  CircleArrowOutUpRight,
   CircleHelp,
   HandCoins,
   House,
-  LineChart,
-  PiggyBank,
+  PieChart,
   Settings,
   ShoppingBasket,
-  Sprout,
-  Tags,
+  Tag,
+  TrendingUp,
   UserRound,
   Wallet,
   type LucideIcon,
@@ -29,25 +29,25 @@ export const navGroups: NavGroup[] = [
   {
     label: 'Track',
     items: [
-      { label: 'Transactions', href: '/transactions', icon: ArrowLeftRight, hint: 'Everything that came in and went out' },
+      { label: 'Transactions', href: '/transactions', icon: ArrowDownUp, hint: 'Everything that came in and went out' },
       { label: 'Wallets', href: '/wallets', icon: Wallet, hint: 'Where your money sits' },
       { label: 'Debts', href: '/debts', icon: HandCoins, hint: 'What you owe and are owed' },
-      { label: 'Investments', href: '/investments', icon: Sprout, hint: 'Money that should pay back' },
+      { label: 'Investments', href: '/investments', icon: CircleArrowOutUpRight, hint: 'Money that should pay back' },
     ],
   },
   {
     label: 'Plan',
     items: [
-      { label: 'Budget', href: '/budget', icon: PiggyBank, hint: 'This month, built from your baskets' },
+      { label: 'Budget', href: '/budget', icon: PieChart, hint: 'This month, built from your baskets' },
       { label: 'Baskets', href: '/baskets', icon: ShoppingBasket, hint: 'Your plans for money in and out' },
-      { label: 'Payments calendar', href: '/payments', icon: CalendarDays, hint: 'What is due and when' },
+      { label: 'Payments calendar', href: '/payments', icon: Calendar, hint: 'What is due and when' },
     ],
   },
   {
     label: 'Review',
     items: [
-      { label: 'Analytics', href: '/analytics', icon: BarChart3, hint: 'How your money is doing' },
-      { label: 'Forecast', href: '/forecast', icon: LineChart, hint: 'The next six months' },
+      { label: 'Analytics', href: '/analytics', icon: ChartNoAxesColumn, hint: 'How your money is doing' },
+      { label: 'Forecast', href: '/forecast', icon: TrendingUp, hint: 'The next six months' },
     ],
   },
 ];
@@ -57,10 +57,14 @@ export const accountGroup: NavGroup = {
   items: [
     { label: 'Profile', href: '/profile', icon: UserRound },
     { label: 'Settings', href: '/settings', icon: Settings },
-    { label: 'Categories', href: '/settings/categories', icon: Tags },
+    { label: 'Categories', href: '/settings/categories', icon: Tag },
     { label: 'Help', href: '/help', icon: CircleHelp },
   ],
 };
+
+/** The same group in the phone menu and the tablet drawer, where the
+ *  person's own row opens the profile. */
+export const appGroup: NavGroup = { label: 'Your app', items: accountGroup.items.filter((i) => i.href !== '/profile') };
 
 /** The mobile bottom bar: Home, Wallets, the plus button, Baskets, Budget. */
 export const bottomBarItems: (NavItem | 'new')[] = [
@@ -68,7 +72,7 @@ export const bottomBarItems: (NavItem | 'new')[] = [
   { label: 'Wallets', href: '/wallets', icon: Wallet },
   'new',
   { label: 'Baskets', href: '/baskets', icon: ShoppingBasket },
-  { label: 'Budget', href: '/budget', icon: PiggyBank },
+  { label: 'Budget', href: '/budget', icon: PieChart },
 ];
 
 /** True when the current path sits under the item's page. */

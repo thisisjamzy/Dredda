@@ -1,7 +1,7 @@
 // The design's sample month (Ama, Tuesday 15 December 2026), for the
 // development preview only (?preview on a page, never in production).
 
-import { balanceOf, billsOf, moneyToMove, paymentsLeft, whereItWent, type HomeItem, type HomeWallet } from '../model/home';
+import { balanceOf, billsOf, moneyToMove, paymentsLeft, unaccountedOf, whereItWent, type HomeItem, type HomeWallet } from '../model/home';
 import type { RecentRow } from '../model/recent';
 
 const d = (day: number, h = 9, m = 0) => new Date(2026, 11, day, h, m);
@@ -47,6 +47,7 @@ export function sampleHome() {
     balance: balanceOf(SAMPLE_WALLETS),
     payments,
     bills: billsOf(payments),
+    unaccounted: unaccountedOf(11500),
     move: moneyToMove(SAMPLE_WALLETS, payments),
     spending: whereItWent(SAMPLE_ITEMS, 0),
     items: SAMPLE_ITEMS,

@@ -7,3 +7,4 @@ export { PaymentsCalendar } from './PaymentsCalendar';
 export { MoneyToMove } from './MoneyToMove';
 export { RecentTransactions } from './RecentTransactions';
 export { UpcomingPayments } from './UpcomingPayments';
+export { UnaccountedFor } from './UnaccountedFor';

@@ -1,4 +1,4 @@
-import { ArrowDownUp, Calendar, ChartLine, ChartNoAxesColumn, HandCoins, PieChart, Settings, ShoppingBasket, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, Calendar, ChartNoAxesColumn, HandCoins, PieChart, Settings, ShoppingBasket, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { PressLink } from '@/src/shared/ui';
 import styles from './HomeSections.module.css';
 
@@ -9,7 +9,7 @@ const LINKS: { label: string; href: string; icon: LucideIcon; wideOnly?: boolean
   { label: 'Calendar', href: '/payments', icon: Calendar },
   { label: 'History', href: '/transactions', icon: ArrowDownUp },
   { label: 'Debts', href: '/debts', icon: HandCoins, wideOnly: true },
-  { label: 'Forecast', href: '/forecast', icon: ChartLine, wideOnly: true },
+  { label: 'Forecast', href: '/forecast', icon: TrendingUp, wideOnly: true },
   { label: 'Analytics', href: '/analytics', icon: ChartNoAxesColumn, wideOnly: true },
   { label: 'Settings', href: '/settings', icon: Settings, wideOnly: true },
 ];

@@ -2,15 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import { limit, orderBy, query } from 'firebase/firestore';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
+import { useFirestoreCollection, useFirestoreDoc } from '@/src/core/shared/firestore/hooks';
+import { transactionsRef, transfersRef, unjustifiedWalletRef } from '@/src/core/shared/firestore/refs';
 import { useCategories } from '@/src/core/shared/firestore/queries';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
-import { countsInFigures, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
+import { countsInFigures, type FirestoreAccount, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { monthKeyOf, type ItemMonth } from '@/src/core/shared/budget/monthBudget';
-import { balanceOf, billsOf, moneyToMove, orderWallets, paymentsLeft, whereItWent, type HomeItem, type HomeWallet } from '../model/home';
+import { balanceOf, billsOf, moneyToMove, orderWallets, unaccountedOf, paymentsLeft, whereItWent, type HomeItem, type HomeWallet } from '../model/home';
 import { recentRows } from '../model/recent';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { sampleHome } from './sampleHome';
@@ -51,6 +51,9 @@ export function useHome() {
   const { data: trDocs, loading: trLoading } = useFirestoreCollection<FirestoreTransfer>(
     useMemo(() => (uid ? query(transfersRef(uid), orderBy('date', 'desc'), limit(RECENT)) : null), [uid]),
   );
+
+  // What balance checks found missing and no entry has explained yet.
+  const { data: gap } = useFirestoreDoc<FirestoreAccount>(useMemo(() => (uid ? unjustifiedWalletRef(uid) : null), [uid]));
 
   const preview = usePreview();
   const live = useMemo(() => {
@@ -93,12 +96,13 @@ export function useHome() {
       balance: balanceOf(wallets),
       payments,
       bills: billsOf(payments),
+      unaccounted: unaccountedOf(gap ? toDisplay(ctx, gap.currentBalance, gap.currency) : 0),
       move: moneyToMove(wallets, payments),
       spending: whereItWent(items, cur.budget.flows.unplannedSpent),
       items,
       recent,
     };
-  }, [cur, ctx, categories, txDocs, trDocs, txLoading, trLoading, now, user]);
+  }, [cur, ctx, categories, txDocs, trDocs, txLoading, trLoading, gap, now, user]);
   const sample = useMemo(() => (preview ? sampleHome() : null), [preview]);
   return sample ?? live;
 }

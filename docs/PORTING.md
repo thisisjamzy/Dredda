@@ -55,7 +55,9 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 
 - Ported unchanged for Home's live data: `shared/firestore/hooks.ts`, `queries.ts`, `incomeLines.ts`, `shared/hooks/useMonthBudget.ts`, `useBucketLineItemsByBucket.ts`, `useFirebaseUser.ts`, `shared/time/recordedAt.ts`, `viewmodels/currencies.ts`. The lint rule `react-hooks/set-state-in-effect` is off for `src/core` only, because these hooks reset state on purpose when their query changes.
 - Home's own figures (`src/entities/Money/model/home.ts`, tested with the design's sample month) are new to Dredda: balance, bills left, money to move, calendar dots and spending by basket. They read Dreda's month budget and do not write anything.
-- Development only: `?preview` on `/home`, the PIN screens and the email step shows the design's sample data without signing in. It is off in production builds.
+- Development only: `?preview` shows any page with the design's sample data, without signing in, and nothing is saved. Opened on a page of the app it stays on from link to link (a `dredda-preview` cookie, `src/shared/lib/preview.ts`) until `?preview=off`, sign out or the sign in pages. It is off in production builds.
+- "Unaccounted for" is the balance of Dreda's `unjustified` wallet: what balance checks found missing and no entry has explained yet. Dreda's own Home showed only this month's part. The row is hidden when nothing is missing.
+- The phone menu and tablet drawer show a figure beside each page, read only while the menu is open.
 
 ## Transactions (19 December 2026)
 

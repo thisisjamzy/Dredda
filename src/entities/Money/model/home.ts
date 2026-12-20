@@ -52,6 +52,10 @@ export function orderWallets<T extends HomeWallet>(wallets: T[]): T[] {
   return [...wallets].sort((a, b) => TONE_ORDER.indexOf(walletTone(a.type)) - TONE_ORDER.indexOf(walletTone(b.type)) || b.balance - a.balance);
 }
 
+/** Money missing after the balance checks, or 0. A check that found more
+ *  than was recorded leaves nothing to account for. */
+export const unaccountedOf = (gap: number) => (gap > 0.5 ? gap : 0);
+
 export interface Balance {
   total: number;
   spendable: number;
