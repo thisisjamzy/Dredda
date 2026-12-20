@@ -1,0 +1,142 @@
+/* Analytics (design page Analytics): one column on a phone, two on a
+   tablet, three on the web. */
+
+.page {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+}
+
+.page > * {
+  min-width: 0;
+}
+
+.tools,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tools {
+  flex-shrink: 0;
+}
+
+.controls {
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.grid > * {
+  min-width: 0;
+}
+
+.skeleton {
+  height: 24rem;
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-canvas);
+}
+
+.anchor {
+  position: relative;
+}
+
+.period {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding-inline: var(--space-4);
+  border: var(--border-thin) solid var(--color-part-3);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  font-size: var(--text-label);
+}
+
+.menu {
+  width: min(21rem, calc(100vw - 2 * var(--page-margin)));
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.chosen {
+  background: var(--color-tonal);
+}
+
+.choiceText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.small {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.check,
+.clear {
+  color: var(--color-accent);
+}
+
+.clear {
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 30rem;
+  margin: var(--space-10) auto;
+  text-align: center;
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: var(--space-16);
+  height: var(--space-16);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+}
+
+@media (min-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-6);
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

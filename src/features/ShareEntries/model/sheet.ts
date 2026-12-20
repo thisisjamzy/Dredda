@@ -11,6 +11,7 @@ import { amount, signed } from '@/src/entities/Money/model/format';
 import { debtFacts, firstLine, interestLines, nextWords, repaymentRows, type DebtView } from '@/src/entities/Money/model/debts';
 import { basketLabel, categoryLabel, ledgerTotals, listedAmount, type LedgerRow } from '@/src/entities/Money/model/ledger';
 import { clockTime, dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
+import { plainWords, type AnalyticsCard } from '@/src/entities/Money/model/analytics';
 
 export interface ListOptions {
   basket: boolean;
@@ -251,6 +252,24 @@ export function debtsSheet(debts: DebtView[], owner: string, now: Date): BudgetS
     sections: [section('You owe', part('owe'), 'Borrowed'), section('Owed to you', part('owed'), 'Lent')].filter((x) => x.rows.length),
     unplanned: null,
     previewColumn: 2,
+    footer: 'All amounts are in FCFA. Made with Dredda.',
+  };
+}
+
+/** Analytics on paper: each question with its figure and what changed, then where the money went. */
+export function answersSheet(cards: AnalyticsCard[], line: string, owner: string, now: Date): BudgetSheet {
+  return {
+    kind: 'budget',
+    title: 'Analytics',
+    subtitle: `${owner ? `${owner}, ` : ''}${dayMonthYear(now)}`,
+    lead: line,
+    figures: [],
+    sections: [],
+    unplanned: null,
+    fields: [
+      ...cards.map((c) => ({ label: c.title, value: `${amount(c.figure)} ${c.unit}. ${plainWords(c.change.text)}` })),
+      ...cards.flatMap((c) => (c.chart.kind === 'shares' ? c.chart.rows.map((r) => ({ label: r.name === 'No basket' ? 'Spent in no basket' : `Spent on ${r.name}`, value: amount(r.value) })) : [])),
+    ],
     footer: 'All amounts are in FCFA. Made with Dredda.',
   };
 }

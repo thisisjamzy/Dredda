@@ -5,10 +5,10 @@ import { createPortal } from 'react-dom';
 import { Download, Printer } from 'lucide-react';
 import type { MonthBudget } from '@/src/core/shared/budget/monthBudget';
 import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
-import type { BasketFlow, DebtView, LedgerRow, LedgerWallet, PlanRow } from '@/src/entities/Money';
+import type { AnalyticsCard, BasketFlow, DebtView, LedgerRow, LedgerWallet, PlanRow } from '@/src/entities/Money';
 import { Button, Dialog, Select, Switch } from '@/src/shared/ui';
 import { dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
-import { basketSheet, budgetSheet, chosenSheet, debtSheet, debtsSheet, fileName, periodSheet, receiptSheet, type BasketOptions, type BudgetOptions, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
+import { answersSheet, basketSheet, budgetSheet, chosenSheet, debtSheet, debtsSheet, fileName, periodSheet, receiptSheet, type BasketOptions, type BudgetOptions, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
 import { sheetPdf } from '../model/pdf';
 import { SheetView } from './SheetView';
 import styles from './ShareEntries.module.css';
@@ -22,6 +22,8 @@ export type ShareWhat =
   /** The debts on the list, or one of them with its repayments. */
   | { kind: 'debts'; debts: DebtView[] }
   | { kind: 'debt'; debt: DebtView; walletName: (id: string | null) => string }
+  /** The answers on Analytics, for the period shown. */
+  | { kind: 'answers'; cards: AnalyticsCard[]; line: string }
   /** A whole month's budget; choosing another month asks for it. */
   | { kind: 'budget'; month: string; months: { value: string; label: string }[]; onMonth: (month: string) => void; budget: MonthBudget; totals: MonthTotals; loading: boolean; walletName: (id: string | null) => string };
 
@@ -91,6 +93,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
       return basketSheet({ name: what.name, label: m?.label ?? '', flow: what.flow, rows: m?.rows ?? [], walletName: what.walletName }, owner, now, basket);
     }
     if (what.kind === 'budget') return budgetSheet(what, owner, now, plan);
+    if (what.kind === 'answers') return answersSheet(what.cards, what.line, owner, now);
     if (what.kind === 'debts') return debtsSheet(what.debts, owner, now);
     if (what.kind === 'debt') return debtSheet(what.debt, what.walletName, owner, now);
     if (what.kind === 'chosen') return chosenSheet(what.rows, owner, now, list);
@@ -146,7 +149,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
   const [a, b] = periodRange(period, now);
   const loading = what.kind === 'budget' && what.loading;
   const debts = what.kind === 'debts' || what.kind === 'debt';
-  const toggles = debts
+  const toggles = debts || what.kind === 'answers'
     ? null
     : what.kind === 'budget'
       ? (
@@ -226,6 +229,12 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
                   onChange={setWallet}
                 />
               </>
+            )}
+            {what.kind === 'answers' && (
+              <div className={styles.static}>
+                <span className={styles.label}>Period</span>
+                <span className={styles.staticBox}>{what.line}</span>
+              </div>
             )}
             {debts && (
               <div className={styles.static}>

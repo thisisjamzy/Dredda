@@ -1,0 +1,230 @@
+/* Analytics' question cards (design page Analytics): white panels with a
+   thin outline and no shadow. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--space-6) var(--space-5);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+}
+
+.figureLine {
+  margin-top: var(--space-2);
+}
+
+.figure {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+}
+
+.unit,
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.unit {
+  margin-left: var(--space-1);
+}
+
+.change {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-caption);
+}
+
+.change svg {
+  flex-shrink: 0;
+}
+
+.good {
+  color: var(--color-success);
+}
+
+.watch {
+  color: var(--color-problem);
+}
+
+.plain {
+  color: var(--color-text-muted);
+}
+
+.chart {
+  width: 100%;
+  margin-block: var(--space-4);
+}
+
+.sentence {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.link {
+  margin-top: var(--space-1);
+  color: var(--color-accent);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+}
+
+.plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.grid {
+  stroke: var(--color-chart-grid);
+  stroke-dasharray: 3 3;
+}
+
+.axis,
+.axisNow {
+  fill: var(--color-chart-label);
+  font-size: var(--text-caption);
+}
+
+.axisNow {
+  fill: var(--color-text-primary);
+}
+
+.red {
+  fill: var(--color-part-1);
+}
+
+.grey {
+  fill: var(--color-part-2);
+}
+
+.faint {
+  opacity: 0.55;
+}
+
+.lineNow,
+.lineBefore {
+  fill: none;
+  stroke: var(--color-part-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.lineBefore {
+  stroke: var(--color-part-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+}
+
+.cross {
+  stroke: var(--color-part-2);
+}
+
+.dot {
+  fill: var(--color-bg-page);
+  stroke: var(--color-part-1);
+  stroke-width: 2;
+}
+
+.tip {
+  pointer-events: none;
+}
+
+.tipBox {
+  fill: var(--color-action-primary);
+}
+
+.tipTitle,
+.tipLine {
+  fill: var(--color-action-on-primary);
+  font-size: 11px;
+}
+
+.tipTitle {
+  font-weight: var(--weight-semibold);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.key {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.redKey {
+  background: var(--color-part-1);
+}
+
+.greyKey {
+  background: var(--color-part-2);
+}
+
+.blackKey {
+  background: var(--color-text-primary);
+}
+
+.dashKey {
+  width: var(--space-4);
+  height: 0;
+  border-top: 2px dashed var(--color-part-2);
+  border-radius: 0;
+}
+
+.shares {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.shareRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-body-sm);
+}
+
+.track,
+.trackTall {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: var(--space-1);
+}
+
+.trackTall {
+  height: 22px;
+  overflow: visible;
+}
+
+.trackBack {
+  fill: var(--color-tonal);
+}
+
+.mark {
+  stroke: var(--color-text-primary);
+  stroke-width: 2;
+}

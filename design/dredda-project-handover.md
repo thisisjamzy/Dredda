@@ -102,8 +102,8 @@ These are James's decisions. Do not reverse them without asking.
 
 | Size | How people move around |
 |---|---|
-| Web | Sticky nav bar, at most four items, with larger menus on hover. No drawer |
-| Tablet | Sticky top bar with a hamburger drawer |
+| Web | A navigation drawer on the left (20 December 2026), 256 wide, open by default and collapsible to a 72 wide icon rail. Top to bottom: logo and collapse button, Add entry, Search (Ctrl K), Home, then Track, Plan and Review groups, with Settings and the profile (Ama) at the bottom. The top nav bar and its hover menus are gone |
+| Tablet | A 64 wide icon rail on the left: menu, Add entry, Search, the page icons, Settings and the profile. The menu button slides the full drawer over the page |
 | Mobile | A bottom bar fixed flush to the bottom of the screen, never floating: Home, Wallets, a plus button, Baskets, Budget. Home also keeps its row of quick actions and the menu drawer. The bar replaces the floating plus button, and should replace the button that scrolls back to quick actions |
 
 The menus group pages like this:
@@ -125,6 +125,7 @@ Home is the hub. It shows the total, spendable and savings, some wallets, recent
 - Lists open as one plain list with a summary on top, never split into sections.
 - **Filter and sort work like Notion's on every list** (18 December 2026): one Filter and one Sort button, active ones shown as chips with Add filter and Clear, choose a field, then its condition or values; dates use quick choices or a calendar range. The pattern is on the Components page as `Pattern/Filter and sort`. Use the same **Filter** button everywhere. Avoid tabs. If you must use them, put no numbers in them.
 - One show or hide amounts button per page, never one per card.
+- **Back buttons (20 December):** every page below a main page has a back arrow at the start of the title row, on web, tablet and mobile. Main pages opened from the drawer, rail or bottom bar (Home, Transactions, Wallets, Debts, Investments, Budget, Baskets, Payments calendar, Analytics, Forecast, Settings) have none on web and tablet.
 - **Page title and all page buttons share one row.** Any button that is not in the nav bar shows only an icon, no text.
 - **Context menus and pickers are anchored to the button that opens them**, on every size. Never a bottom sheet.
 - **A calendar view must be a real month grid.** Mobile Forecast has no calendar view, only the board.
@@ -182,8 +183,10 @@ Size / line height, in px. Spacing steps: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 
 | Screen | Frame | Content starts at | Content width |
 |---|---|---|---|
 | Mobile | 390 x 844 | 24 | 342 |
-| Tablet | 834 x 1194 | 40 | 754 |
-| Desktop | 1440 x 900 | 64 | 1312 |
+| Tablet | 898 x 1194 (834 plus the 64 rail) | 104 | 754 |
+| Desktop | 1664 x 900 (1440 plus room for the 256 drawer) | 304 | 1312 |
+
+On 20 December 2026 the desktop and tablet frames were widened instead of squeezing every layout: the content kept its size and moved right of the drawer or rail, and up by the old 84 high top bar.
 
 The file has 319 variables with light and dark values. Use them instead of typing colours in. In Figcraft, the command `variable.export` gives them as CSS, Tailwind, JSON or Dart.
 
@@ -250,20 +253,21 @@ Investments (open):
 
 Everyday holds 100 000 in Poultry farm returns. Profit so far is 15 000, from Market stall, which is closed. The menu already says Debts are **65 000 to pay**, so start the Debts page from that figure.
 
-### Landing (page 216848)
-A public page that explains Dredda and installs it. Dredda will be built with Expo and shipped as an installable web app (PWA).
+### Landing (page 343068)
+A public page that explains Dredda and installs it. Dredda will be built with Expo and shipped as an installable web app (PWA). Rebuilt on 20 December 2026 in the style of monzo.com: a full-bleed photo hero with white type, short warm benefit-led headlines, photo cards, alternating feature rows with app screens, plain fine print. No video; images and light motion only.
 
 | Section | Screen | Mobile | Tablet | Desktop |
 |---|---|---|---|---|
-| 1 Landing page | Landing page | 216851 | 218496 | 221055 |
-| 2 Installing | Install Dredda (Chrome, Edge, Android) | 223621 | 225281 | 227855 |
-| 2 Installing | Add to Home Screen (Safari; Add to Dock on a Mac) | 230434 | 232099 | 234678 |
-| 2 Installing | Installed (button reads Open Dredda) | 237262 | 238909 | 241470 |
-| 3 Install set-up | App icon and install set-up | | | 244038 |
+| 1 Landing page | Landing page | 343071 | 344772 | 346482 |
+| 2 Installing | Install Dredda (Chrome, Edge, Android) | 348198 | 349914 | 351639 |
+| 2 Installing | Add to Home Screen (Safari; Add to Dock on a Mac) | 353368 | 355089 | 356819 |
+| 2 Installing | Installed (button reads Open Dredda) | 358553 | 360256 | 361968 |
+| 3 Install set-up | App icon and install set-up | | | 363686 |
+| 4 Scroll reveals and micro-interactions | Motion | | | 363781 |
 
-- Photos come from `IMages/` (Unsplash, people across Africa): the hero, the three outcomes, a full-width band, who it is for, install, questions and the closing band.
-- Sections: hero, four plain points, what changes, four steps, six features (wallets, baskets, budget, transactions, forecast, your records), who it is for, install steps per device, questions, closing band, footer.
-- The install pop-up and the Add to Home Screen steps are anchored to the Install button, never a sheet.
+- Order: hero ("Big plans start small.", Install Dredda, three plain badges); six photo cards (wallets, baskets, budget, debts, investments, forecast); five feature rows with phone screens (money to move, unplanned spending, payments calendar, forecast, balance checks); wallet types; three set-up steps; four control points; who it is for; install steps; questions as an accordion; red closing band; black footer with the line that Dredda is a planner, not a bank.
+- Desktop content is 1200 wide, centred. The header sits on the hero photo in white.
+- Motion (frame 363781): sections fade up 24 px over 450 ms when a fifth is on screen, cards 80 ms apart, feature-row phones slide in from their side, the hero photo settles from 106%, the header turns solid once the hero scrolls away, cards lift on hover, buttons press to 97%, questions open over 250 ms. Reduced motion leaves a plain fade.
 - The hero says "Big plans start small." while the Welcome screen still says "Big plans need action." Pick one.
 
 ## 7. How to work in the file
@@ -395,13 +399,12 @@ IDs are correct for the file saved on 17 December 2026. Each row lists the mobil
 | 1 Home | Home, full page | 86546 |  |  |
 | 2 Scrolled | Home, scrolled | 87619 | 87711 | 87930 |
 | 3 Menu open | Menu | 88227 | 88469 |  |
-| 3 Menu open | Account menu |  |  | 88738 |
 | 4 Add an entry | Add an entry | 89005 | 89200 | 89414 |
 | 5 Amounts hidden | Home, amounts hidden | 89684 | 89821 | 89981 |
-| 6 Web menus, on hover | Track menu |  |  | 90197 |
-| 6 Web menus, on hover | Plan menu |  |  | 90441 |
-| 6 Web menus, on hover | Review menu |  |  | 90685 |
 | 7 Wallet types | Wallet card types | 90924 (single frame) | |  |
+| 9 Navigation drawer | Account menu (from the profile) |  |  | 341469 |
+| 9 Navigation drawer | Drawer collapsed to a rail |  |  | 341951 |
+| 9 Navigation drawer | Drawer open over the page |  | 342494 |  |
 
 ### Wallets (page 90996)
 
@@ -643,7 +646,7 @@ IDs are correct for the file saved on 19 December 2026. Each row lists the mobil
 | 15 Investment returns in entries | New income, a return | 303039 | 303237 | 303475 |
 | 15 Investment returns in entries | Income details, a return | 303109 | 303327 | 303567 |
 
-Home's Menu (88227), tablet Menu (88469) and desktop Track menu (90197) now include Investments, linked to the list.
+Home's Menu (88227) and tablet Menu (88469) include Investments, linked to the list. The desktop hover menus were removed on 20 December 2026 when the navigation drawer replaced the top bar.
 
 #### Settings (page 178571)
 

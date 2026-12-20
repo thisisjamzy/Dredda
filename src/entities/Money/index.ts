@@ -43,3 +43,5 @@ export { useDone } from './ui/useDone';
 export * from './model/payments';
 export { usePayments, type PaymentsData } from './api/usePayments';
 export * from './api/paymentWrites';
+export * from './model/analytics';
+export { useAnalytics, type AnalyticsData } from './api/useAnalytics';

@@ -168,3 +168,13 @@ Also ported: `firestore/movePayment.ts`. It now gives back the id of the copy it
 - **The plus button** adds a one-time expense to the One-time basket, stored with `itemKind: 'payment'` so it shows on its day.
 
 Left for later: expected returns from investments (not designed yet).
+
+## Analytics (20 December 2026)
+
+- `/analytics` answers nine questions about a week, month, quarter or year, each with a figure, what changed, a chart and a sentence. `src/entities/Money/model/analytics.ts` works them out and `test/moneyAnalytics.test.ts` checks them against the design's December.
+- `api/useAnalytics.ts` follows Dreda's `useFinanceData`: entries and transfers since the start of last year, with each month's expected income from `buildMonthBudget` and the income lines, so it matches Budget. Borrowed money is never income.
+- A period that is not over is compared with the same days of the one before ("by this date"). Balance checks are the exception: they are few, so the whole period before is compared. A week is the last seven days.
+- "Not planned" means paid for no basket item, as on Unplanned spending.
+- A wallet filter applies to every question. A basket, category or plan filter can only describe spending, so the other questions are left out and the page says so.
+- Amounts inside sentences are marked in the model, so Hide amounts covers them too. Every chart has its figures in a table for screen readers.
+- The phone menu's "left" beside Budget is what planned spending still has to pay, the same figure as the first card here.
