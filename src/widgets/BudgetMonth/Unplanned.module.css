@@ -1,0 +1,189 @@
+/* Unplanned spending (design page Budget, "Unplanned spending"). */
+
+.section {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.red {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* ---- Month by month ---- */
+
+.bars {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-top: var(--space-6);
+}
+
+.barColumn {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  color: var(--color-chart-label);
+  font-size: var(--text-caption);
+}
+
+.barValue {
+  fill: var(--color-chart-label);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.barPlot {
+  display: block;
+  width: 56%;
+  height: 5.25rem;
+  overflow: visible;
+}
+
+.bar {
+  fill: var(--color-part-1);
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+
+.current .bar {
+  fill: var(--color-accent);
+}
+
+.current .barLabel {
+  color: var(--color-text-primary);
+}
+
+/* ---- The idea ---- */
+
+.idea {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.ideaText {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.ideaTitle {
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.ideaActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-link);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+/* ---- What it was ---- */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.tile {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  align-content: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-canvas);
+  line-height: 1.2;
+}
+
+.tileDay,
+.rowName,
+.rowAmount {
+  font-weight: var(--weight-semibold);
+}
+
+.tileWord {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.rowBody {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-thin) solid var(--color-border);
+}
+
+li:last-child .rowBody {
+  border-bottom: 0;
+}
+
+.rowText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.rowDetail {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowAmount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Phones show only the wallet. */
+.category {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .category {
+    display: inline;
+  }
+}

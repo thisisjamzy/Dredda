@@ -107,3 +107,15 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
   - Paying an item due in a month after this one (no Pay button there).
   - Savings baskets are saved as Dreda buckets of type Savings. New entry's savings choice still lists `savingsGoals`, so linking a saving to a savings basket waits for Savings goals.
   - "Filter items" is not in the three-dot menu: the filter sits by Items instead.
+
+## Budget (20 December 2026)
+
+- **Data.** A month is Dreda's `useMonthBudget` and `monthTotals`, unchanged. `src/entities/Money/model/budget.ts` turns the result into the page's card, figures, chart, money to move, coming up, baskets and lessons (tested in `test/moneyBudget.test.ts` with the design's sample month). Nothing on the month page writes.
+- **Days of quiet items.** Dreda gives no due day to income that comes bit by bit, or to savings set aside. `quietDates` reads their days from the same rule (`itemOccurrenceDetail`), so weekly shop sales show in Coming up and a saving says the day it is planned for. `src/core` is not changed.
+- **A past month's chart** shows what was spent and saved, not what was planned, so it agrees with Left over.
+- **Money to move** gives the day the wallet first runs short. The design's sample says 30 December for MTN Mobile Money; the payments reach past its 45 000 on 20 December, so the page says that.
+- **Unplanned spending** (`/budget/unplanned?month=`) lists expenses in no basket item. Something bought three times or more this month, whose category a monthly basket already holds, is offered for that basket. The button opens New basket item filled in, so nothing is saved until the person confirms. "Not now" lasts until the page is opened again.
+- **Left for later:**
+  - "Plan it" (Plan what is left), "Add a one-time expense" and "Export as PDF" in the menu.
+  - "Ways to make it fit" for a month that goes over.
+  - Over and under plan, one item in one month, the income plan, and recording a move (Budget sections 5 to 7).

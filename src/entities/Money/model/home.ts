@@ -35,7 +35,7 @@ export interface HomeItem {
 
 const SAVINGS = 'Savings Account';
 const isSavings = (w: HomeWallet) => w.type === SAVINGS;
-const spendableOf = (w: HomeWallet) => (w.frozen || w.notSpendable || isSavings(w) ? 0 : Math.max(0, w.balance - w.locked));
+export const spendableOf = (w: HomeWallet) => (w.frozen || w.notSpendable || isSavings(w) ? 0 : Math.max(0, w.balance - w.locked));
 
 /** Card colours, in the order the design shows them. */
 export function walletTone(type: string): WalletTone {
