@@ -9,7 +9,9 @@ import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
 import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
 import { amount, shortMonth } from './format';
 import { monthWord } from './baskets';
-import { spendableOf, type HomeWallet } from './home';
+import { keptForLater, type BudgetMove } from './budgetMoves';
+import { pairsOf, type Resolution, type WalletTransfer } from './monthMoves';
+import type { HomeWallet } from './home';
 
 export type MonthWhen = 'past' | 'this' | 'next' | 'later';
 
@@ -32,6 +34,8 @@ export interface BudgetTx {
   type: string;
   /** Paid for a basket item. */
   linked: boolean;
+  /** The basket item it paid, when it says so. */
+  itemId?: string | null;
 }
 
 /** What a basket is, for the lines the page writes about it. */
@@ -53,6 +57,11 @@ export interface BudgetInput {
   txs: BudgetTx[];
   /** The days of income that comes bit by bit, and of savings (see quietDates). */
   dates?: ItemDates;
+  /** Money given from one part of the plan to another (withMoves has already counted it in the totals). */
+  moves?: BudgetMove[];
+  /** This month's transfers between wallets, and moves marked as not needed. */
+  transfers?: WalletTransfer[];
+  resolutions?: Resolution[];
 }
 
 // ---- Small helpers ----
@@ -90,7 +99,7 @@ export function quietDates(month: string, buckets: (CadenceBasket & { id: string
 }
 
 /** Each occurrence of an item this month, and whether the money so far covers it. */
-function occurrences(i: ItemMonth, quiet?: ItemDates): { date: Date; amount: number; paid: boolean }[] {
+export function occurrences(i: ItemMonth, quiet?: ItemDates): { date: Date; amount: number; paid: boolean }[] {
   const dates = (i.dueDates.length ? i.dueDates : i.due ? [i.due] : (quiet?.get(i.itemId) ?? [])).slice().sort((a, b) => a.getTime() - b.getTime());
   if (!dates.length) return [];
   const unit = i.available / dates.length;
@@ -98,7 +107,7 @@ function occurrences(i: ItemMonth, quiet?: ItemDates): { date: Date; amount: num
   return dates.map((date, n) => ({ date, amount: unit, paid: n < covered }));
 }
 
-const live = (b: MonthBudget) => b.items.filter((i) => !i.archived || i.actual !== 0);
+export const live = (b: MonthBudget) => b.items.filter((i) => !i.archived || i.actual !== 0);
 
 // ---- The card ----
 
@@ -174,7 +183,7 @@ function figuresOf(input: BudgetInput, when: MonthWhen): BudgetFigure[] {
   const unplannedHref = `/budget/unplanned?month=${month}`;
   const notPlanned: BudgetFigure =
     t.leftToPlan >= -0.5
-      ? { key: 'not-planned', icon: 'notPlanned', label: 'Not planned yet', value: Math.max(0, t.leftToPlan), sub: t.leftToPlan > 0.5 ? 'In no basket yet' : 'Every franc has a basket', href: null }
+      ? { key: 'not-planned', icon: 'notPlanned', label: 'Not planned yet', value: Math.max(0, t.leftToPlan), sub: t.leftToPlan <= 0.5 ? 'Every franc has a basket' : when === 'past' ? 'In no basket' : 'Plan it', href: t.leftToPlan > 0.5 && when !== 'past' ? `/budget?month=${month}&plan=1` : null }
       : { key: 'over', icon: 'over', label: 'Over by', value: -t.leftToPlan, sub: 'More than you expect', href: null };
   const unplanned: BudgetFigure = { key: 'unplanned', icon: 'unplanned', label: 'Unplanned spending', short: 'Unplanned', value: b.flows.unplannedSpent, sub: 'See what it was', href: unplannedHref };
 
@@ -266,8 +275,11 @@ function chartOf(input: BudgetInput, when: MonthWhen): BudgetChart {
   const paid = past ? exp : Math.min(exp, plannedSpent(b, t));
   const saved = Math.min(sav, t.savings.saved);
   const income = when === 'past' ? t.income.received : t.income.expected;
-  const open = income - exp - sav;
-  const top = niceTop(Math.max(income, exp + sav));
+  // Money kept back for a later month has a job, but not this month.
+  const kept = past ? 0 : keptForLater(input.moves ?? [], input.month);
+  const open = past ? income - exp - sav : t.leftToPlan;
+  const all = exp + sav + kept + Math.max(0, open);
+  const top = niceTop(Math.max(income, all));
   const bars: ChartBar[] = [
     {
       key: 'expenses',
@@ -291,19 +303,21 @@ function chartOf(input: BudgetInput, when: MonthWhen): BudgetChart {
       ],
       strong: false,
     },
+    ...(kept > 0.5 ? [{ key: 'kept', label: 'Later', base: exp + sav, total: kept, parts: [{ tone: 'saved' as const, value: kept }], strong: false }] : []),
     open >= 0
-      ? { key: 'open', label: when === 'past' ? 'Left over' : 'Not planned', base: exp + sav, total: open, parts: [{ tone: 'open', value: open }], strong: false }
-      : { key: 'open', label: 'Over', base: income, total: -open, parts: [{ tone: 'over', value: -open }], strong: false },
+      ? { key: 'open', label: when === 'past' ? 'Left over' : 'Not planned', base: exp + sav + kept, total: open, parts: [{ tone: 'open', value: open }], strong: false }
+      : { key: 'open', label: 'Over', base: exp + sav + kept + open, total: -open, parts: [{ tone: 'over', value: -open }], strong: false },
     {
       key: 'all',
       label: 'In all',
       base: 0,
-      total: Math.max(income, exp + sav),
+      total: all,
       parts: [
         { tone: 'paid', value: paid },
         { tone: 'togo', value: exp - paid },
         { tone: 'saved', value: saved },
         { tone: 'togo', value: sav - saved },
+        { tone: 'saved', value: kept },
         // Going over is already inside expenses and savings here.
         ...(open >= 0 ? [{ tone: 'open' as const, value: open }] : []),
       ],
@@ -324,79 +338,24 @@ export interface MoveRow {
   by: Date | null;
   /** "for Roof repair", "for 4 payments". */
   forWhat: string;
-  /** New entry, filled in (this month only). */
+  /** Record a move, filled in (this month only). */
   href: string | null;
 }
 
+/** The pairs of wallets with something still to move (see monthMoves.ts). */
 function movesOf(input: BudgetInput, when: MonthWhen): MoveRow[] {
   if (when === 'past') return [];
-  const { budget: b, now, wallets } = input;
-  const name = (id: string | null) => wallets.find((w) => w.id === id)?.name ?? 'A wallet';
-  const today = dayStart(now);
-  const items = live(b).filter((i) => !i.closed);
-  const out: MoveRow[] = [];
-
-  // Savings and moves the baskets plan, one row per pair of wallets.
-  const monthEnd = (() => {
-    const [y, m] = input.month.split('-').map(Number);
-    return new Date(y, m, 0);
-  })();
-  const outgoing = new Map<string, number>();
-  const pairs = new Map<string, MoveRow & { fromId: string; toId: string; type: string; baskets: string[] }>();
-  for (const i of items) {
-    if (i.type !== 'Savings' && i.type !== 'Transfer') continue;
-    if (!i.toAccountId || !i.accountId || i.toAccountId === i.accountId) continue;
-    const left = i.available - i.actual;
-    if (left <= 0.5) continue;
-    // A set aside has no day of its own: it is due by the end of the month.
-    const by = occurrences(i, input.dates).find((o) => !o.paid)?.date ?? i.due ?? monthEnd;
-    outgoing.set(i.accountId, (outgoing.get(i.accountId) ?? 0) + left);
-    const key = `${i.accountId}>${i.toAccountId}`;
-    const was = pairs.get(key);
-    if (was) {
-      was.amount += left;
-      if (was.by && by < was.by) was.by = by;
-      if (!was.baskets.includes(i.bucketName)) was.baskets.push(i.bucketName);
-    } else
-      pairs.set(key, { key: `plan-${key}`, fromId: i.accountId, toId: i.toAccountId, type: i.type, toName: name(i.toAccountId), fromName: name(i.accountId), amount: left, by, forWhat: '', href: null, baskets: [i.bucketName] });
-  }
-  for (const p of pairs.values()) {
-    const q = new URLSearchParams({ type: p.type === 'Savings' ? 'savings' : 'transfer', from: p.fromId, to: p.toId, amount: String(r(p.amount)) });
-    out.push({ key: p.key, toName: p.toName, fromName: p.fromName, amount: p.amount, by: p.by, forWhat: `for ${p.baskets.join(' and ')}`, href: when === 'this' ? `/new?${q.toString()}` : null });
-  }
-
-  // This month only: a wallet that cannot cover the payments still due from it.
-  if (when === 'this') {
-    const due = new Map<string, { date: Date; amount: number }[]>();
-    for (const i of items) {
-      if (i.type !== 'Expense' || !i.accountId) continue;
-      for (const o of occurrences(i)) if (!o.paid) due.set(i.accountId, [...(due.get(i.accountId) ?? []), { date: o.date, amount: o.amount }]);
-    }
-    const need = (id: string) => (due.get(id) ?? []).reduce((s, p) => s + p.amount, 0) + (outgoing.get(id) ?? 0);
-    const spare = new Map(wallets.map((w) => [w.id, spendableOf(w) - need(w.id)]));
-    for (const w of wallets) {
-      const short = -(spare.get(w.id) ?? 0);
-      const payments = (due.get(w.id) ?? []).sort((a, c) => a.date.getTime() - c.date.getTime());
-      if (short <= 0.5 || !payments.length) continue;
-      const from = wallets.filter((x) => x.id !== w.id && (spare.get(x.id) ?? 0) >= short - 0.5).sort((a, c) => (spare.get(c.id) ?? 0) - (spare.get(a.id) ?? 0))[0];
-      if (!from) continue;
-      spare.set(from.id, (spare.get(from.id) ?? 0) - short);
-      const have = spendableOf(w) - (outgoing.get(w.id) ?? 0);
-      let running = 0;
-      const by = payments.find((p) => (running += p.amount) > have + 0.5)?.date ?? payments[0].date;
-      const q = new URLSearchParams({ type: 'transfer', from: from.id, to: w.id, amount: String(Math.ceil(short)) });
-      out.push({
-        key: `short-${w.id}`,
-        toName: w.name,
-        fromName: from.name,
-        amount: short,
-        by: by < today ? today : by,
-        forWhat: `for ${payments.length} ${payments.length === 1 ? 'payment' : 'payments'}`,
-        href: `/new?${q.toString()}`,
-      });
-    }
-  }
-  return out.sort((a, c) => (a.by?.getTime() ?? 0) - (c.by?.getTime() ?? 0));
+  return pairsOf(input)
+    .filter((p) => p.left > 0.5)
+    .map((p) => ({
+      key: p.key,
+      toName: p.toName,
+      fromName: p.fromName,
+      amount: p.left,
+      by: p.by,
+      forWhat: p.forWhat,
+      href: when === 'this' ? `/budget/moves?record=${encodeURIComponent(p.key)}` : null,
+    }));
 }
 
 // ---- Coming up, or the biggest surprises ----

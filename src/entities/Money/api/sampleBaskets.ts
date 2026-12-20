@@ -59,26 +59,29 @@ export const SAMPLE_BASKETS: BasketSource[] = [
   basket('tenant', 'Rent from tenant', 'Income', 'Monthly'),
 ];
 
+/** Which income pays for an item (Dreda's funding); null takes all of it. */
+const from = (...shares: [lineId: string, amount: number | null][]) => ({ funding: shares.map(([lineId, amount]) => ({ lineId, amount })) }) as Partial<BasketItemSource>;
+
 export const SAMPLE_BASKET_ITEMS: Record<string, BasketItemSource[]> = {
   bills: [
-    item('bills', 'elec', 'Electricity', 12000, [2026, 0, 18], 'cat-utilities', 'mtn'),
-    item('bills', 'net', 'Internet', 15000, [2026, 0, 20], 'cat-phone', 'mtn'),
-    item('bills', 'water', 'Water', 5000, [2026, 0, 22], 'cat-utilities', 'cash'),
-    item('bills', 'tv', 'TV subscription', 12000, [2026, 0, 28], 'cat-fun', 'mtn', { itemKind: 'payment', expenseKind: 'fixed' }),
-    item('bills', 'data', 'Phone data', 3000, [2026, 0, 9], 'cat-phone', 'mtn'),
-    item('bills', 'gas', 'Cooking gas', 10000, [2026, 0, 5], 'cat-utilities', 'cash'),
-    item('bills', 'rent', 'Rent', 75000, [2026, 0, 1], 'cat-home', 'everyday'),
+    item('bills', 'elec', 'Electricity', 12000, [2026, 0, 18], 'cat-utilities', 'mtn', from(['takings', 6000], ['tenant-rent', 6000])),
+    item('bills', 'net', 'Internet', 15000, [2026, 0, 20], 'cat-phone', 'mtn', from(['takings', null])),
+    item('bills', 'water', 'Water', 5000, [2026, 0, 22], 'cat-utilities', 'cash', from(['takings', null])),
+    item('bills', 'tv', 'TV subscription', 12000, [2026, 0, 28], 'cat-fun', 'mtn', { itemKind: 'payment', expenseKind: 'fixed', ...from(['takings', null]) }),
+    item('bills', 'data', 'Phone data', 3000, [2026, 0, 9], 'cat-phone', 'mtn', from(['pay', null])),
+    item('bills', 'gas', 'Cooking gas', 10000, [2026, 0, 5], 'cat-utilities', 'cash', from(['tenant-rent', null])),
+    item('bills', 'rent', 'Rent', 75000, [2026, 0, 1], 'cat-home', 'everyday', from(['pay', null])),
   ],
   food: [
-    item('food', 'groceries', 'Groceries', 46000, [2026, 0, 6], 'cat-food', 'everyday'),
-    item('food', 'market', 'Market', 30000, [2026, 0, 19], 'cat-food', 'cash'),
+    item('food', 'groceries', 'Groceries', 46000, [2026, 0, 6], 'cat-food', 'everyday', from(['takings', null])),
+    item('food', 'market', 'Market', 30000, [2026, 0, 19], 'cat-food', 'cash', from(['takings', null])),
   ],
-  transport: [item('transport', 'taxi', 'Taxi fares', 36000, [2026, 0, 2], 'cat-transport', 'cash')],
-  school: [item('school', 'fees', 'School fees', 32000, [2026, 0, 8], 'cat-school', 'mtn')],
+  transport: [item('transport', 'taxi', 'Taxi fares', 36000, [2026, 0, 2], 'cat-transport', 'cash', from(['takings', null]))],
+  school: [item('school', 'fees', 'School fees', 32000, [2026, 0, 8], 'cat-school', 'mtn', from(['pay', null]))],
   onetime: [
-    item('onetime', 'party', 'Party food', 6000, [2026, 11, 24], 'cat-food', 'cash', { recurrence: ONCE }),
-    item('onetime', 'village', 'Taxi to the village', 4000, [2026, 11, 31], 'cat-transport', 'cash', { recurrence: ONCE }),
-    item('onetime', 'gifts', 'Gifts', 8000, [2026, 11, 12], 'cat-gifts', 'everyday', { recurrence: ONCE }),
+    item('onetime', 'party', 'Party food', 6000, [2026, 11, 24], 'cat-food', 'cash', { recurrence: ONCE, ...from(['tenant-rent', null]) }),
+    item('onetime', 'village', 'Taxi to the village', 4000, [2026, 11, 31], 'cat-transport', 'cash', { recurrence: ONCE, ...from(['tenant-rent', null]) }),
+    item('onetime', 'gifts', 'Gifts', 8000, [2026, 11, 12], 'cat-gifts', 'everyday', { recurrence: ONCE, ...from(['tenant-rent', null]) }),
   ],
   holiday: [
     item('holiday', 'visa', 'Visa fee', 35000, [2027, 0, 4], 'cat-travel-papers', 'everyday'),
@@ -89,8 +92,8 @@ export const SAMPLE_BASKET_ITEMS: Record<string, BasketItemSource[]> = {
   ],
   car: [item('car', 'carcover', 'Car insurance', 60000, [2026, 4, 10], 'cat-insurance', 'everyday')],
   roof: [
-    item('roof', 'roof-start', 'Start of the month', 25000, [2026, 8, 1], 'cat-savings', 'everyday', { toAccountId: 'rainy' }),
-    item('roof', 'roof-end', 'End of the month', 25000, [2026, 8, 28], 'cat-savings', 'everyday', { toAccountId: 'rainy' }),
+    item('roof', 'roof-start', 'Start of the month', 25000, [2026, 8, 1], 'cat-savings', 'everyday', { toAccountId: 'rainy', ...from(['pay', null]) }),
+    item('roof', 'roof-end', 'End of the month', 25000, [2026, 8, 28], 'cat-savings', 'everyday', { toAccountId: 'rainy', ...from(['pay', null]) }),
   ],
   salary: [item('salary', 'pay', 'Salary', 180000, [2026, 0, 28], 'cat-salary', 'everyday', { toAccountId: 'everyday', incomeMode: 'lump_sum' })],
   shop: [item('shop', 'takings', 'Shop sales', 45000, [2026, 10, 2], 'cat-business', 'mtn', { toAccountId: 'mtn', incomeMode: 'trickle' })],
@@ -138,6 +141,7 @@ export const SAMPLE_BASKET_PAYMENTS: BasketPayment[] = [
   pay('bills', 'data', 3000, 2026, 11, 9, 'mtn'),
   pay('food', 'groceries', 50000, 2026, 10, 7, 'everyday'),
   pay('food', 'market', 30000, 2026, 10, 21, 'cash'),
+  pay('transport', 'taxi', 38000, 2026, 9, 2, 'cash'),
   pay('transport', 'taxi', 34000, 2026, 10, 2, 'cash'),
   pay('school', 'fees', 30000, 2026, 10, 8, 'mtn'),
   pay('food', 'groceries', 23000, 2026, 11, 6, 'everyday'),

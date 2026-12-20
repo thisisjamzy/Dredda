@@ -1,16 +1,24 @@
+import Link from 'next/link';
 import { ArrowLeftRight } from 'lucide-react';
 import { amount, dayWord, type MoveRow } from '@/src/entities/Money';
 import { PressLink } from '@/src/shared/ui';
 import styles from './BudgetMonth.module.css';
 
 /** Money that has to go from one wallet to another so every payment is covered. */
-export function MoneyToMove({ moves }: { moves: MoveRow[] }) {
+export function MoneyToMove({ moves, seeAll }: { moves: MoveRow[]; seeAll: string | null }) {
   if (moves.length === 0) return null;
   return (
     <section className={styles.section} aria-labelledby="money-to-move">
-      <h2 id="money-to-move" className={styles.h2}>
-        Money to move
-      </h2>
+      <div className={styles.sectionHead}>
+        <h2 id="money-to-move" className={styles.h2}>
+          Money to move
+        </h2>
+        {seeAll && (
+          <Link href={seeAll} className={styles.seeAll}>
+            See all
+          </Link>
+        )}
+      </div>
       <ul className={styles.rows}>
         {moves.map((m) => (
           <li key={m.key} className={styles.row}>

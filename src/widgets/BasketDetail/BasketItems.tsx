@@ -13,7 +13,7 @@ type Props = {
   walletName: (id: string | null) => string;
   /** Where Pay (or It came in, or Move) goes for a row; null for none. */
   actionHref: (row: PlanRow) => string | null;
-  /** Opens the item to change it. */
+  /** Opens the item. */
   onOpen?: (row: PlanRow) => void;
   tools: ReactNode;
   empty: ReactNode;
@@ -60,7 +60,7 @@ export function BasketItems({ rows, flow, wholeBasket, categoryName, walletName,
                   </span>
                 )}
                 {onOpen ? (
-                  <PressButton className={`${styles.rowText} ${styles.rowOpen}`} aria-label={`${r.name}, change it`} onClick={() => onOpen(r)}>
+                  <PressButton className={`${styles.rowText} ${styles.rowOpen}`} aria-label={`Open ${r.name}`} onClick={() => onOpen(r)}>
                     <span className={styles.rowName}>{r.name}</span>
                     <span className={styles.rowDetail}>{detail}</span>
                   </PressButton>

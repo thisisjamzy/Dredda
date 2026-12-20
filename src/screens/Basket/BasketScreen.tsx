@@ -2,15 +2,16 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, CalendarDays, Check, ChevronLeft, MoreHorizontal, Pencil, Plus, Share2, Tag, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, ChevronLeft, Lock, LockOpen, MoreHorizontal, Pencil, Plus, Share2, Tag, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { filterCount } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, handOverBasketDelete, orderRows, useBaskets, type BasketPlan, type ItemDraft, type PlanRow } from '@/src/entities/Money';
+import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, handOverBasketDelete, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
 import { BasketItemDialog } from '@/src/features/BasketItem';
+import { CloseBasketDialog, useDone } from '@/src/features/BudgetPlan';
 import { EditBasketDialog } from '@/src/features/EditBasket';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { usePreview } from '@/src/shared/lib/usePreview';
@@ -69,11 +70,16 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
+  const { done, toast: doneToast } = useDone();
+  const { run } = useWalletWriter();
   const preview = usePreview();
   const { user } = useFirebaseUser();
   const owner = preview ? 'Ama' : firstName(user?.displayName ?? '');
   const source = data.sources.find((b) => b.id === plan.id) ?? null;
   const bucket = data.buckets.find((b) => b.id === plan.id) ?? null;
+  const closed = Boolean((bucket ?? source)?.closedMonths?.[month]);
+  const monthLabel = monthWord(month);
   const savedItems = data.itemSources[plan.id] ?? [];
   const itemCategories = data.categories.filter((c) => c.type === (plan.flow === 'income' ? 'Income' : plan.flow === 'savings' ? 'Savings' : 'Expense'));
   const itemWallets = wallets.filter((w) => (plan.flow === 'expense' ? !w.savings : true));
@@ -86,6 +92,12 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
     const saved = savedItems.find((i) => i.id === r.itemId);
     if (!saved) return;
     setItem({ draft: draftOfItem(saved), saved });
+  };
+  // An item opens on its own month; one with no month yet goes straight to its form.
+  const openRow = (r: PlanRow) => {
+    const m = view.wholeBasket ? (r.due ? monthKeyOf(r.due) : r.paidOn ? monthKeyOf(r.paidOn) : null) : month;
+    if (!m) return openItem(r);
+    router.push(`/budget/${encodeURIComponent(plan.id)}/${encodeURIComponent(r.itemId)}${m === current ? '' : `?month=${m}`}`);
   };
   const walletName = (wid: string | null) => wallets.find((w) => w.id === wid)?.name ?? '';
 
@@ -149,6 +161,29 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
                         setSharing(true);
                       }}
                     />
+                    {!view.wholeBasket && month <= current && !closed && (
+                      <MenuItem
+                        icon={Lock}
+                        title={`Close for ${monthLabel}`}
+                        note="With how it went"
+                        onClick={() => {
+                          setMenu(null);
+                          setClosing(true);
+                        }}
+                      />
+                    )}
+                    {!view.wholeBasket && closed && (
+                      <MenuItem
+                        icon={LockOpen}
+                        title={`Open ${monthLabel} again`}
+                        note="It was closed"
+                        onClick={async () => {
+                          setMenu(null);
+                          const { ok } = await run((uid) => reopenBasketMonth(uid, plan.id, month));
+                          done(ok ? `${plan.name} is open again for ${monthLabel}` : 'That did not work. Try again.');
+                        }}
+                      />
+                    )}
                   </>
                 )}
               </AnchoredMenu>
@@ -174,8 +209,8 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
         wholeBasket={view.wholeBasket}
         categoryName={categoryName}
         walletName={walletName}
-        actionHref={(r) => (month > current ? null : basketActionHref(plan, r, now))}
-        onOpen={(r) => openItem(r)}
+        actionHref={(r) => (month > current || closed ? null : basketActionHref(plan, r, now))}
+        onOpen={openRow}
         tools={
           <>
             {view.rows.length > 0 && <AddFilter list={list} look={look} as="icon" />}
@@ -242,6 +277,8 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
           }}
         />
       )}
+      {closing && <CloseBasketDialog onClose={() => setClosing(false)} basket={{ id: plan.id, name: plan.name, planned: plan.planned[month] ?? 0, paid: plan.paid[month] ?? 0 }} month={month} onDone={done} />}
+      {doneToast}
       <Toast message={toast} onClose={() => setToast(null)} />
       {filtered && (
         <div className={styles.chips}>

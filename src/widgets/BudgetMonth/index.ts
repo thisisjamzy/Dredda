@@ -9,3 +9,6 @@ export { MonthPicker } from './MonthPicker';
 export { MonthBars } from './MonthBars';
 export { UnplannedRows } from './UnplannedRows';
 export { PlanIdeaCard } from './PlanIdeaCard';
+export { FitWays } from './FitWays';
+export { IncomeRows } from './IncomeRows';
+export { MovePairs } from './MovePairs';

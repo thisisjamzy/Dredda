@@ -1,9 +1,14 @@
 // What a printed or shared page says: a list of transactions (some chosen,
 // or a period) or one transaction's receipt. The on-screen preview, the
-// print and the PDF all draw from this. Pure; tested in
-// test/shareSheet.test.ts.
+// print and the PDF all draw from this. Pure; the budget sheet is tested
+// in test/moneyBudgetPlan.test.ts.
 
-import { amount, basketLabel, categoryLabel, ledgerTotals, listedAmount, signed, type BasketFlow, type LedgerRow, type PlanRow } from '@/src/entities/Money';
+import type { MonthBudget } from '@/src/core/shared/budget/monthBudget';
+import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
+// The model files, not the whole entity: this stays free of the interface, so it can be tested.
+import { monthWord, type BasketFlow, type PlanRow } from '@/src/entities/Money/model/baskets';
+import { amount, signed } from '@/src/entities/Money/model/format';
+import { basketLabel, categoryLabel, ledgerTotals, listedAmount, type LedgerRow } from '@/src/entities/Money/model/ledger';
 import { clockTime, dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
 
 export interface ListOptions {
@@ -42,7 +47,26 @@ export interface ReceiptSheet {
   footer: string;
 }
 
-export type Sheet = ListSheet | ReceiptSheet;
+export interface BudgetSection {
+  title: string;
+  /** Three amounts a row: planned, done and left. */
+  columns: [string, string, string];
+  rows: { name: string; values: [string, string, string]; item: boolean }[];
+  total: [string, string, string];
+}
+
+export interface BudgetSheet {
+  kind: 'budget';
+  title: string;
+  subtitle: string;
+  figures: { label: string; value: string }[];
+  sections: BudgetSection[];
+  /** "Spent without a plan", when shown. */
+  unplanned: string | null;
+  footer: string;
+}
+
+export type Sheet = ListSheet | ReceiptSheet | BudgetSheet;
 
 const day = (d: Date) => `${d.getDate()} ${shortMonth(d)}`;
 
@@ -133,6 +157,63 @@ export function basketSheet(
     }),
     total: null,
     options: { basket: true, wallet: o.wallet, time: false, notes: false },
+  };
+}
+
+export interface BudgetOptions {
+  income: boolean;
+  expenses: boolean;
+  /** Each item under its basket. */
+  items: boolean;
+  savings: boolean;
+  unplanned: boolean;
+  wallet: boolean;
+}
+
+/** A month's whole budget: "Budget, December 2026", every basket and, if asked, every item. */
+export function budgetSheet(b: { month: string; budget: MonthBudget; totals: MonthTotals; walletName: (id: string | null) => string }, owner: string, now: Date, o: BudgetOptions): BudgetSheet {
+  const { budget, totals } = b;
+  const three = (planned: number, done: number): [string, string, string] => [amount(planned), amount(done), amount(Math.max(0, planned - done))];
+  const section = (title: string, type: 'Income' | 'Expense' | 'Savings', columns: BudgetSection['columns']): BudgetSection => {
+    const rows: BudgetSection['rows'] = [];
+    let planned = 0;
+    let done = 0;
+    for (const g of budget.buckets) {
+      const items = g.items.filter((i) => i.type === type && (i.available > 0.5 || i.actual > 0.5));
+      if (!items.length) continue;
+      const p = items.reduce((s, i) => s + i.available, 0);
+      const d = items.reduce((s, i) => s + i.actual, 0);
+      planned += p;
+      done += d;
+      rows.push({ name: g.name, values: three(p, d), item: false });
+      // An income or savings basket with one item says the same thing twice.
+      if (!o.items && !o.wallet) continue;
+      if (type !== 'Expense' && items.length === 1 && !o.wallet) continue;
+      for (const i of items) {
+        const wallet = o.wallet ? b.walletName(type === 'Income' ? (i.toAccountId ?? i.accountId) : i.accountId) : '';
+        rows.push({ name: [i.name, wallet].filter(Boolean).join(', '), values: three(i.available, i.actual), item: true });
+      }
+    }
+    return { title, columns, rows, total: three(planned, done) };
+  };
+  const sections: BudgetSection[] = [];
+  if (o.income) sections.push(section('Money in', 'Income', ['Expected', 'Came in', 'To come']));
+  if (o.expenses) sections.push(section('Expenses', 'Expense', ['Planned', 'Paid', 'Left']));
+  if (o.savings) sections.push(section('Savings', 'Savings', ['Planned', 'Saved', 'Left']));
+  const over = totals.leftToPlan < -0.5;
+  return {
+    kind: 'budget',
+    title: `Budget, ${monthWord(b.month, true)}`,
+    subtitle: `${owner ? `${owner}, ` : ''}${dayMonthYear(now)}`,
+    figures: [
+      { label: 'Money you expect', value: amount(totals.income.expected) },
+      { label: 'Expenses', value: amount(totals.expenses.planned) },
+      { label: 'Savings', value: amount(totals.savings.planned) },
+      { label: over ? 'Over by' : 'Not planned yet', value: amount(Math.abs(totals.leftToPlan)) },
+    ],
+    sections: sections.filter((x) => x.rows.length),
+    unplanned: o.unplanned ? amount(budget.flows.unplannedSpent) : null,
+    footer: 'All amounts are in FCFA. Made with Dredda.',
   };
 }
 

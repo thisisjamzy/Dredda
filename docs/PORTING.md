@@ -110,12 +110,21 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 
 ## Budget (20 December 2026)
 
-- **Data.** A month is Dreda's `useMonthBudget` and `monthTotals`, unchanged. `src/entities/Money/model/budget.ts` turns the result into the page's card, figures, chart, money to move, coming up, baskets and lessons (tested in `test/moneyBudget.test.ts` with the design's sample month). Nothing on the month page writes.
+- **Data.** A month is Dreda's `useMonthBudget` and `monthTotals`, unchanged. `src/entities/Money/model/budget.ts` turns the result into the page's card, figures, chart, money to move, coming up, baskets and lessons (tested in `test/moneyBudget.test.ts` with the design's sample month). What people change goes through `src/entities/Money/api/budgetWrites.ts`, on Dreda's own writes (`src/core/shared/firestore/{overspend,moves,bucketBudget}.ts` and `budget/planPatch.ts`, ported with only the imports changed).
 - **Days of quiet items.** Dreda gives no due day to income that comes bit by bit, or to savings set aside. `quietDates` reads their days from the same rule (`itemOccurrenceDetail`), so weekly shop sales show in Coming up and a saving says the day it is planned for. `src/core` is not changed.
 - **A past month's chart** shows what was spent and saved, not what was planned, so it agrees with Left over.
 - **Money to move** gives the day the wallet first runs short. The design's sample says 30 December for MTN Mobile Money; the payments reach past its 45 000 on 20 December, so the page says that.
 - **Unplanned spending** (`/budget/unplanned?month=`) lists expenses in no basket item. Something bought three times or more this month, whose category a monthly basket already holds, is offered for that basket. The button opens New basket item filled in, so nothing is saved until the person confirms. "Not now" lasts until the page is opened again.
-- **Left for later:**
-  - "Plan it" (Plan what is left), "Add a one-time expense" and "Export as PDF" in the menu.
-  - "Ways to make it fit" for a month that goes over.
-  - Over and under plan, one item in one month, the income plan, and recording a move (Budget sections 5 to 7).
+- **Moves between baskets** are Dreda's `allocations`, and every one can be undone.
+  - "Plan it" moves money from Not planned yet into a basket item: this month's, or next month's for a one-time basket such as a trip.
+  - Covering an overspend has the reason `cover_overspend`. Moving what is left has `reallocate_leftover`.
+  - "Keep it free" records nothing.
+- **Money from an earlier month or a wallet** ("Take X from Everyday") lowers what the month needs from its own income. `withMoves` in `model/budgetMoves.ts` works this out on top of Dreda's totals. It is a promise, not a transfer.
+- **Why it happened** is an `overspendJustifications` record with the reason `other`. "Not sure" is stored as `partly`.
+- **Closing a basket for a month** keeps one note, as in Dreda: how it went, then what was typed.
+- **Paid another way** is a `moveResolutions` record. Dreda has no separate value for "Someone else paid", so it is stored as `not_needed`, the same as "No longer needed".
+- **Recording a move** to savings keeps the basket item on the transfer, so it counts as saved. The charge is always typed.
+- **A one-time expense** goes into the Expense basket named "One-time", made the first time it is needed.
+- **Budget sheet.** Share, print and PDF use the same sheet as Transactions, with a `budget` kind.
+- Tested in `test/moneyBudgetPlan.test.ts` (the sums, not the writes).
+- **Left for later:** "Remind me" in an item's menu, until Dredda can send reminders.

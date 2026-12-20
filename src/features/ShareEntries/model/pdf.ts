@@ -3,7 +3,7 @@
 // carry on over more pages, each with its page number.
 
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
-import type { ListSheet, ReceiptSheet, Sheet } from './sheet';
+import type { BudgetSheet, ListSheet, ReceiptSheet, Sheet } from './sheet';
 
 const A4 = { width: 595.28, height: 841.89 };
 const MARGIN = 56;
@@ -113,6 +113,64 @@ function drawList(pdf: PDFDocument, sheet: ListSheet, fonts: Fonts) {
   }
 }
 
+function drawBudget(pdf: PDFDocument, sheet: BudgetSheet, fonts: Fonts) {
+  const width = A4.width - 2 * MARGIN;
+  const end = A4.width - MARGIN;
+  const ends = [end - 150, end - 72, end];
+  const pages: PDFPage[] = [];
+  let page = pdf.addPage([A4.width, A4.height]);
+  pages.push(page);
+  let y = drawHeader(page, fonts);
+  right(page, sheet.subtitle, end, A4.height - MARGIN - 14, 9, fonts.regular, MUTED);
+  page.drawText(fit(sheet.title, fonts.bold, 18, width), { x: MARGIN, y, size: 18, font: fonts.bold, color: INK });
+  y -= 30;
+  sheet.figures.forEach((f, i) => {
+    const x = MARGIN + i * (width / sheet.figures.length);
+    page.drawText(f.label, { x, y, size: 8, font: fonts.regular, color: MUTED });
+    page.drawText(plain(f.value), { x, y: y - 15, size: 13, font: fonts.bold, color: INK });
+  });
+  y -= 46;
+  // Starts a new page when fewer than `rows` more lines fit.
+  const room = (rows: number) => {
+    if (y - rows * 16 >= MARGIN + 16) return;
+    page = pdf.addPage([A4.width, A4.height]);
+    pages.push(page);
+    y = A4.height - MARGIN;
+    page.drawText(fit(`${sheet.title}, continued`, fonts.bold, 10, width), { x: MARGIN, y, size: 10, font: fonts.bold, color: INK });
+    y -= 26;
+  };
+  for (const s of sheet.sections) {
+    room(3);
+    page.drawText(s.title, { x: MARGIN, y, size: 11, font: fonts.bold, color: INK });
+    s.columns.forEach((c, i) => right(page, c, ends[i], y, 8, fonts.regular, MUTED));
+    drawRule(page, y - 6);
+    y -= 20;
+    for (const r of s.rows) {
+      room(1);
+      const x = MARGIN + (r.item ? 12 : 0);
+      const color = r.item ? MUTED : INK;
+      page.drawText(fit(r.name, fonts.regular, 9, ends[0] - 60 - x), { x, y, size: 9, font: fonts.regular, color });
+      r.values.forEach((v, i) => right(page, v, ends[i], y, 9, fonts.regular, color));
+      y -= 16;
+    }
+    room(1);
+    drawRule(page, y + 10);
+    y -= 3;
+    page.drawText('Total', { x: MARGIN, y, size: 9, font: fonts.bold, color: RED });
+    s.total.forEach((v, i) => right(page, v, ends[i], y, 9, fonts.bold, RED));
+    y -= 30;
+  }
+  if (sheet.unplanned !== null) {
+    room(1);
+    page.drawText('Spent without a plan', { x: MARGIN, y, size: 9, font: fonts.regular, color: INK });
+    right(page, sheet.unplanned, end, y, 9, fonts.regular);
+  }
+  pages.forEach((p, i) => {
+    p.drawText(sheet.footer, { x: MARGIN, y: MARGIN / 2, size: 8, font: fonts.regular, color: MUTED });
+    if (pages.length > 1) right(p, `Page ${i + 1} of ${pages.length}`, end, MARGIN / 2, 8, fonts.regular, MUTED);
+  });
+}
+
 function drawReceipt(pdf: PDFDocument, sheet: ReceiptSheet, fonts: Fonts) {
   const width = 320;
   const left = (A4.width - width) / 2;
@@ -139,6 +197,7 @@ export async function sheetPdf(sheet: Sheet): Promise<Uint8Array> {
   pdf.setProducer('Dredda');
   const fonts = { regular: await pdf.embedFont(StandardFonts.Helvetica), bold: await pdf.embedFont(StandardFonts.HelveticaBold) };
   if (sheet.kind === 'list') drawList(pdf, sheet, fonts);
+  else if (sheet.kind === 'budget') drawBudget(pdf, sheet, fonts);
   else drawReceipt(pdf, sheet, fonts);
   return pdf.save();
 }

@@ -169,6 +169,62 @@
   color: var(--color-text-muted);
 }
 
+/* A month's budget. The small preview shows the first amounts; paper shows all three. */
+.budgetTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-label-3);
+  line-height: var(--leading-label-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.budgetTable th {
+  padding-block: var(--space-1);
+  border-bottom: var(--border-thin) solid var(--color-border);
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+  text-align: right;
+}
+
+.budgetTable th:first-child {
+  color: var(--color-text-primary);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.budgetTable td {
+  padding-block: 0.125rem;
+  text-align: right;
+}
+
+.budgetTable th:first-child,
+.budgetTable td:first-child {
+  text-align: left;
+}
+
+.budgetItem td {
+  color: var(--color-text-muted);
+}
+
+.budgetItem td:first-child {
+  padding-left: var(--space-3);
+}
+
+.budgetTable tfoot td {
+  border-top: var(--border-thin) solid var(--color-border);
+  color: var(--color-accent);
+}
+
+.budgetLine {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-label-3);
+}
+
+.paper .onPaper {
+  display: none;
+}
+
 /* Printing: only the page. */
 .printRoot {
   display: none;
@@ -188,6 +244,20 @@
     min-height: 0;
     box-shadow: none;
     font-size: var(--text-body-sm);
+  }
+
+  .printRoot td.onPaper,
+  .printRoot th.onPaper {
+    display: table-cell;
+  }
+
+  .printRoot dl.onPaper {
+    display: flex;
+  }
+
+  .printRoot .budgetTable,
+  .printRoot .budgetLine {
+    font-size: var(--text-caption);
   }
 }
 

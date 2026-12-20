@@ -32,6 +32,8 @@ export interface BasketSource extends CadenceBasket {
   kind?: 'Fixed' | 'Variable';
   currency?: string;
   createdAt?: Stamp;
+  /** Closed for a month (yyyy-MM), with how it went. */
+  closedMonths?: Record<string, unknown> | null;
 }
 
 /** The fields of a Dreda bucket line item the Baskets pages read. */

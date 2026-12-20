@@ -3,10 +3,10 @@
 import { useMemo, useState } from 'react';
 import { query, where } from 'firebase/firestore';
 import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { transactionsRef } from '@/src/core/shared/firestore/refs';
+import { moveResolutionsRef, transactionsRef } from '@/src/core/shared/firestore/refs';
 import { useCategories } from '@/src/core/shared/firestore/queries';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
-import { countsInFigures, type FirestoreTransaction } from '@/src/core/shared/firestore/types';
+import { countsInFigures, type FirestoreMoveResolution, type FirestoreTransaction } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { addMonths, monthKeyOf, type MonthBudget } from '@/src/core/shared/budget/monthBudget';
@@ -14,8 +14,11 @@ import { basketCadenceOf } from '@/src/core/shared/budget/cadence';
 import { monthTotals, type MonthTotals } from '@/src/core/shared/budget/monthTotals';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { quietDates, type BudgetBasketInfo, type BudgetTx, type ItemDates } from '../model/budget';
+import { withMoves, type BudgetMove, type OverspendNote } from '../model/budgetMoves';
+import type { BasketItemSource } from '../model/baskets';
 import type { HomeWallet } from '../model/home';
-import { SAMPLE_BUDGET_BASKETS, SAMPLE_BUDGET_TXS, SAMPLE_CATEGORY_NAMES, sampleMonthBudget } from './sampleBudget';
+import type { Resolution, WalletTransfer } from '../model/monthMoves';
+import { SAMPLE_BUDGET_BASKETS, SAMPLE_BUDGET_TXS, SAMPLE_CATEGORY_NAMES, SAMPLE_MOVES, SAMPLE_NOTES, SAMPLE_TRANSFERS, sampleMonthBudget } from './sampleBudget';
 import { SAMPLE_BASKET_ITEMS, SAMPLE_BASKETS, SAMPLE_CATEGORY_TYPES } from './sampleBaskets';
 import { SAMPLE_WALLETS } from './sampleHome';
 
@@ -30,6 +33,14 @@ export interface BudgetData {
   /** Entries in the month and the five before it, and in the months the picker lists. */
   txs: BudgetTx[];
   dates: ItemDates;
+  /** Money given from one part of the plan to another, already counted in the budget and totals. */
+  moves: BudgetMove[];
+  notes: OverspendNote[];
+  transfers: WalletTransfer[];
+  resolutions: Resolution[];
+  /** The saved items and baskets, for the forms. */
+  items: Record<string, BasketItemSource[]>;
+  buckets: { id: string; name: string; type?: string; kind?: 'Fixed' | 'Variable'; archived?: boolean; currency?: string }[];
   categories: { id: string; name: string; type: string }[];
   walletName: (id: string | null) => string;
   categoryName: (id: string | null) => string;
@@ -52,22 +63,31 @@ export function useBudget(monthOrNull: string | null): BudgetData {
   const { data: docs, loading: txLoading } = useFirestoreCollection<FirestoreTransaction>(
     useMemo(() => (uid ? query(transactionsRef(uid), where('month', 'in', windowOf(month, monthKeyOf(now)))) : null), [uid, month, now]),
   );
+  const { data: settled } = useFirestoreCollection<FirestoreMoveResolution>(useMemo(() => (uid ? query(moveResolutionsRef(uid), where('month', '==', month)) : null), [uid, month]));
   const { data: categories } = useCategories();
 
   return useMemo((): BudgetData => {
     if (!live) {
-      const budget = sampleMonthBudget(month);
+      const moves = preview === true ? SAMPLE_MOVES.filter((m) => m.month === month) : [];
+      const raw = sampleMonthBudget(month);
+      const { budget, totals } = withMoves(raw, monthTotals(raw, now), moves);
       const names = new Map(SAMPLE_WALLETS.map((w) => [w.id, w.name]));
       return {
         loading: preview === null,
         now,
         month,
         budget,
-        totals: monthTotals(budget, now),
+        totals,
         wallets: SAMPLE_WALLETS,
         baskets: SAMPLE_BUDGET_BASKETS,
         txs: preview === true ? SAMPLE_BUDGET_TXS : [],
         dates: quietDates(month, SAMPLE_BASKETS, SAMPLE_BASKET_ITEMS),
+        moves,
+        notes: preview === true && month === '2026-10' ? SAMPLE_NOTES : [],
+        transfers: preview === true ? SAMPLE_TRANSFERS.filter((t) => monthKeyOf(t.date) === month) : [],
+        resolutions: [],
+        items: SAMPLE_BASKET_ITEMS,
+        buckets: SAMPLE_BASKETS,
         categories: Object.entries(SAMPLE_CATEGORY_NAMES).map(([id, name]) => ({ id, name, type: SAMPLE_CATEGORY_TYPES[id] ?? 'Expense' })),
         walletName: (id) => (id ? (names.get(id) ?? 'A wallet') : ''),
         categoryName: (id) => (id ? (SAMPLE_CATEGORY_NAMES[id] ?? '') : ''),
@@ -103,14 +123,36 @@ export function useBudget(monthOrNull: string | null): BudgetData {
           categoryId: t.categoryId ?? null,
           type: t.type,
           linked: Boolean(t.bucketItem),
+          itemId: t.bucketItem?.itemId ?? null,
         };
       });
+    const moves: BudgetMove[] = cur.allocations
+      .filter((a) => !a.revertedAt)
+      .map((a) => ({ id: a.id, month: a.month, from: a.from, to: a.to, amount: toDisplay(ctx, a.amount, a.currency), reason: a.reason, transferId: a.transferId ?? null, at: a.createdAt?.toDate() ?? null }));
+    const notes: OverspendNote[] = cur.justifications
+      .filter((j) => j.status !== 'reverted')
+      .map((j) => ({ id: j.id, itemIds: j.items.map((i) => i.itemId), later: j.awareness === 'discovered_later', avoidability: j.avoidability, note: j.note }));
+    const transfers: WalletTransfer[] = [...cur.transfersById.values()].map((t) => ({
+      id: t.id,
+      date: t.date.toDate(),
+      fromId: t.fromAccountId,
+      toId: t.toAccountId,
+      amount: toDisplay(ctx, t.amount, currency.get(t.fromAccountId) ?? ctx.base),
+      itemId: t.bucketItem?.itemId ?? null,
+    }));
+    const { budget, totals } = withMoves(cur.budget, cur.totals, moves);
     return {
       loading: cur.loading || txLoading,
       now,
       month,
-      budget: cur.budget,
-      totals: cur.totals,
+      budget,
+      totals,
+      moves,
+      notes,
+      transfers,
+      resolutions: settled.map((x) => ({ id: x.id, fromId: x.fromWalletId, toId: x.toWalletId, amount: x.amount })),
+      items: cur.itemsByBucket as Record<string, BasketItemSource[]>,
+      buckets: cur.buckets,
       wallets,
       baskets: cur.buckets.map((b) => ({ id: b.id, regular: basketCadenceOf(b) !== 'Once', deadline: b.deadline?.toDate() ?? null })),
       txs,
@@ -119,5 +161,5 @@ export function useBudget(monthOrNull: string | null): BudgetData {
       walletName: (id) => (id ? (walletNames.get(id) ?? 'A wallet') : ''),
       categoryName: (id) => (id ? (categoryNames.get(id) ?? '') : ''),
     };
-  }, [live, preview, now, month, cur, docs, txLoading, categories]);
+  }, [live, preview, now, month, cur, docs, txLoading, categories, settled]);
 }

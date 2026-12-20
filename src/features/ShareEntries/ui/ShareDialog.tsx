@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Printer } from 'lucide-react';
+import type { MonthBudget } from '@/src/core/shared/budget/monthBudget';
+import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
 import type { BasketFlow, LedgerRow, LedgerWallet, PlanRow } from '@/src/entities/Money';
 import { Button, Dialog, Select, Switch } from '@/src/shared/ui';
 import { dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
-import { basketSheet, chosenSheet, fileName, periodSheet, receiptSheet, type BasketOptions, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
+import { basketSheet, budgetSheet, chosenSheet, fileName, periodSheet, receiptSheet, type BasketOptions, type BudgetOptions, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
 import { sheetPdf } from '../model/pdf';
 import { SheetView } from './SheetView';
 import styles from './ShareEntries.module.css';
@@ -16,7 +18,9 @@ export type ShareWhat =
   | { kind: 'period'; rows: LedgerRow[]; wallets: LedgerWallet[] }
   | { kind: 'single'; row: LedgerRow }
   /** A basket's receipt; `months` lets the person pick which month. */
-  | { kind: 'basket'; name: string; flow: BasketFlow; month: string; months: { value: string; label: string; rows: PlanRow[] }[]; walletName: (id: string | null) => string };
+  | { kind: 'basket'; name: string; flow: BasketFlow; month: string; months: { value: string; label: string; rows: PlanRow[] }[]; walletName: (id: string | null) => string }
+  /** A whole month's budget; choosing another month asks for it. */
+  | { kind: 'budget'; month: string; months: { value: string; label: string }[]; onMonth: (month: string) => void; budget: MonthBudget; totals: MonthTotals; loading: boolean; walletName: (id: string | null) => string };
 
 type Props = {
   what: ShareWhat;
@@ -69,6 +73,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
   const [list, setList] = useState<ListOptions>({ basket: true, wallet: true, time: what.kind === 'period', notes: false });
   const [receipt, setReceipt] = useState<ReceiptOptions>({ wallet: true, notes: true, budget: true });
   const [basket, setBasket] = useState<BasketOptions>({ paid: true, open: true, dates: true, wallet: false });
+  const [plan, setPlan] = useState<BudgetOptions>({ income: true, expenses: true, items: false, savings: true, unplanned: true, wallet: false });
   const [basketMonth, setBasketMonth] = useState(what.kind === 'basket' ? what.month : '');
   const [period, setPeriod] = useState<PeriodId>('this_month');
   const [wallet, setWallet] = useState('all');
@@ -82,12 +87,13 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
       const m = what.months.find((x) => x.value === basketMonth) ?? what.months[0];
       return basketSheet({ name: what.name, label: m?.label ?? '', flow: what.flow, rows: m?.rows ?? [], walletName: what.walletName }, owner, now, basket);
     }
+    if (what.kind === 'budget') return budgetSheet(what, owner, now, plan);
     if (what.kind === 'chosen') return chosenSheet(what.rows, owner, now, list);
     const [a, b] = periodRange(period, now);
     const rows = what.rows.filter((r) => r.date >= a && r.date <= b && (wallet === 'all' || r.walletIds.includes(wallet)));
     const walletName = wallet === 'all' ? null : (what.wallets.find((w) => w.id === wallet)?.name ?? null);
     return periodSheet(rows, rangeText(a, b), walletName, owner, list);
-  }, [what, owner, now, list, receipt, period, wallet, basket, basketMonth]);
+  }, [what, owner, now, list, receipt, period, wallet, basket, basketMonth, plan]);
 
   useEffect(() => {
     if (!printing) return;
@@ -133,8 +139,20 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
   }
 
   const [a, b] = periodRange(period, now);
+  const loading = what.kind === 'budget' && what.loading;
   const toggles =
-    what.kind === 'basket'
+    what.kind === 'budget'
+      ? (
+          [
+            ['income', 'Money in'],
+            ['expenses', 'Expenses'],
+            ['items', 'Each item in a basket'],
+            ['savings', 'Savings'],
+            ['unplanned', 'Unplanned spending'],
+            ['wallet', 'Wallet names'],
+          ] as const
+        ).map(([key, label]) => <Switch key={key} label={label} checked={plan[key]} onChange={(on) => setPlan((o) => ({ ...o, [key]: on }))} />)
+      : what.kind === 'basket'
       ? (
           [
             ['paid', what.flow === 'income' ? 'Money already in' : 'Items already paid'],
@@ -162,7 +180,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} title="Print or share" wide phone="page">
+      <Dialog open={open} onClose={onClose} title={what.kind === 'budget' ? 'Share or print' : 'Print or share'} wide phone="page">
         <div className={styles.layout}>
           <div className={styles.form}>
             {what.kind === 'single' && (
@@ -176,6 +194,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
             {what.kind === 'basket' && (
               <Select showLabel label="Basket" value={basketMonth} display={`${what.name}, ${what.months.find((m) => m.value === basketMonth)?.label ?? ''}`} options={what.months.map((m) => ({ value: m.value, label: m.label }))} onChange={setBasketMonth} />
             )}
+            {what.kind === 'budget' && <Select showLabel label="Month" value={what.month} options={what.months} onChange={what.onMonth} />}
             {what.kind === 'chosen' && (
               <div className={styles.static}>
                 <span className={styles.label}>Transactions</span>
@@ -206,15 +225,15 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
               {toggles}
             </div>
             <div className={styles.buttons}>
-              <Button variant="secondary" onClick={save} loading={busy === 'pdf'}>
+              <Button variant="secondary" onClick={save} loading={busy === 'pdf'} disabled={loading}>
                 <Download size={18} aria-hidden />
                 Save as PDF
               </Button>
-              <Button variant="secondary" onClick={() => setPrinting(true)}>
+              <Button variant="secondary" onClick={() => setPrinting(true)} disabled={loading}>
                 <Printer size={18} aria-hidden />
                 Print
               </Button>
-              <Button onClick={share} loading={busy === 'share'} className={styles.share}>
+              <Button onClick={share} loading={busy === 'share'} disabled={loading} className={styles.share}>
                 Share
               </Button>
             </div>
@@ -225,7 +244,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
             )}
           </div>
           <div className={styles.preview} aria-label="Preview">
-            <SheetView sheet={sheet} />
+            {!loading && <SheetView sheet={sheet} />}
           </div>
         </div>
       </Dialog>

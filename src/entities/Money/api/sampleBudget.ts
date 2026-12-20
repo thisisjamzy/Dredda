@@ -6,6 +6,8 @@
 import { buildMonthBudget, monthKeyOf, type MonthBudgetInput } from '@/src/core/shared/budget/monthBudget';
 import { basketCadenceOf } from '@/src/core/shared/budget/cadence';
 import type { BudgetBasketInfo, BudgetTx } from '../model/budget';
+import type { BudgetMove, OverspendNote } from '../model/budgetMoves';
+import type { WalletTransfer } from '../model/monthMoves';
 import { SAMPLE_BASKET_CATEGORIES, SAMPLE_BASKET_ITEMS, SAMPLE_BASKET_PAYMENTS, SAMPLE_BASKETS, SAMPLE_CATEGORY_TYPES } from './sampleBaskets';
 import { SAMPLE_WALLETS } from './sampleHome';
 
@@ -68,6 +70,7 @@ export const SAMPLE_BUDGET_TXS: BudgetTx[] = [
       categoryId: item?.categoryId ?? null,
       type: bucketType.get(p.bucketId) ?? 'Expense',
       linked: true,
+      itemId: p.itemId,
     };
   }),
   ...UNPLANNED.map(([m, d, name, amount, walletId, categoryId], n) => {
@@ -84,8 +87,24 @@ export const SAMPLE_BUDGET_BASKETS: BudgetBasketInfo[] = SAMPLE_BASKETS.map((b) 
 
 export const SAMPLE_CATEGORY_NAMES: Record<string, string> = { ...SAMPLE_BASKET_CATEGORIES, ...UNPLANNED_CATEGORIES };
 
+/** October's taxi fares went over: covered from what was not planned, and explained. */
+export const SAMPLE_MOVES: BudgetMove[] = [
+  { id: 'move-1', month: '2026-10', from: { kind: 'pool' }, to: { kind: 'item', bucketId: 'transport', itemId: 'taxi', month: '2026-10' }, amount: 2000, reason: 'cover_overspend', transferId: null, at: new Date(2026, 9, 30, 18) },
+];
+
+export const SAMPLE_NOTES: OverspendNote[] = [{ id: 'note-1', itemIds: ['taxi'], later: true, avoidability: 'unavoidable', note: 'Fares went up after the rains' }];
+
+/** December's transfers between wallets: to Cash bag on the 1st, and the first half of the roof savings. */
+export const SAMPLE_TRANSFERS: WalletTransfer[] = [
+  { id: 'move-cash', date: new Date(2026, 11, 1, 9), fromId: 'everyday', toId: 'cash', amount: 20000 },
+  { id: 'move-roof', date: new Date(2026, 11, 1, 10), fromId: 'everyday', toId: 'rainy', amount: 25000, itemId: 'roof-start' },
+];
+
 /** One month of the sample, built by Dreda's engine. */
-export function sampleMonthBudget(month: string) {
+export const sampleMonthBudget = (month: string) => buildMonthBudget(sampleMonthInput(month));
+
+/** What that engine is given. */
+export function sampleMonthInput(month: string): MonthBudgetInput {
   const wallets = SAMPLE_WALLETS;
   const savings = SAMPLE_BASKET_PAYMENTS.map((p, n) => ({ p, n })).filter(({ p }) => bucketType.get(p.bucketId) === 'Savings');
   const links = new Map(SAMPLE_BASKET_PAYMENTS.map((p, n) => [`paid-${n}`, { bucketId: p.bucketId, itemId: p.itemId }]));
@@ -99,7 +118,7 @@ export function sampleMonthBudget(month: string) {
       kind: basketCadenceOf(b) === 'Once' ? 'Variable' : 'Fixed',
       cadence: b.cadence ?? null,
     })) as unknown as MonthBudgetInput['buckets'],
-    itemsByBucket: SAMPLE_BASKET_ITEMS,
+    itemsByBucket: SAMPLE_BASKET_ITEMS as MonthBudgetInput['itemsByBucket'],
     transactions: SAMPLE_BUDGET_TXS.filter((t) => t.type !== 'Savings').map(
       (t) =>
         ({
@@ -127,7 +146,7 @@ export function sampleMonthBudget(month: string) {
       };
     }) as MonthBudgetInput['transfers'],
     accountType: new Map(wallets.map((w) => [w.id, w.type])),
-    allocations: [],
+    allocations: SAMPLE_MOVES.filter((m) => m.month === month).map((m) => ({ ...m, currency: 'XAF', revertedAt: null })) as unknown as MonthBudgetInput['allocations'],
     justifications: [],
     accountCurrency: new Map(wallets.map((w) => [w.id, w.currency])),
     categories: new Map(
@@ -136,5 +155,5 @@ export function sampleMonthBudget(month: string) {
     baseCurrency: 'XAF',
     toDisplay: (n) => n,
   };
-  return buildMonthBudget(input);
+  return input;
 }

@@ -1,0 +1,226 @@
+/* The Budget page's forms (design page Budget, sections 2 and 5 to 7). */
+
+.body {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.lead {
+  margin-top: calc(-1 * var(--space-4));
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+/* Never red: a note, not an alarm. */
+.problem {
+  color: var(--color-text-primary);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--space-3);
+}
+
+.label {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* A row with an amount to type on its right */
+
+.rows {
+  display: grid;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.lined .row {
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.rowIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-canvas);
+  color: var(--color-accent);
+}
+
+.rowText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.rowName {
+  font-weight: var(--weight-semibold);
+}
+
+.rowNote {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.input {
+  flex-shrink: 0;
+  width: 7.25rem;
+  height: var(--control-lg);
+  padding-inline: var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.input:focus {
+  border-color: var(--color-text-primary);
+  outline: var(--border-thin) solid var(--color-text-primary);
+}
+
+.inputOn {
+  border-color: var(--color-accent);
+}
+
+/* What it adds up to */
+
+.sums {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  font-size: var(--text-body-sm);
+}
+
+.sums > div,
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sums dt {
+  color: var(--color-text-muted);
+}
+
+.sums dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.sums .strong dt,
+.strong {
+  color: var(--color-text-primary);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.foot {
+  padding-top: var(--space-4);
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.link {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-link);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-lg);
+  padding-inline: var(--space-4);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+}
+
+.search:focus-within {
+  border-color: var(--color-text-primary);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  outline: none;
+}
+
+.area {
+  width: 100%;
+  min-height: 4.5rem;
+  padding: var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+  resize: vertical;
+}
+
+.wallets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wallet {
+  padding: var(--space-4);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
