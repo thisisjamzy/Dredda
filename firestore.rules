@@ -279,6 +279,18 @@ service cloud.firestore {
         }
       }
 
+      // Investments (Dredda's own, not in Dreda): what each one is and what
+      // it should pay back. Its money is in transactions, so deleting one
+      // leaves every entry where it is.
+      match /investments/{investmentId} {
+        allow read: if activeUser() && request.auth.uid == uid;
+        allow create, update: if activeUser() && request.auth.uid == uid
+          && request.resource.data.name is string
+          && request.resource.data.startDate is timestamp
+          && request.resource.data.missed is list;
+        allow delete: if activeUser() && request.auth.uid == uid;
+      }
+
       // PARA — PRD Files/PRD-PROJECTS.md section 19. areas/projects use the
       // same no-field-check read+create+update shape as accounts/categories
       // above (safe to combine with read since neither ever references

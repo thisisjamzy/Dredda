@@ -140,6 +140,45 @@ export interface FirestoreCategory {
   needsReview?: boolean;
 }
 
+// ---- Investments (Dredda's own; users/{uid}/investments, not in Dreda) ----
+
+/** Money put in, returns put back in, a return, or what came back when it closed. */
+export type InvestmentPart = 'put_in' | 'reinvested' | 'return' | 'closing';
+
+export interface FirestoreInvestmentPlan {
+  mode: 'fixed' | 'percent';
+  /** An amount, or a percentage of what is put in. */
+  value: number;
+  every: 'day' | 'week' | 'month' | 'year';
+  /** The first return; the others follow from it. */
+  first: Timestamp;
+  /** Returns expected before this day are not tracked. */
+  from: Timestamp;
+  walletId: string | null;
+}
+
+/** An investment. Its money lives in transactions (linkedInvestmentId), so
+ *  nothing here is a total: only what was there before it was added. */
+export interface FirestoreInvestment {
+  id: string;
+  name: string;
+  runBy: string;
+  notes: string;
+  currency: string;
+  startDate: Timestamp;
+  endDate: Timestamp | null;
+  capitalBackOn: Timestamp | null;
+  /** Already running when it was added: its money moved before, so no
+   *  transaction holds it. */
+  opening: { putIn: number; returned: number; walletId: string | null } | null;
+  plan: FirestoreInvestmentPlan | null;
+  /** Expected days that were not paid (yyyy-MM-dd). */
+  missed: string[];
+  closed: { way: 'out' | 'sold' | 'failed'; date: Timestamp } | null;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 export interface FirestoreTransaction {
   // Money planning (brief section 2): the month this income counts for when
   // it arrives early (Salary of 28 Nov for December). Default: its date's month.
@@ -171,6 +210,12 @@ export interface FirestoreTransaction {
   // false/null on every other transaction.
   isDebtRepayment?: boolean;
   linkedDebtId?: string | null;
+  // Dredda's own (Investments, not in Dreda): the investment this money went
+  // into or came back from, what it was, and for a return the day it was
+  // expected (yyyy-MM-dd), or null for an extra one. Dreda ignores them.
+  linkedInvestmentId?: string | null;
+  investmentPart?: InvestmentPart | null;
+  investmentDue?: string | null;
   // PRD-AUDIT-RECONCILIATION.md section 1.2, true for every occurrence a
   // backfill spread generated (src/shared/firestore/aggregation.ts's
   // createBackfillSpread); backfillBatchId is shared by every occurrence

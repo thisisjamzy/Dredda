@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { amount, AmountBox, amountOfEntry, dayKeyOf, fcfa, payDebt, repayPreview, settlesScheduled, useWalletWriter, type DebtView, Actions, Sums, type Done } from '@/src/entities/Money';
+import { amount, AmountBox, amountOfEntry, dayKeyOf, fcfa, payDebt, repayPreview, settlesScheduled, useWalletWriter, type DebtView, Actions, Sums, type Done, toDate, WalletField, formStyles as styles } from '@/src/entities/Money';
 import { DateField, Dialog, TextField } from '@/src/shared/ui';
-import { toDate, WalletField } from './fields';
-import styles from './Debts.module.css';
 
 type Props = {
   onClose: () => void;

@@ -1,0 +1,75 @@
+/* What Investments adds to the record pages (widgets/MoneyRecord): on a
+   tablet the figures sit beside the card. */
+
+.beside {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.historyHead,
+.wideCell {
+  display: none;
+}
+
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 12fr);
+    gap: var(--space-8);
+  }
+
+  .stacked {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-6);
+  }
+
+  .stacked > div + div {
+    padding-top: var(--space-6);
+    padding-left: 0;
+    border-top: var(--border-thin) solid var(--color-border);
+    border-left: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .top {
+    display: grid;
+    gap: var(--space-8);
+  }
+
+  .historyHead,
+  .historyRow {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .historyHead {
+    padding: var(--space-3) 0 var(--space-2) calc(var(--control-lg) + var(--space-4));
+    border-bottom: var(--border-thin) solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+  }
+
+  .historyHead > :last-child {
+    text-align: right;
+  }
+
+  .wideCell {
+    display: block;
+    min-width: 0;
+    font-size: var(--text-body-sm);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (max-width: 639px) {
+  .top {
+    display: grid;
+    gap: var(--space-6);
+  }
+}

@@ -21,11 +21,8 @@ import {
   type DebtDue,
   type DebtView,
   Actions,
-  type Done,
-} from '@/src/entities/Money';
+  type Done, Note, toDate, WalletField, formStyles as styles } from '@/src/entities/Money';
 import { DateField, Dialog, PressButton, Select } from '@/src/shared/ui';
-import { Note, toDate, WalletField } from './fields';
-import styles from './Debts.module.css';
 
 type Props = {
   onClose: () => void;

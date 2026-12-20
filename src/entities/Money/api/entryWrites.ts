@@ -12,8 +12,9 @@ import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { DEFAULT_TIME_ZONE, withTransactionTime } from '@/src/core/viewmodels/transactionTime';
 import { firstPaymentAfter } from '../model/debts';
 import { addDebt } from './debtWrites';
+import { recordReturn } from './investmentWrites';
 import { dateOfDay } from '../model/basketForm';
-import { amountOfEntry, itemOf, monthOfDay, type EntryDraft, type EntryLookups } from '../model/entry';
+import { amountOfEntry, investmentOf, itemOf, monthOfDay, type EntryDraft, type EntryLookups } from '../model/entry';
 
 export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, debt: RepaymentDebt | null, ctx: CurrencyContext, timeZone: string = DEFAULT_TIME_ZONE): Promise<void> {
   const amount = amountOfEntry(d.amount);
@@ -45,6 +46,11 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
         ctx,
         { transactionId: id, description, categoryId: d.categoryId ?? item?.categoryId ?? null, bucketItem: item ? { bucketId: item.bucketId, itemId: item.itemId } : null },
       );
+      return;
+    }
+    const investment = investmentOf(d, look);
+    if (investment) {
+      await recordReturn(uid, investment, { amount, date: when.date, ...time, walletId, note: description, due: d.investmentDue }, ctx);
       return;
     }
     if (item) {

@@ -3,10 +3,15 @@
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Info } from 'lucide-react';
-import { dateOfDay, typedAmount, amount as group } from '@/src/entities/Money';
 import { spring } from '@/src/shared/motion/tokens';
 import { Select, Switch, TextField } from '@/src/shared/ui';
-import styles from './Debts.module.css';
+import { dateOfDay } from '../model/basketForm';
+import { typedAmount } from '../model/entry';
+import { amount as group } from '../model/format';
+import styles from './MoneyForms.module.css';
+
+/** The forms of Debts and Investments share their look. */
+export { styles as formStyles };
 
 /** A date field's day as a date; the field only ever gives a real one. */
 export const toDate = (day: string) => dateOfDay(day) ?? new Date(NaN);

@@ -84,7 +84,7 @@ export function useLedgerEntry(id: string, names: LedgerNames) {
     }
     const loading = authLoading || txLoading || trLoading;
     const rows = ledgerRows(
-      tx ? [{ ...tx, date: recordedAt(tx).date, bucketItem: tx.bucketItem ?? null, fixed: Boolean(tx.isDebtRepayment || tx.isUnjustifiedAdjustment) }] : [],
+      tx ? [{ ...tx, date: recordedAt(tx).date, bucketItem: tx.bucketItem ?? null, fixed: Boolean(tx.isDebtRepayment || tx.isUnjustifiedAdjustment || tx.linkedInvestmentId) }] : [],
       !tx && tr ? [{ ...tr, date: recordedAt(tr).date }] : [],
       names,
     );

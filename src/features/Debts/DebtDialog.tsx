@@ -23,11 +23,8 @@ import {
   type DebtSide,
   type DebtSource,
   Actions,
-  type Done,
-} from '@/src/entities/Money';
+  type Done, AmountField, toDate, Note, Optional, WalletField, formStyles as styles } from '@/src/entities/Money';
 import { DateField, Dialog, PressButton, Segmented, Select, TextField } from '@/src/shared/ui';
-import { AmountField, toDate, Note, Optional, WalletField } from './fields';
-import styles from './Debts.module.css';
 
 type Wallets = { id: string; name: string; balance: number; frozen: boolean }[];
 

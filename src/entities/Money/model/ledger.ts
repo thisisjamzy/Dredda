@@ -5,6 +5,7 @@
 // test/moneyLedger.test.ts.
 
 import { shortMonth } from './format';
+import type { InvestmentPart } from '@/src/core/shared/firestore/types';
 import type { EntryKind, RecentRow } from './recent';
 
 export interface LedgerRow extends RecentRow {
@@ -21,6 +22,8 @@ export interface LedgerRow extends RecentRow {
   charge: number;
   /** An expense that can still be added to a basket. */
   assignable: boolean;
+  /** Money put into an investment, or that came back from one. */
+  investment?: { id: string; part: InvestmentPart } | null;
 }
 
 export interface LedgerTx {
@@ -35,6 +38,7 @@ export interface LedgerTx {
   bucketItem: { bucketId: string; itemId: string } | null;
   /** Debt repayments and balance fixes never go in a basket. */
   fixed?: boolean;
+  investment?: { id: string; part: InvestmentPart } | null;
 }
 
 export interface LedgerTransfer {
@@ -92,6 +96,7 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       toWallet: '',
       charge: 0,
       assignable: kind === 'expense' && !t.bucketItem && !t.fixed && Boolean(t.categoryId),
+      investment: t.investment ?? null,
     };
   });
   const fromTransfers = transfers.map((t): LedgerRow => {

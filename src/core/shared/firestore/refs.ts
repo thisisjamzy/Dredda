@@ -34,6 +34,7 @@ import type {
   FirestoreBucket,
   FirestoreBucketLineItem,
   FirestoreDebt,
+  FirestoreInvestment,
   FirestoreDebtActivity,
   FirestoreRepayment,
   StatsHome,
@@ -157,6 +158,14 @@ export function repaymentRef(
   return doc(getFirebaseFirestore(), 'users', uid, 'debts', debtId, 'repayments', repaymentId) as DocumentReference<
     Omit<FirestoreRepayment, 'id'>
   >;
+}
+
+// Investments: Dredda's own collection, next to Dreda's (docs/PORTING.md).
+export function investmentsRef(uid: string): CollectionReference<FirestoreInvestment> {
+  return sub(uid, 'investments') as CollectionReference<FirestoreInvestment>;
+}
+export function investmentRef(uid: string, id: string): DocumentReference<Omit<FirestoreInvestment, 'id'>> {
+  return subDoc(uid, 'investments', id) as DocumentReference<Omit<FirestoreInvestment, 'id'>>;
 }
 
 // PRD-BUDGETS-V2.md section 4.4, the budget-move ledger (leftovers

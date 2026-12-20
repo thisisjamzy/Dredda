@@ -1,0 +1,403 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarX, Check, ChevronDown, Download, MoreHorizontal, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
+import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
+import {
+  Amount,
+  amount,
+  handOverDebtMessage,
+  historyRows,
+  investmentFacts,
+  investmentView,
+  markMissed,
+  paybackLines,
+  removeInvestmentEntry,
+  returnLines,
+  returnWords,
+  shortDay,
+  startLine,
+  unmarkMissed,
+  useDone,
+  useInvestments,
+  useWalletWriter,
+  Words,
+  type ExpectedReturn,
+  type HistoryRow,
+} from '@/src/entities/Money';
+import { firstName } from '@/src/entities/Session';
+import { AddMoneyDialog, CloseInvestmentDialog, DeleteInvestmentDialog, InvestmentDialog, ReinvestDialog, ReturnDialog } from '@/src/features/Investments';
+import { ShareDialog } from '@/src/features/ShareEntries';
+import { DebtCard } from '@/src/widgets/DebtsOverview';
+import { DateTile, recordStyles as styles } from '@/src/widgets/MoneyRecord';
+import { MenuRow, PageHead } from '@/src/widgets/PageHeader';
+import { useBelowLaptop } from '@/src/shared/lib/useBelowLaptop';
+import { usePreview } from '@/src/shared/lib/usePreview';
+import { spring } from '@/src/shared/motion/tokens';
+import { AnchoredMenu, ConfirmDialog, IconButton, PressButton } from '@/src/shared/ui';
+import own from './Investments.module.css';
+
+type Form = 'edit' | 'return' | 'reinvest' | 'more' | 'close' | 'delete' | 'export' | null;
+/** History shows this many before "See all". */
+const FEW = 4;
+
+/** One investment (design page Investments, section 2): what is still to recover, what comes next and its history. */
+export function InvestmentScreen({ id }: { id: string }) {
+  const router = useRouter();
+  const preview = usePreview();
+  const { user } = useFirebaseUser();
+  const data = useInvestments();
+  const { now, wallets, walletName } = data;
+  const source = data.investments.find((i) => i.id === id);
+  const v = useMemo(() => (source ? investmentView(source, now) : null), [source, now]);
+  const [menu, setMenu] = useState(false);
+  const [form, setForm] = useState<Form>(null);
+  /** The expected return being recorded; null for the oldest one open. */
+  const [answering, setAnswering] = useState<ExpectedReturn | null>(null);
+  const [due, setDue] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const [all, setAll] = useState(false);
+  const [chosen, setDetails] = useState<boolean | null>(null);
+  const small = useBelowLaptop();
+  // Open beside the list on a wide screen, closed under the card on a small one.
+  const details = chosen ?? !small;
+  const [taking, setTaking] = useState<HistoryRow | null>(null);
+  const { done, toast } = useDone();
+  const { run, busy, error } = useWalletWriter();
+
+  if (!v || !source)
+    return (
+      <div className={`container ${styles.page}`}>
+        <PageHead title="Investment" back="/investments" backLabel="Back to Investments" />
+        {data.loading ? (
+          <div className={styles.loading} aria-label="Loading investment" />
+        ) : (
+          <p className={styles.muted}>{data.failed ? 'This investment could not be loaded. Check your connection, then open this page again.' : 'This investment is not here. It may have been deleted.'}</p>
+        )}
+        {toast}
+      </div>
+    );
+
+  const open = (f: Form, e: ExpectedReturn | null = null) => {
+    setMenu(false);
+    setDue(null);
+    setAnswering(e);
+    setForm(f);
+  };
+  const close = () => setForm(null);
+  const miss = async (e: ExpectedReturn) => {
+    setDue(null);
+    const { ok, value } = await run((uid) => markMissed(uid, id, e.key));
+    done(ok ? `The return due ${shortDay(e.date)} is marked as missed` : 'It could not be saved. Try again', value ?? undefined);
+  };
+  const returns = returnLines(v, walletName);
+  const payback = paybackLines(v);
+  const late = v.overdue.find((e) => !e.capital);
+  const moreLate = v.overdue.filter((e) => !e.capital).length - 1;
+  const coming = v.due.slice(0, more ? 12 : v.overdue.length + 2);
+  const history = historyRows(v, walletName);
+  const rows = all ? history : history.slice(0, FEW);
+  const start = startLine(v, walletName);
+  const said = source.closed ? { out: 'You took your money out', sold: 'You sold your share', failed: 'It failed' }[source.closed.way] : '';
+  // Reinvesting starts from the wallet its returns go to, or last went to.
+  const landsIn = source.plan?.walletId ?? source.entries.filter((e) => e.part === 'return').at(-1)?.walletId ?? null;
+  const day = (d: Date) => `${shortDay(d).slice(4)}${d.getFullYear() === now.getFullYear() || d.getTime() - now.getTime() < 300 * 86400000 ? '' : ` ${d.getFullYear()}`}`;
+
+  return (
+    <div className={`container ${styles.page}`}>
+      <PageHead
+        title={v.name}
+        sub={v.open ? (v.runBy ? `Run by ${v.runBy}` : undefined) : `${said}. ${returnWords(v).when}`}
+        back="/investments"
+        backLabel="Back to Investments"
+        tools={
+          <div className={styles.tools}>
+            <div className={styles.anchor}>
+              <IconButton icon={MoreHorizontal} label="Investment menu" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)} />
+              <AnchoredMenu open={menu} onClose={() => setMenu(false)} label="Investment menu" align="end" className={styles.menu}>
+                {v.open && (
+                  <>
+                    <MenuRow icon={Pencil} title="Edit investment" onClick={() => open('edit')} />
+                    <MenuRow icon={ArrowDownLeft} title="Record a return" onClick={() => open('return')} />
+                    {landsIn && <MenuRow icon={Repeat} title="Reinvest returns" onClick={() => open('reinvest')} />}
+                    <MenuRow icon={Plus} title="Add more money" onClick={() => open('more')} />
+                  </>
+                )}
+                <MenuRow icon={Download} title="Export as PDF" onClick={() => open('export')} />
+                {v.open && <MenuRow icon={Check} title="Close the investment" onClick={() => open('close')} />}
+                <hr className={styles.rule} />
+                <MenuRow icon={Trash2} title="Delete investment" onClick={() => open('delete')} />
+              </AnchoredMenu>
+            </div>
+            {v.open && <IconButton icon={Plus} label="Record a return" tone="accent" onClick={() => open('return')} />}
+          </div>
+        }
+      />
+      <div className={styles.columns}>
+        <div className={styles.side}>
+          <div className={own.top}>
+            <DebtCard
+              label={v.open ? 'Still to recover' : v.profit < -0.5 ? 'Lost in all' : 'Profit in all'}
+              tone={v.open ? 'brand' : 'dark'}
+              figure={v.open ? v.left : Math.abs(v.profit)}
+              line={
+                <>
+                  Of <Amount value={v.putIn} /> put in
+                </>
+              }
+              rows={[{ label: v.open ? 'Returns so far' : 'Came back in all', value: v.returned }, ...(v.open && v.next ? [{ label: v.next.capital ? 'Your money back' : 'Next return', value: v.next.amount }] : [])]}
+            />
+            <div className={own.beside}>
+              <div className={styles.progress}>
+                <div className={styles.between}>
+                  <span className={styles.muted}>Recovered</span>
+                  <span>{v.percent}%</span>
+                </div>
+                <span className={styles.track} aria-hidden>
+                  <motion.span className={styles.fill} initial={{ scaleX: 0 }} animate={{ scaleX: v.percent / 100 }} transition={spring} />
+                </span>
+                <span className={styles.caption}>
+                  <Amount value={v.returned} /> of the <Amount value={v.putIn} /> put in
+                </span>
+              </div>
+              {late && (
+                <div className={styles.overdue}>
+                  <AlertCircle size={20} aria-hidden />
+                  <span className={styles.rowText}>
+                    <span className={styles.strong}>
+                      <Amount value={late.amount} /> was due {shortDay(late.date)}
+                    </span>
+                    <span className={styles.caption}>
+                      Record it, or{' '}
+                      <PressButton className={styles.inline} disabled={busy} onClick={() => void miss(late)}>
+                        mark it as missed
+                      </PressButton>
+                      {moreLate > 0 && `. ${moreLate} more ${moreLate === 1 ? 'is' : 'are'} late`}
+                    </span>
+                  </span>
+                  <PressButton className={styles.link} onClick={() => open('return', late)}>
+                    Record
+                  </PressButton>
+                </div>
+              )}
+              {v.open && (
+                <section aria-labelledby="investment-returns">
+                  <div className={styles.between}>
+                    <h2 id="investment-returns" className={styles.h2}>
+                      Returns
+                    </h2>
+                    <PressButton className={styles.link} onClick={() => open('edit')}>
+                      {source.plan ? 'Change' : 'Add a plan'}
+                    </PressButton>
+                  </div>
+                  <p className={styles.strong}>
+                    <Words text={returns.title} />
+                  </p>
+                  <p className={styles.muted}>
+                    <Words text={returns.line} />
+                  </p>
+                </section>
+              )}
+            </div>
+          </div>
+          {v.open && (
+            <section aria-labelledby="investment-payback">
+              <h2 id="investment-payback" className={styles.h2}>
+                Payback
+              </h2>
+              <p className={styles.strong}>{payback.title}</p>
+              <p className={styles.muted}>
+                <Words text={payback.line} />
+              </p>
+            </section>
+          )}
+          <section className={styles.details}>
+            <h2>
+              <PressButton className={styles.detailsButton} aria-expanded={details} aria-controls="investment-details" onClick={() => setDetails(!details)}>
+                <span className={styles.rowText}>
+                  <span className={styles.strong}>Details</span>
+                  {!details && <span className={styles.muted}>Who runs it, dates, wallets and notes</span>}
+                </span>
+                <motion.span animate={{ rotate: details ? 180 : 0 }} transition={spring} aria-hidden>
+                  <ChevronDown size={18} />
+                </motion.span>
+              </PressButton>
+            </h2>
+            <AnimatePresence initial={false}>
+              {details && (
+                <motion.div id="investment-details" className={styles.clip} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring}>
+                  <dl className={styles.facts}>
+                    {investmentFacts(v, walletName).map((f) => (
+                      <div key={f.label}>
+                        <dt>{f.label}</dt>
+                        <dd>{f.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </section>
+        </div>
+
+        <div className={styles.main}>
+          {v.open && (
+            <section aria-labelledby="investment-coming">
+              <div className={styles.between}>
+                <h2 id="investment-coming" className={styles.h2}>
+                  Coming up
+                </h2>
+                <PressButton className={styles.link} onClick={() => open('return')}>
+                  Record a return
+                </PressButton>
+              </div>
+              {coming.length === 0 && <p className={styles.muted}>No return expected.</p>}
+              <ul>
+                {coming.map((e) => (
+                  <li key={e.key} className={styles.anchorRow}>
+                    <PressButton className={styles.row} aria-haspopup="menu" aria-expanded={due === e.key} onClick={() => setDue((d) => (d === e.key ? null : e.key))}>
+                      <DateTile date={e.date} dark={e.overdue} />
+                      <span className={styles.rowBody}>
+                        <span className={styles.rowText}>
+                          <span className={`${styles.strong} ${styles.withIcon}`}>
+                            {e.capital ? 'Your money back' : e.overdue ? 'Return' : 'Expected return'}
+                            {e.overdue && ', overdue'}
+                            {e.overdue && <AlertCircle size={16} aria-hidden />}
+                          </span>
+                          <span className={styles.muted}>
+                            {day(e.date)}
+                            {e.walletId && `, into ${walletName(e.walletId)}`}
+                          </span>
+                        </span>
+                        <Amount value={e.amount} className={styles.amount} />
+                      </span>
+                    </PressButton>
+                    <AnchoredMenu open={due === e.key} onClose={() => setDue(null)} label="Return menu" align="end" className={styles.menu}>
+                      {e.capital ? (
+                        <MenuRow icon={Check} title="It came back: close the investment" onClick={() => open('close')} />
+                      ) : (
+                        <>
+                          <MenuRow icon={ArrowDownLeft} title="Record it" onClick={() => open('return', e)} />
+                          <MenuRow icon={CalendarX} title={e.overdue ? 'Mark it as missed' : 'It will not come'} onClick={() => void miss(e)} />
+                        </>
+                      )}
+                    </AnchoredMenu>
+                  </li>
+                ))}
+              </ul>
+              {v.due.length > v.overdue.length + 2 && (
+                <PressButton className={styles.link} onClick={() => setMore((m) => !m)}>
+                  {more ? 'Show fewer' : 'See more'}
+                </PressButton>
+              )}
+            </section>
+          )}
+          <section aria-labelledby="investment-history">
+            <h2 id="investment-history" className={styles.h2}>
+              History
+            </h2>
+            {rows.length > 0 && (
+              <div className={own.historyHead} aria-hidden>
+                <span>Entry</span>
+                <span>Wallet</span>
+                <span>Returns so far</span>
+                <span>Amount</span>
+              </div>
+            )}
+            <ul>
+              {rows.map((r) => (
+                <li key={r.entry?.id ?? r.missed}>
+                  <PressButton className={styles.row} aria-haspopup="dialog" aria-label={r.entry ? `${r.title}, ${amount(r.entry.amount)}, ${shortDay(r.date)}. Take it back` : `Return missed, ${shortDay(r.date)}. Expect it again`} onClick={() => setTaking(r)}>
+                    <DateTile date={r.date} />
+                    <span className={`${styles.rowBody} ${own.historyRow}`}>
+                      <span className={styles.rowText}>
+                        <span className={styles.strong}>{r.title}</span>
+                        <span className={styles.muted}>{r.note}</span>
+                      </span>
+                      <span className={own.wideCell}>{r.wallet}</span>
+                      <span className={own.wideCell}>
+                        <Amount value={r.soFar} />
+                      </span>
+                      <span className={styles.amount}>
+                        <Words text={r.amount} />
+                      </span>
+                    </span>
+                  </PressButton>
+                </li>
+              ))}
+            </ul>
+            {history.length > FEW && (
+              <PressButton className={styles.link} onClick={() => setAll((a) => !a)}>
+                {all ? 'Show fewer' : `See all ${history.length}`}
+              </PressButton>
+            )}
+            <div className={`${styles.row} ${styles.firstRow}`}>
+              <span className={styles.firstIcon} aria-hidden>
+                <ArrowUpRight size={18} />
+              </span>
+              <span className={styles.rowBody}>
+                <span className={styles.rowText}>
+                  <span className={styles.strong}>Put in</span>
+                  <span className={styles.muted}>{start.note}</span>
+                </span>
+                <span className={styles.amount}>
+                  <Words text={start.amount} />
+                </span>
+              </span>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {form === 'edit' && <InvestmentDialog onClose={close} now={now} wallets={wallets} investment={source} onDone={done} onDelete={() => setForm('delete')} />}
+      {form === 'return' && <ReturnDialog onClose={close} now={now} investment={v} due={answering ?? undefined} wallets={wallets} onDone={done} />}
+      {form === 'reinvest' && landsIn && <ReinvestDialog onClose={close} now={now} investments={[v]} walletId={landsIn} wallets={wallets} onDone={done} />}
+      {form === 'more' && <AddMoneyDialog onClose={close} now={now} investment={v} wallets={wallets} onDone={done} />}
+      {form === 'close' && (
+        <CloseInvestmentDialog
+          onClose={close}
+          now={now}
+          investment={v}
+          wallets={wallets}
+          onDone={(message, undo) => {
+            handOverDebtMessage({ message, undo });
+            router.push('/investments');
+          }}
+        />
+      )}
+      {form === 'delete' && (
+        <DeleteInvestmentDialog
+          onClose={close}
+          investment={v}
+          onDeleted={() => {
+            handOverDebtMessage({ message: `${v.name} deleted` });
+            router.push('/investments');
+          }}
+        />
+      )}
+      {form === 'export' && <ShareDialog open onClose={close} owner={preview ? 'Ama' : firstName(user?.displayName ?? '')} now={now} what={{ kind: 'investment', investment: v, walletName }} />}
+      {taking && (
+        <ConfirmDialog
+          open
+          onClose={() => setTaking(null)}
+          icon={Trash2}
+          title={taking.entry ? (taking.entry.part === 'return' ? 'Take this return back?' : 'Take this entry back?') : 'Expect this return again?'}
+          lead={taking.entry ? `${amount(taking.entry.amount)} on ${shortDay(taking.date)}. Its entry in ${taking.wallet} is removed too, so the wallet goes back to what it was.` : `The return due ${shortDay(taking.date)} shows as overdue again until you record it.`}
+          cancelLabel="Keep it"
+          confirmLabel={taking.entry ? 'Take it back' : 'Expect it'}
+          busy={busy}
+          error={error}
+          onConfirm={async () => {
+            const { ok } = await run((uid, ctx) => (taking.entry ? removeInvestmentEntry(uid, taking.entry.id, ctx) : unmarkMissed(uid, id, taking.missed!)));
+            if (!ok) return;
+            setTaking(null);
+            done(taking.entry ? `${taking.title} taken back` : 'It is expected again');
+          }}
+        />
+      )}
+      {toast}
+    </div>
+  );
+}

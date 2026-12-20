@@ -6,13 +6,13 @@ import { amount as group } from '../model/format';
 import styles from './FormParts.module.css';
 
 /** Lines that add up, the last one strong. */
-export function Sums({ lines }: { lines: [label: string, value: number][] }) {
+export function Sums({ lines }: { lines: [label: string, value: number | string][] }) {
   return (
     <dl className={styles.sums}>
       {lines.map(([label, value], i) => (
         <div key={label} className={i === lines.length - 1 ? styles.strong : undefined}>
           <dt>{label}</dt>
-          <dd>{group(value)}</dd>
+          <dd>{typeof value === 'number' ? group(value) : value}</dd>
         </div>
       ))}
     </dl>

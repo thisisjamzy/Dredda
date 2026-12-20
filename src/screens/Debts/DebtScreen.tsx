@@ -29,24 +29,14 @@ import { firstName } from '@/src/entities/Session';
 import { CloseDebtDialog, DebtDialog, DeleteDebtDialog, MoveDueDialog, PaymentPlanDialog, PlanRepaymentDialog, RepayDialog } from '@/src/features/Debts';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { DebtCard } from '@/src/widgets/DebtsOverview';
+import { DateTile, recordStyles as styles } from '@/src/widgets/MoneyRecord';
 import { MenuRow, PageHead } from '@/src/widgets/PageHeader';
 import { spring } from '@/src/shared/motion/tokens';
 import { useBelowLaptop } from '@/src/shared/lib/useBelowLaptop';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { AnchoredMenu, ConfirmDialog, IconButton, PressButton } from '@/src/shared/ui';
-import styles from './Debts.module.css';
 
-const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 type Form = 'edit' | 'repay' | 'plan-one' | 'plan' | 'close' | 'delete' | 'export' | null;
-
-function Tile({ date, dark = false }: { date: Date; dark?: boolean }) {
-  return (
-    <span className={`${styles.tile} ${dark ? styles.tileDark : ''}`} aria-hidden>
-      <span className={styles.strong}>{date.getDate()}</span>
-      <span className={styles.tileWord}>{WEEKDAY[date.getDay()]}</span>
-    </span>
-  );
-}
 
 /** One debt (design page Debts, section 2): what is left, what comes next and what was paid. */
 export function DebtScreen({ id }: { id: string }) {
@@ -247,7 +237,7 @@ export function DebtScreen({ id }: { id: string }) {
                   return (
                     <li key={e.key} className={styles.anchorRow}>
                       <PressButton className={styles.row} disabled={!canChange} aria-haspopup={canChange ? 'menu' : undefined} aria-expanded={canChange ? due?.key === e.key : undefined} onClick={() => setDue((d) => (d?.key === e.key ? null : e))}>
-                        <Tile date={e.date} dark={e.overdue} />
+                        <DateTile date={e.date} dark={e.overdue} />
                         <span className={styles.rowBody}>
                           <span className={styles.rowText}>
                             <span className={`${styles.strong} ${styles.withIcon}`}>
@@ -320,7 +310,7 @@ export function DebtScreen({ id }: { id: string }) {
               {paid.map((r) => (
                 <li key={r.id}>
                   <PressButton className={styles.row} aria-haspopup="dialog" aria-label={`Repayment, ${amount(r.amount)}, ${shortDay(r.date)}. Take it back`} onClick={() => setRemoving(r.id)}>
-                    <Tile date={r.date} />
+                    <DateTile date={r.date} />
                     <span className={`${styles.rowBody} ${split ? styles.splitRow : ''}`}>
                       <span className={styles.rowText}>
                         <span className={styles.strong}>Repayment</span>

@@ -89,12 +89,22 @@ export interface EntryDebt {
   side: DebtSide;
 }
 
+/** An open investment an income can be a return from. */
+export interface EntryInvestment {
+  id: string;
+  name: string;
+  /** The oldest return still expected, which the income answers. */
+  due: { key: string; date: Date; amount: number } | null;
+  walletId: string | null;
+}
+
 export interface EntryLookups {
   wallets: EntryWallet[];
   items: EntryItem[];
   categories: EntryCategory[];
   goals: EntryGoal[];
   debts: EntryDebt[];
+  investments?: EntryInvestment[];
 }
 
 export interface EntryDraft {
@@ -115,6 +125,9 @@ export interface EntryDraft {
   debtId: string | null;
   /** Income that is a loan: saving also adds the debt. */
   borrowed: boolean;
+  /** Income: a return from this investment, against the expected day (yyyy-MM-dd) or none. */
+  investmentId: string | null;
+  investmentDue: string | null;
   lender: string;
   /** yyyy-MM-dd, or '' for no date. */
   repayBy: string;
@@ -136,7 +149,7 @@ const dateOfDay = (day: string) => {
 };
 
 export function emptyEntry(now: Date, type: EntryType = 'expense'): EntryDraft {
-  return { type, amount: '', note: '', bucketId: null, itemId: null, notPlanned: false, categoryId: null, fromId: null, toId: null, charge: '', goalId: null, debtId: null, borrowed: false, lender: '', repayBy: '', planEach: '', planOften: 'monthly', day: dayOf(now), time: null };
+  return { type, amount: '', note: '', bucketId: null, itemId: null, notPlanned: false, categoryId: null, fromId: null, toId: null, charge: '', goalId: null, debtId: null, borrowed: false, investmentId: null, investmentDue: null, lender: '', repayBy: '', planEach: '', planOften: 'monthly', day: dayOf(now), time: null };
 }
 
 // ---- The amount ----
@@ -197,6 +210,7 @@ export function withType(d: EntryDraft, type: EntryType): EntryDraft {
 }
 
 export function withBasket(d: EntryDraft, bucketId: string | null): EntryDraft {
+  d = { ...d, investmentId: null, investmentDue: null };
   if (bucketId === null) return { ...d, bucketId: null, itemId: null, notPlanned: true };
   return { ...d, bucketId, itemId: d.bucketId === bucketId ? d.itemId : null, notPlanned: false, categoryId: d.bucketId === bucketId ? d.categoryId : null };
 }
@@ -206,6 +220,13 @@ export function withItem(d: EntryDraft, item: EntryItem): EntryDraft {
   const walletKey = d.type === 'income' ? 'toId' : 'fromId';
   return { ...d, bucketId: item.bucketId, itemId: item.itemId, notPlanned: false, categoryId: item.categoryId, [walletKey]: d[walletKey] ?? item.accountId, amount: d.amount || (item.left > 0 ? String(Math.round(item.left)) : '') };
 }
+
+/** A return from an investment: its own category, and the amount expected when none is typed. */
+export function withInvestment(d: EntryDraft, inv: EntryInvestment): EntryDraft {
+  return { ...d, bucketId: null, itemId: null, notPlanned: false, borrowed: false, categoryId: null, investmentId: inv.id, investmentDue: inv.due?.key ?? null, toId: d.toId ?? inv.walletId, amount: d.amount || (inv.due ? String(Math.round(inv.due.amount)) : '') };
+}
+
+export const investmentOf = (d: EntryDraft, look: EntryLookups) => (d.type === 'income' && d.investmentId ? (look.investments?.find((i) => i.id === d.investmentId) ?? null) : null);
 
 // ---- Reading it back ----
 
@@ -230,6 +251,8 @@ export function summaryOf(d: EntryDraft, look: EntryLookups): string {
   if (d.type === 'expense' || d.type === 'income') {
     const item = itemOf(d, look.items);
     if (d.type === 'income' && d.borrowed) return `${loanName('', d.lender)}, to pay back`;
+    const inv = investmentOf(d, look);
+    if (inv) return `Return from ${inv.name}`;
     if (item) return `${item.name}, in ${item.bucketName}`;
     if (d.notPlanned) return `${nameIn(look.categories, d.categoryId) ?? 'No category yet'}, not planned`;
     return 'Choose what it is for';
@@ -278,7 +301,7 @@ export function entryProblem(d: EntryDraft, look: EntryLookups): string | null {
   const borrowed = d.type === 'income' && d.borrowed;
   if (borrowed && !d.lender.trim()) return 'Say who lent it to you.';
   if (borrowed && d.repayBy && d.repayBy < d.day) return '"Repay by" is before the date it came in.';
-  if ((d.type === 'expense' || d.type === 'income') && !borrowed) {
+  if ((d.type === 'expense' || d.type === 'income') && !borrowed && !investmentOf(d, look)) {
     if (!d.itemId && !d.notPlanned) return d.type === 'expense' ? 'Choose the basket it is paid from, or Not planned.' : 'Choose what it is for, or Not planned.';
     if (d.notPlanned && !d.categoryId) return 'Choose a category.';
   }
@@ -321,6 +344,8 @@ export function entryFromLink(params: { get: (k: string) => string | null }, now
     // A basket item's Pay button: the item is filled in once the choices load (fillLinkedItem).
     bucketId: params.get('basket') ?? d.bucketId,
     itemId: params.get('item') ?? d.itemId,
+    // A return from an investment: the rest is filled in once its choices load (fillLinkedInvestment).
+    investmentId: type === 'income' ? params.get('investment') : null,
   };
 }
 
@@ -330,4 +355,11 @@ export function fillLinkedItem(d: EntryDraft, items: EntryItem[]): EntryDraft | 
   const item = items.find((i) => i.itemId === d.itemId && (!d.bucketId || i.bucketId === d.bucketId));
   if (!item) return null;
   return withItem(d, item);
+}
+
+/** A draft from an investment's link, once it is known. */
+export function fillLinkedInvestment(d: EntryDraft, look: EntryLookups): EntryDraft | null {
+  if (!d.investmentId || d.investmentDue || d.toId) return null;
+  const inv = look.investments?.find((i) => i.id === d.investmentId);
+  return inv ? withInvestment({ ...d, investmentId: null }, inv) : null;
 }

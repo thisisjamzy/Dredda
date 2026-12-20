@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, type ReactNode } from 'react';
-import { Amount, debtsSummary, debtView, isDebt, plannedSpendingLeft, useDebts, useBudget, useHome } from '@/src/entities/Money';
+import { Amount, debtsSummary, debtView, isDebt, plannedSpendingLeft, useDebts, useBudget, useHome, useInvestments, investmentsSummary, investmentView } from '@/src/entities/Money';
 
 /** The figure beside each page in the phone menu, by address. Use it only inside an open menu: it reads the live data. A
  *  page with nothing to say gets no figure. */
@@ -9,6 +9,7 @@ export function useMenuFigures(): Record<string, ReactNode> {
   const home = useHome();
   const budget = useBudget(null);
   const debts = useDebts();
+  const investments = useInvestments();
 
   return useMemo(() => {
     const out: Record<string, ReactNode> = {};
@@ -30,6 +31,10 @@ export function useMenuFigures(): Record<string, ReactNode> {
       const sum = debtsSummary(debts.debts.filter(isDebt).map((d) => debtView(d, debts.now)), debts.now);
       if (sum.figure > 0.5) out['/debts'] = <><Amount value={sum.figure} /> {sum.label === 'Owed to you' ? 'owed to you' : 'to pay'}</>;
     }
+    if (!investments.loading && !investments.failed) {
+      const left = investmentsSummary(investments.investments.map((i) => investmentView(i, investments.now)), investments.now).figure;
+      if (left > 0.5) out['/investments'] = <><Amount value={left} /> to recover</>;
+    }
     return out;
-  }, [home, budget, debts]);
+  }, [home, budget, debts, investments]);
 }

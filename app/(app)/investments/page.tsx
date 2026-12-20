@@ -1,8 +1,13 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { PlannedScreen } from '@/src/screens/Planned';
+import { InvestmentsScreen } from '@/src/screens/Investments';
 
 export const metadata: Metadata = { title: 'Investments' };
 
 export default function InvestmentsPage() {
-  return <PlannedScreen title="Investments" />;
+  return (
+    <Suspense>
+      <InvestmentsScreen />
+    </Suspense>
+  );
 }

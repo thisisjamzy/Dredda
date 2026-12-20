@@ -2,6 +2,8 @@
 
 import type { EntryItem, EntryLookups } from '../model/entry';
 import { SAMPLE_DEBTS } from './sampleDebts';
+import { SAMPLE_INVESTMENTS } from './sampleInvestments';
+import { investmentChoices } from '../model/investments';
 import { SAMPLE_WALLET_VIEWS } from './sampleWallets';
 import { countsAsSavings } from '../model/wallets';
 
@@ -44,5 +46,6 @@ export const SAMPLE_ENTRY_LOOKUPS: EntryLookups = {
     { id: 'roof', name: 'Roof repair' },
     { id: 'school-next', name: 'Next school year' },
   ],
+  investments: investmentChoices(SAMPLE_INVESTMENTS, new Date(2026, 11, 15, 9, 12)),
   debts: SAMPLE_DEBTS.map((d) => ({ id: d.id, name: d.name, lender: d.lender, balance: d.balance, side: d.side })),
 };

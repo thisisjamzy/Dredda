@@ -462,3 +462,17 @@
     gap: var(--space-8);
   }
 }
+
+.splitSaved {
+  flex-basis: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-part-4);
+}
+
+.dotSaved {
+  background: var(--color-part-4);
+}
+
+.partsNote {
+  margin-block: var(--space-3);
+}

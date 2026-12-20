@@ -1,0 +1,160 @@
+// What people do with an investment. The record says what it is and what it
+// should pay (users/{uid}/investments); the money is ordinary transactions
+// pointing at it, written through Dreda's own contribution code so wallets
+// and monthly figures stay right. Each write gives back what Undo needs.
+
+import { arrayRemove, arrayUnion, deleteDoc, getDoc, serverTimestamp, Timestamp, updateDoc, type Transaction } from 'firebase/firestore';
+import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
+import { createTransactionWithAggregation, deleteTransactionWithAggregation, updateTransactionWithAggregation, writeTransactionContribution, type CreateTransactionInput } from '@/src/core/shared/firestore/aggregation';
+import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
+import { accountRef, categoryRef, investmentRef } from '@/src/core/shared/firestore/refs';
+import type { FirestoreInvestmentPlan, InvestmentPart } from '@/src/core/shared/firestore/types';
+import { guardWrite } from '@/src/core/shared/firestore/writeGuard';
+import { runRefTransaction, setDocWithRef } from '@/src/core/shared/refs/registry';
+import { firstPutIn, type CloseInvestmentWay, type InvestmentPlan, type InvestmentSource } from '../model/investments';
+
+type Undo = (uid: string) => Promise<void>;
+
+/** Returns are income in their own category; what goes in is money out in another. Made the first time. */
+export const RETURNS_CATEGORY_ID = 'investment-returns';
+const PUT_IN_CATEGORY_ID = 'investments';
+
+async function ensureCategory(uid: string, part: InvestmentPart): Promise<string> {
+  const out = part === 'put_in' || part === 'reinvested';
+  const id = out ? PUT_IN_CATEGORY_ID : RETURNS_CATEGORY_ID;
+  const ref = categoryRef(uid, id);
+  if (!(await getDoc(ref)).exists()) await saveCategory(uid, id, out);
+  return id;
+}
+
+const saveCategory = (uid: string, id: string, out: boolean) =>
+  setDocWithRef(uid, 'category', categoryRef(uid, id), { name: out ? 'Investments' : 'Investment returns', transactionType: out ? 'Expense' : 'Income', group: null, archived: false });
+
+export interface InvestmentMove {
+  amount: number;
+  date: Date;
+  walletId: string;
+  note: string;
+}
+
+async function entryOf(uid: string, investment: { id: string; name: string }, part: InvestmentPart, m: InvestmentMove & { due?: string | null; occurredAt?: Date; timeSource?: 'user' | 'recorded' }): Promise<CreateTransactionInput> {
+  const out = part === 'put_in' || part === 'reinvested';
+  const words: Record<InvestmentPart, string> = { put_in: 'Put into', reinvested: 'Reinvested in', return: 'Return from', closing: 'Came back from' };
+  return {
+    id: crypto.randomUUID(),
+    date: m.date,
+    ...(m.occurredAt ? { occurredAt: m.occurredAt, timeSource: m.timeSource } : {}),
+    type: out ? 'Expense' : 'Income',
+    description: m.note.trim() || `${words[part]} ${investment.name}`,
+    accountId: m.walletId,
+    categoryId: await ensureCategory(uid, part),
+    amount: m.amount,
+    direction: out ? 'Outflow' : 'Inflow',
+    incomeSubtype: out ? null : 'other',
+    investment: { id: investment.id, part, due: m.due ?? null },
+    createdBy: uid,
+  };
+}
+
+export interface InvestmentDraft {
+  name: string;
+  runBy: string;
+  notes: string;
+  amount: number;
+  startDate: Date;
+  walletId: string | null;
+  endDate: Date | null;
+  capitalBackOn: Date | null;
+  /** It was running before it was added: no wallet moves, and this much had already come back. */
+  already: { returned: number } | null;
+  plan: InvestmentPlan | null;
+}
+
+const stamp = (d: Date | null) => (d ? Timestamp.fromDate(d) : null);
+const storedPlan = (p: InvestmentPlan | null): FirestoreInvestmentPlan | null => p && { mode: p.mode, value: p.value, every: p.every, first: Timestamp.fromDate(p.first), from: Timestamp.fromDate(p.from), walletId: p.walletId };
+
+const fieldsOf = (d: InvestmentDraft) => ({
+  name: d.name.trim(),
+  runBy: d.runBy.trim(),
+  notes: d.notes.trim(),
+  startDate: Timestamp.fromDate(d.startDate),
+  endDate: stamp(d.endDate),
+  capitalBackOn: stamp(d.capitalBackOn),
+  opening: d.already ? { putIn: d.amount, returned: d.already.returned, walletId: d.walletId } : null,
+  plan: storedPlan(d.plan),
+  updatedAt: serverTimestamp() as Timestamp,
+});
+
+/** A new investment, and the money leaving its wallet when it starts now, together. */
+async function addInvestmentWrite(uid: string, d: InvestmentDraft, ctx: CurrencyContext): Promise<string> {
+  const id = crypto.randomUUID();
+  if (!d.already && !d.walletId) throw new Error('Choose the wallet it is paid from.');
+  const money = d.already ? null : await entryOf(uid, { id, name: d.name.trim() }, 'put_in', { amount: d.amount, date: d.startDate, walletId: d.walletId!, note: '' });
+  await withEntry(uid, money, ctx, (tx) => tx.set(investmentRef(uid, id), { ...fieldsOf(d), currency: ctx.base, missed: [], closed: null, createdAt: serverTimestamp() as Timestamp }));
+  return id;
+}
+export const addInvestment = guardWrite('addInvestment', addInvestmentWrite);
+
+/** An entry and a change to the investment in one go: both are saved, or neither. */
+async function withEntry(uid: string, money: CreateTransactionInput | null, ctx: CurrencyContext, change: (tx: Transaction) => void): Promise<void> {
+  await runRefTransaction(getFirebaseFirestore(), async (tx) => {
+    const account = money ? await tx.get(accountRef(uid, money.accountId)) : null;
+    if (money) writeTransactionContribution(tx, uid, money, account!.data(), ctx);
+    change(tx);
+  });
+}
+
+/** Saves an edited investment. Its first money in follows when the amount, day or wallet changed. */
+export async function editInvestment(uid: string, before: InvestmentSource, d: InvestmentDraft, ctx: CurrencyContext): Promise<void> {
+  const first = before.opening ? null : firstPutIn(before);
+  if (first && d.walletId && (Math.abs(first.amount - d.amount) > 0.005 || first.walletId !== d.walletId || first.date.toDateString() !== d.startDate.toDateString())) {
+    const note = first.note === `Put into ${before.name}` ? `Put into ${d.name.trim()}` : first.note;
+    await updateTransactionWithAggregation(uid, { id: first.id, date: d.startDate, type: 'Expense', description: note, accountId: d.walletId, categoryId: await ensureCategory(uid, 'put_in'), amount: d.amount, direction: 'Outflow' }, ctx);
+  }
+  await updateDoc(investmentRef(uid, before.id), fieldsOf(d));
+}
+
+const takeBack =
+  (id: string, ctx: CurrencyContext): Undo =>
+  (uid) =>
+    deleteTransactionWithAggregation(uid, id, ctx);
+
+/** Money that came back, against the day it was expected (or none, for an extra one). */
+export async function recordReturn(uid: string, investment: { id: string; name: string }, m: InvestmentMove & { due: string | null; occurredAt?: Date; timeSource?: 'user' | 'recorded' }, ctx: CurrencyContext): Promise<Undo> {
+  const money = await entryOf(uid, investment, 'return', m);
+  await createTransactionWithAggregation(money, ctx);
+  return takeBack(money.id, ctx);
+}
+
+/** More money in: fresh from a wallet, or its own returns going back in. */
+export async function putMoreIn(uid: string, investment: { id: string; name: string }, part: 'put_in' | 'reinvested', m: InvestmentMove, ctx: CurrencyContext): Promise<Undo> {
+  const money = await entryOf(uid, investment, part, m);
+  await createTransactionWithAggregation(money, ctx);
+  return takeBack(money.id, ctx);
+}
+
+/** Takes one of its entries back; the wallet follows. */
+export const removeInvestmentEntry = deleteTransactionWithAggregation;
+
+/** A return that will not come: it stops showing as overdue. */
+export async function markMissed(uid: string, id: string, due: string): Promise<Undo> {
+  await updateDoc(investmentRef(uid, id), { missed: arrayUnion(due), updatedAt: serverTimestamp() });
+  return (u) => unmarkMissed(u, id, due);
+}
+
+export async function unmarkMissed(uid: string, id: string, due: string): Promise<void> {
+  await updateDoc(investmentRef(uid, id), { missed: arrayRemove(due), updatedAt: serverTimestamp() });
+}
+
+/** Closes it, with what came back going into a wallet. Undo puts it back. */
+export async function closeInvestment(uid: string, investment: { id: string; name: string }, c: { way: CloseInvestmentWay; amount: number; date: Date; walletId: string | null }, ctx: CurrencyContext): Promise<Undo> {
+  const money = c.amount > 0 && c.walletId ? await entryOf(uid, investment, 'closing', { amount: c.amount, date: c.date, walletId: c.walletId, note: '' }) : null;
+  await withEntry(uid, money, ctx, (tx) => tx.update(investmentRef(uid, investment.id), { closed: { way: c.way, date: Timestamp.fromDate(c.date) }, updatedAt: serverTimestamp() }));
+  return async (u) => {
+    if (money) await deleteTransactionWithAggregation(u, money.id, ctx);
+    await updateDoc(investmentRef(u, investment.id), { closed: null, updatedAt: serverTimestamp() });
+  };
+}
+
+/** Deletes the investment and its plan. Every entry stays in Transactions. */
+export const removeInvestment = (uid: string, id: string) => deleteDoc(investmentRef(uid, id));

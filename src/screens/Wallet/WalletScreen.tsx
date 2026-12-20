@@ -21,7 +21,11 @@ import {
   patternOf,
   plannedSplit,
   spendableIn,
+  useHeldReturns,
   useHiddenAmounts,
+  useInvestments,
+  investmentView,
+  walletParts,
   useLedgerLookups,
   useWalletActivity,
   useWallets,
@@ -34,7 +38,9 @@ import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFi
 import { BlockWalletDialog } from '@/src/features/BlockWallet';
 import { EditWalletDialog } from '@/src/features/EditWallet';
 import { DeleteWalletDialog } from '@/src/features/DeleteWallet';
-import { BalanceCheck, CashFlowChart, PlannedOrNot, UpcomingCover, UseFigures, WhatItPays } from '@/src/widgets/WalletDetail';
+import { BalanceCheck, CashFlowChart, PlannedOrNot, UpcomingCover, UseFigures, WhatIsInIt, WhatItPays } from '@/src/widgets/WalletDetail';
+import { ReinvestDialog } from '@/src/features/Investments';
+import { useDone } from '@/src/entities/Money';
 import { LedgerList } from '@/src/widgets/LedgerList';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { IconButton, PressButton, PressLink, Switch, Toast } from '@/src/shared/ui';
@@ -71,7 +77,10 @@ export function WalletScreen({ id }: { id: string }) {
   const activity = useWalletActivity(id, names.names, data.items);
   const [hidden, setHidden] = useHiddenAmounts();
   const [period, setPeriod] = useState<FlowPeriod>('month');
-  const [dialog, setDialog] = useState<'edit' | 'block' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'block' | 'delete' | 'reinvest' | null>(null);
+  const held = useHeldReturns(id);
+  const invest = useInvestments();
+  const done = useDone();
   const [toast, setToast] = useState<string | null>(null);
   // The preview writes nothing, so it keeps its changes on screen here.
   const [patch, setPatch] = useState<Partial<WalletView>>({});
@@ -109,6 +118,13 @@ export function WalletScreen({ id }: { id: string }) {
     );
   }
 
+  // Returns still here, from investments that are still open.
+  const known = new Map(invest.investments.map((i) => [i.id, i]));
+  const parts = walletParts({ balance: wallet.balance, locked: wallet.locked, savings: countsAsSavings(wallet) }, held.held, (x) => known.has(x));
+  const backHere = invest.investments.filter((i) => !i.closed && (held.held.get(i.id) ?? 0) > 0.5).map((i) => investmentView(i, invest.now));
+  const nameOf = (x: string) => known.get(x)?.name ?? 'Investment';
+  const showParts = parts.some((p) => p.kind === 'returns');
+  const partsOf = (where: string) => (showParts ? <WhatIsInIt where={where} balance={wallet.balance} parts={parts} nameOf={nameOf} onReinvest={backHere.length && !wallet.frozen ? () => setDialog('reinvest') : null} /> : null);
   const spendable = spendableIn(wallet);
   const cover = coverOf(spendable, activity.payments);
   const savings = countsAsSavings(wallet);
@@ -145,6 +161,7 @@ export function WalletScreen({ id }: { id: string }) {
           <div className={styles.card}>
             <WalletCard id={wallet.id} name={wallet.name} type={wallet.type} balance={wallet.balance} tone={wallet.tone} pattern={patternOf(wallet)} size="lg" />
           </div>
+          {showParts && <div className={styles.partsSmall}>{partsOf('small')}</div>}
           {wallet.type === 'Savings Account' ? (
             <p className={styles.muted}>A savings account always counts as savings, so it is never spendable.</p>
           ) : (
@@ -165,6 +182,7 @@ export function WalletScreen({ id }: { id: string }) {
         </div>
 
         <div className={styles.sideStats}>
+          {showParts && <div className={styles.partsWide}>{partsOf('wide')}</div>}
           <PlannedOrNot split={plannedSplit(activity.rows, now)} />
           <WhatItPays rows={paysFor(activity.rows, now)} />
         </div>
@@ -248,6 +266,8 @@ export function WalletScreen({ id }: { id: string }) {
           router.push(preview ? '/wallets?preview' : '/wallets');
         }}
       />
+      {dialog === 'reinvest' && backHere.length > 0 && <ReinvestDialog onClose={() => setDialog(null)} now={now} investments={backHere} walletId={id} wallets={invest.wallets} onDone={done.done} />}
+      {done.toast}
       <Toast message={toast} onClose={() => setToast(null)} />
     </div>
   );

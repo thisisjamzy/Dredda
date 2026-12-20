@@ -11,12 +11,15 @@ import {
   HOW_OFTEN,
   ENTRY_TYPES,
   fcfa,
+  investmentOf,
   itemOf,
+  shortDay,
   itemsIn,
   minutesOf,
   typedAmount,
   whenLabel,
   withBasket,
+  withInvestment,
   withItem,
   withType,
   type EntryDraft,
@@ -30,7 +33,7 @@ import styles from '../NewEntry.module.css';
 
 export const TYPE_ICON: Record<EntryType, LucideIcon> = { expense: ArrowUpRight, income: ArrowDownLeft, savings: Vault, transfer: ArrowLeftRight, debt: HandCoins };
 
-type RowId = 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'loan' | 'when';
+type RowId = 'return' | 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'loan' | 'when';
 
 type Props = {
   draft: EntryDraft;
@@ -122,6 +125,8 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
   const debt = debtOf(d, look);
   const owed = debt?.side === 'owed';
   const borrowed = d.type === 'income' && d.borrowed;
+  const investments = d.type === 'income' ? (look.investments ?? []) : [];
+  const investment = investmentOf(d, look);
 
   return (
     <div className={styles.details}>
@@ -147,15 +152,32 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
       <div className={styles.rows}>
         {(d.type === 'expense' || d.type === 'income') && (
           <>
-            <Row id="basket" label="Basket" value={d.notPlanned || (borrowed && !d.bucketId) ? 'Not planned' : (baskets.find((b) => b.id === d.bucketId)?.name ?? 'Choose a basket')} open={open === 'basket'} onToggle={toggle}>
+            <Row
+              id="basket"
+              label={investments.length ? 'Basket or investment' : 'Basket'}
+              value={investment ? investment.name : d.notPlanned || (borrowed && !d.bucketId) ? 'Not planned' : (baskets.find((b) => b.id === d.bucketId)?.name ?? (investments.length ? 'Choose one' : 'Choose a basket'))}
+              open={open === 'basket'}
+              onToggle={toggle}
+            >
               <ul role="menu" className={styles.choices}>
                 {baskets.map((b) => (
                   <Choice key={b.id} label={b.name} note={b.left > 0 ? `${fcfa(b.left)} left` : 'Nothing left this month'} chosen={!d.notPlanned && d.bucketId === b.id} onPick={() => pick(withBasket(d, b.id), 'item')} />
+                ))}
+                {investments.map((i) => (
+                  <Choice key={i.id} label={i.name} note={i.due ? `A return, ${fcfa(i.due.amount)} expected ${shortDay(i.due.date)}` : 'A return from this investment'} chosen={d.investmentId === i.id} onPick={() => pick(withInvestment(d, i))} />
                 ))}
                 <Choice label="Not planned" note={d.type === 'expense' ? 'Counts as unplanned spending' : 'Money you did not plan for'} chosen={d.notPlanned} onPick={() => pick(withBasket(d, null), 'category')} />
               </ul>
               {baskets.length === 0 && <p className={styles.choiceNote}>No baskets this month. Make one on the Baskets page, or choose Not planned.</p>}
             </Row>
+            {investment && (
+              <Row id="return" label="Return" value={d.investmentDue && investment.due ? `Due ${shortDay(investment.due.date)}` : 'An extra one'} open={open === 'return'} onToggle={toggle}>
+                <ul role="menu" className={styles.choices}>
+                  {investment.due && <Choice label={`Due ${shortDay(investment.due.date)}`} note={`${fcfa(investment.due.amount)} expected`} chosen={d.investmentDue === investment.due.key} onPick={() => pick({ ...d, investmentDue: investment.due!.key })} />}
+                  <Choice label="An extra one" note="Not one of the returns expected" chosen={!d.investmentDue} onPick={() => pick({ ...d, investmentDue: null })} />
+                </ul>
+              </Row>
+            )}
             {!d.notPlanned && d.bucketId && (
               <Row id="item" label="Item" value={item?.name ?? 'Choose an item'} open={open === 'item'} onToggle={toggle}>
                 <ul role="menu" className={styles.choices}>
@@ -168,7 +190,9 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
             <Row id={d.type === 'income' ? 'to' : 'from'} label={d.type === 'income' ? 'Into wallet' : 'From wallet'} value={walletName(d.type === 'income' ? d.toId : d.fromId)} open={open === (d.type === 'income' ? 'to' : 'from')} onToggle={toggle}>
               {walletList(d.type === 'income' ? 'toId' : 'fromId', usable, null)}
             </Row>
-            {d.notPlanned ? (
+            {investment ? (
+              <Row id="category" label="Category" value="Investment returns, set for you" open={false} onToggle={toggle} fixed />
+            ) : d.notPlanned ? (
               <Row id="category" label="Category" value={categoryName ?? (borrowed ? 'None' : 'Choose a category')} open={open === 'category'} onToggle={toggle}>
                 <ul role="menu" className={styles.choices}>
                   {categories.map((c) => (
@@ -180,7 +204,7 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
             ) : (
               <Row id="category" label="Category" value={item ? `${item.categoryName || 'None'}, set by the item` : 'Set by the item'} open={false} onToggle={toggle} fixed />
             )}
-            {d.type === 'income' && (
+            {d.type === 'income' && !investment && (
               <div className={styles.loan}>
                 <Switch label="Borrowed money" checked={d.borrowed} onChange={(on) => onChange({ ...d, borrowed: on, notPlanned: d.notPlanned || (on && !d.itemId) })} className={styles.loanSwitch} />
                 <AnimatePresence initial={false}>

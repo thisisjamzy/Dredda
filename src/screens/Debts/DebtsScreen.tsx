@@ -12,10 +12,10 @@ import { DebtDialog, ExpectedLoanDialog, LoanCameInDialog } from '@/src/features
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { AddFilter, FilterChips, SortControl, type FieldLook } from '@/src/features/SortAndFilter';
 import { DebtCard, DebtTable } from '@/src/widgets/DebtsOverview';
+import { recordStyles as styles } from '@/src/widgets/MoneyRecord';
 import { PageHead } from '@/src/widgets/PageHeader';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { Button, IconButton, PressButton } from '@/src/shared/ui';
-import styles from './Debts.module.css';
 
 const ICONS: Record<string, LucideIcon> = { side: Scale, who: UserRound, wallet: Wallet, next: CalendarClock, interest: Percent, state: CircleDot, left: HandCoins, name: Pencil };
 

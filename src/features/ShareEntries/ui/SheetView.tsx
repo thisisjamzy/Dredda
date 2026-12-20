@@ -39,7 +39,7 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
                 <tr>
                   <th scope="col">{s.title}</th>
                   {s.columns.map((c, i) => (
-                    <th key={c} scope="col" className={i !== (sheet.previewColumn ?? 0) ? styles.onPaper : undefined}>
+                    <th key={i} scope="col" className={i !== (sheet.previewColumn ?? 0) ? styles.onPaper : undefined}>
                       {c}
                     </th>
                   ))}

@@ -90,7 +90,13 @@ export function useLedgerLookups() {
  *  out of the figures, or the paired half of a transfer). */
 export function ledgerTxOf(t: FirestoreTransaction): LedgerTx | null {
   if (!countsInFigures(t) || t.pairedTransferId) return null;
-  return { ...t, date: recordedAt(t).date, bucketItem: t.bucketItem ?? null, fixed: Boolean(t.isDebtRepayment || t.isUnjustifiedAdjustment) };
+  return {
+    ...t,
+    date: recordedAt(t).date,
+    bucketItem: t.bucketItem ?? null,
+    fixed: Boolean(t.isDebtRepayment || t.isUnjustifiedAdjustment || t.linkedInvestmentId),
+    investment: t.linkedInvestmentId && t.investmentPart ? { id: t.linkedInvestmentId, part: t.investmentPart } : null,
+  };
 }
 
 export function ledgerTransferOf(t: FirestoreTransfer): LedgerTransfer {

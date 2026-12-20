@@ -5,10 +5,10 @@ import { createPortal } from 'react-dom';
 import { Download, Printer } from 'lucide-react';
 import type { MonthBudget } from '@/src/core/shared/budget/monthBudget';
 import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
-import type { AnalyticsCard, BasketFlow, DebtView, LedgerRow, LedgerWallet, PlanRow } from '@/src/entities/Money';
+import type { AnalyticsCard, BasketFlow, DebtView, InvestmentView, LedgerRow, LedgerWallet, PlanRow } from '@/src/entities/Money';
 import { Button, Dialog, Select, Switch } from '@/src/shared/ui';
 import { dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
-import { answersSheet, basketSheet, budgetSheet, chosenSheet, debtSheet, debtsSheet, fileName, periodSheet, receiptSheet, type BasketOptions, type BudgetOptions, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
+import { answersSheet, basketSheet, budgetSheet, chosenSheet, debtSheet, debtsSheet, fileName, investmentSheet, investmentsSheet, periodSheet, receiptSheet, type BasketOptions, type BudgetOptions, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
 import { sheetPdf } from '../model/pdf';
 import { SheetView } from './SheetView';
 import styles from './ShareEntries.module.css';
@@ -22,6 +22,8 @@ export type ShareWhat =
   /** The debts on the list, or one of them with its repayments. */
   | { kind: 'debts'; debts: DebtView[] }
   | { kind: 'debt'; debt: DebtView; walletName: (id: string | null) => string }
+  | { kind: 'investments'; investments: InvestmentView[] }
+  | { kind: 'investment'; investment: InvestmentView; walletName: (id: string | null) => string }
   /** The answers on Analytics, for the period shown. */
   | { kind: 'answers'; cards: AnalyticsCard[]; line: string }
   /** A whole month's budget; choosing another month asks for it. */
@@ -96,6 +98,8 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
     if (what.kind === 'answers') return answersSheet(what.cards, what.line, owner, now);
     if (what.kind === 'debts') return debtsSheet(what.debts, owner, now);
     if (what.kind === 'debt') return debtSheet(what.debt, what.walletName, owner, now);
+    if (what.kind === 'investments') return investmentsSheet(what.investments, owner, now);
+    if (what.kind === 'investment') return investmentSheet(what.investment, what.walletName, owner, now);
     if (what.kind === 'chosen') return chosenSheet(what.rows, owner, now, list);
     const [a, b] = periodRange(period, now);
     const rows = what.rows.filter((r) => r.date >= a && r.date <= b && (wallet === 'all' || r.walletIds.includes(wallet)));
@@ -148,8 +152,18 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
 
   const [a, b] = periodRange(period, now);
   const loading = what.kind === 'budget' && what.loading;
-  const debts = what.kind === 'debts' || what.kind === 'debt';
-  const toggles = debts || what.kind === 'answers'
+  // Debts and investments print as they are on the page, with nothing to choose.
+  const asIs =
+    what.kind === 'debts'
+      ? { label: 'Debts', value: `${what.debts.length} on your list now` }
+      : what.kind === 'debt'
+        ? { label: 'Debt', value: what.debt.name }
+        : what.kind === 'investments'
+          ? { label: 'Investments', value: `${what.investments.length} on your list now` }
+          : what.kind === 'investment'
+            ? { label: 'Investment', value: what.investment.name }
+            : null;
+  const toggles = asIs || what.kind === 'answers'
     ? null
     : what.kind === 'budget'
       ? (
@@ -190,7 +204,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} title={what.kind === 'budget' ? 'Share or print' : what.kind === 'debt' ? 'Export as PDF' : 'Print or share'} wide phone="page">
+      <Dialog open={open} onClose={onClose} title={what.kind === 'budget' ? 'Share or print' : what.kind === 'debt' || what.kind === 'investment' ? 'Export as PDF' : 'Print or share'} wide phone="page">
         <div className={styles.layout}>
           <div className={styles.form}>
             {what.kind === 'single' && (
@@ -236,10 +250,10 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
                 <span className={styles.staticBox}>{what.line}</span>
               </div>
             )}
-            {debts && (
+            {asIs && (
               <div className={styles.static}>
-                <span className={styles.label}>{what.kind === 'debt' ? 'Debt' : 'Debts'}</span>
-                <span className={styles.staticBox}>{what.kind === 'debt' ? what.debt.name : `${what.debts.length} on your list now`}</span>
+                <span className={styles.label}>{asIs.label}</span>
+                <span className={styles.staticBox}>{asIs.value}</span>
               </div>
             )}
             {toggles && (

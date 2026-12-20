@@ -268,3 +268,34 @@
     border-left: var(--border-thin) solid var(--color-border);
   }
 }
+
+/* "What is in it": under the card on a phone and a tablet, at the top of the
+   side column from 1024. */
+.partsWide {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  /* Hidden here, so the next section starts the column without a line. */
+  .sideStats > .partsWide + * {
+    padding: 0;
+    border: 0;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .partsSmall {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .partsSmall {
+    display: none;
+  }
+
+  .partsWide {
+    display: block;
+  }
+}

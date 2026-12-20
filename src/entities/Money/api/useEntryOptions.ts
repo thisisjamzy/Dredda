@@ -14,7 +14,9 @@ import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { monthOfDay, type EntryLookups } from '../model/entry';
 import { countsAsSavings } from '../model/wallets';
+import { investmentChoices } from '../model/investments';
 import { SAMPLE_ENTRY_LOOKUPS } from './sampleEntry';
+import { useInvestments } from './useInvestments';
 import { walletViewOf, type DreddaAccount } from './useWallets';
 
 /** Every choice New entry offers, for the month of the entry's date. */
@@ -26,6 +28,7 @@ export function useEntryOptions(day: string) {
   const { data: categories } = useCategories();
   const { data: settings } = useSettings();
   const { data: goals } = useFirestoreCollection<FirestoreGoal>(useMemo(() => (uid ? query(savingsGoalsRef(uid)) : null), [uid]));
+  const invest = useInvestments();
   const { data: debts } = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid), where('archivedAt', '==', null)) : null), [uid]));
 
   return useMemo((): { loading: boolean; look: EntryLookups; debtFor: (id: string) => RepaymentDebt | null; timeZone: string } => {
@@ -56,6 +59,7 @@ export function useEntryOptions(day: string) {
           })),
         categories: categories.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
         goals: goals.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name })),
+        investments: investmentChoices(invest.investments, invest.now),
         debts: owed.map((d) => ({ id: d.id, name: d.name, lender: d.lender ?? '', balance: toDisplay(ctx, d.currentBalance, d.currency), side: d.direction ?? ('owe' as const) })),
       },
       debtFor: (id) => {
@@ -63,5 +67,5 @@ export function useEntryOptions(day: string) {
         return d ? { id: d.id, name: d.name, debtType: d.debtType, principalAmount: d.principalAmount, paymentPlan: d.paymentPlan } : null;
       },
     };
-  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget.items, categories, goals, debts, settings]);
+  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget.items, categories, goals, debts, settings, invest.investments, invest.now]);
 }

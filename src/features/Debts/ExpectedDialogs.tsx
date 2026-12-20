@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { addExpectedLoan, AmountBox, amountOfEntry, dayKeyOf, loanCameIn, loanName, loanNotComing, removeExpectedLoan, shortDay, useWalletWriter, type DebtSource, Actions, type Done } from '@/src/entities/Money';
+import { addExpectedLoan, AmountBox, amountOfEntry, dayKeyOf, loanCameIn, loanName, loanNotComing, removeExpectedLoan, shortDay, useWalletWriter, type DebtSource, Actions, type Done, Note, toDate, WalletField, formStyles as styles } from '@/src/entities/Money';
 import { DateField, Dialog, PressButton, Segmented, TextField } from '@/src/shared/ui';
-import { Note, toDate, WalletField } from './fields';
-import styles from './Debts.module.css';
 
 type Wallets = { id: string; name: string; frozen: boolean }[];
 

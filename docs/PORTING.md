@@ -188,3 +188,15 @@ Left for later: expected returns from investments (not designed yet).
 - Trying a move saves nothing. "Keep it" uses `postponePayment` for each payment; if one fails, those before it go back.
 - The cushion is Dreda's `settings/planDraft.cushion`. With none set it is a month of must-have spending, as in Dreda.
 - Figures are month ends. When a month ends above zero but has days below it, the answer says so.
+
+## Investments (20 December 2026)
+
+- Dreda has no investments, so this is new. Each one is a record in `users/{uid}/investments/{id}`, Dredda's own collection beside Dreda's; nothing of Dreda's layout changes. `firestore.rules` has its block, which must be deployed to `dredda-2bcb5` before saving works.
+- The record holds only what the investment is and what it should pay: name, who runs it, dates, the expected returns (`plan`) and the days marked as missed. Every amount is an ordinary transaction with three new optional fields: `linkedInvestmentId`, `investmentPart` (`put_in`, `reinvested`, `return` or `closing`) and `investmentDue`, the expected day a return answers. Dreda ignores these fields. Totals are worked out from the transactions, so deleting a return in Transactions corrects the investment.
+- Money put in is an expense in the "Investments" category; returns and what comes back on closing are income in "Investment returns". Both categories are made the first time they are needed. Entries go through Dreda's `writeTransactionContribution` and `createTransactionWithAggregation`, so wallets and monthly figures stay right. An investment "already running" when it is added moves no money.
+- Deleting an investment removes only the record and its plan; its entries stay.
+- `src/entities/Money/model/investments.ts` works out what is still to recover, the expected returns, on-time counts, payback and the form notes; `model/walletParts.ts` works out what a wallet's money is made of (free money spent first, then returns, oldest first; savings stay). `test/moneyInvestments.test.ts` checks both against the design.
+- New entry: an income can be a return from an investment (link `/new?type=income&investment=id`). It takes the investment's category and answers its oldest expected return unless "An extra one" is chosen.
+- The forms and record pages of Debts and Investments share `entities/Money/ui/MoneyFields.tsx` and `widgets/MoneyRecord`.
+
+Not built yet: reminders (until Dredda sends them), and investments on Payments calendar, Home, Analytics and Forecast. Money put in counts as money out, as money lent does.

@@ -2,10 +2,8 @@
 
 import { useState } from 'react';
 import { Check, HandHeart, Scale, Trash2 } from 'lucide-react';
-import { amount, AmountBox, amountOfEntry, closeDebt, closeWays, fcfa, removeDebt, useWalletWriter, type CloseWay, type DebtView, Actions, type Done } from '@/src/entities/Money';
+import { amount, AmountBox, amountOfEntry, closeDebt, closeWays, fcfa, removeDebt, useWalletWriter, type CloseWay, type DebtView, Actions, type Done, WalletField, formStyles as styles } from '@/src/entities/Money';
 import { ConfirmDialog, Dialog, RadioCards } from '@/src/shared/ui';
-import { WalletField } from './fields';
-import styles from './Debts.module.css';
 
 const ICON = { full: Check, off: HandHeart, less: Scale };
 

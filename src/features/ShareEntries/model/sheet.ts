@@ -9,6 +9,7 @@ import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
 import { monthWord, type BasketFlow, type PlanRow } from '@/src/entities/Money/model/baskets';
 import { amount, plainWords, signed } from '@/src/entities/Money/model/format';
 import { debtFacts, firstLine, interestLines, nextWords, repaymentRows, type DebtView } from '@/src/entities/Money/model/debts';
+import { historyRows, investmentFacts, paybackLines, returnLines, returnWords, rowLine, startLine, type InvestmentView } from '@/src/entities/Money/model/investments';
 import { basketLabel, categoryLabel, ledgerTotals, listedAmount, type LedgerRow } from '@/src/entities/Money/model/ledger';
 import { clockTime, dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
 import type { AnalyticsCard } from '@/src/entities/Money/model/analytics';
@@ -251,6 +252,79 @@ export function debtsSheet(debts: DebtView[], owner: string, now: Date): BudgetS
     ],
     sections: [section('You owe', part('owe'), 'Borrowed'), section('Owed to you', part('owed'), 'Lent')].filter((x) => x.rows.length),
     unplanned: null,
+    previewColumn: 2,
+    footer: 'All amounts are in FCFA. Made with Dredda.',
+  };
+}
+
+/** The investments on the list, with what is put in, what came back and what is still to recover. */
+export function investmentsSheet(list: InvestmentView[], owner: string, now: Date): BudgetSheet {
+  const add = (of: (v: InvestmentView) => number) => amount(list.reduce((s, v) => s + of(v), 0));
+  return {
+    kind: 'budget',
+    title: 'Investments',
+    subtitle: `${owner ? `${owner}, ` : ''}${dayMonthYear(now)}`,
+    figures: [
+      { label: 'Put in', value: add((v) => v.putIn) },
+      { label: 'Returns so far', value: add((v) => v.returned) },
+      { label: 'Still to recover', value: add((v) => v.left) },
+    ],
+    sections: list.length
+      ? [
+          {
+            title: 'Investments',
+            columns: ['Put in', 'Came back', 'To recover'],
+            rows: list.flatMap((v) => [
+              { name: v.name, values: [amount(v.putIn), amount(v.returned), amount(v.left)] as [string, string, string], item: false },
+              { name: `${rowLine(v)}. ${plainWords(returnWords(v).short)}`, values: ['', '', ''] as [string, string, string], item: true },
+            ]),
+            total: [add((v) => v.putIn), add((v) => v.returned), add((v) => v.left)],
+          },
+        ]
+      : [],
+    unplanned: null,
+    previewColumn: 2,
+    footer: 'All amounts are in FCFA. Made with Dredda.',
+  };
+}
+
+/** One investment on paper: its story, what comes next, and its details. */
+export function investmentSheet(v: InvestmentView, walletName: (id: string | null) => string, owner: string, now: Date): BudgetSheet {
+  const first = startLine(v, walletName);
+  const rows = historyRows(v, walletName).reverse();
+  const isBack = (r: (typeof rows)[number]) => r.entry?.part === 'return' || r.entry?.part === 'closing';
+  const coming = v.due.slice(0, 12);
+  const sections: BudgetSection[] = [
+    {
+      title: 'History',
+      columns: ['Put in', 'Came back', 'Returns so far'],
+      rows: [
+        { name: `Put in, ${first.note}`, values: [plainWords(first.amount), '', ''], item: false },
+        ...rows.map((r) => ({ name: `${r.title}, ${r.note}`, values: [isBack(r) || r.missed ? '' : plainWords(r.amount), isBack(r) ? plainWords(r.amount).replace('+', '') : '', amount(r.soFar)] as [string, string, string], item: false })),
+      ],
+      total: [amount(v.putIn), amount(v.returned), amount(v.returned)],
+    },
+  ];
+  if (coming.length)
+    sections.push({
+      title: 'Coming up',
+      columns: ['', '', 'Expected'],
+      rows: coming.map((e) => ({ name: `${day(e.date)} ${e.date.getFullYear()}${e.capital ? ', your money back' : ''}${e.overdue ? ', overdue' : ''}`, values: ['', '', amount(e.amount)] as [string, string, string], item: false })),
+      total: ['', '', amount(coming.reduce((s, e) => s + e.amount, 0))],
+    });
+  return {
+    kind: 'budget',
+    title: v.name,
+    subtitle: `${owner ? `${owner}, ` : ''}${dayMonthYear(now)}`,
+    lead: v.open ? (v.runBy ? `Run by ${v.runBy}` : undefined) : returnWords(v).when,
+    figures: [
+      { label: 'Put in', value: amount(v.putIn) },
+      { label: 'Returns so far', value: amount(v.returned) },
+      v.open ? { label: 'Still to recover', value: amount(v.left) } : { label: v.profit < 0 ? 'Loss' : 'Profit', value: amount(Math.abs(v.profit)) },
+    ],
+    sections,
+    unplanned: null,
+    fields: [...investmentFacts(v, walletName), ...(v.open ? [{ label: 'Returns', value: plainWords(returnLines(v, walletName).title) }, { label: 'Payback', value: paybackLines(v).title }] : [])],
     previewColumn: 2,
     footer: 'All amounts are in FCFA. Made with Dredda.',
   };

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { amountOfEntry, balanceAfter, emptyEntry, entryFromLink, fcfa, fillLinkedItem, itemOf, saveEntry, SAVED_TITLE, useEntryOptions, useWalletWriter, type EntryDraft } from '@/src/entities/Money';
+import { amountOfEntry, balanceAfter, emptyEntry, entryFromLink, fcfa, fillLinkedInvestment, fillLinkedItem, itemOf, saveEntry, SAVED_TITLE, useEntryOptions, useWalletWriter, type EntryDraft } from '@/src/entities/Money';
 import { EntryForm, SavedDialog } from '@/src/features/NewEntry';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { IconButton } from '@/src/shared/ui';
@@ -32,6 +32,13 @@ function NewEntry({ preview }: { preview: boolean }) {
     setLinkFilled(true);
     if (filled) setDraft(filled);
   }
+  // The same for an investment's "record a return" link.
+  const [investmentFilled, setInvestmentFilled] = useState(false);
+  if (!investmentFilled && look.investments?.length) {
+    const filled = fillLinkedInvestment(draft, look);
+    setInvestmentFilled(true);
+    if (filled) setDraft(filled);
+  }
   const { run, busy, error, clearError } = useWalletWriter();
   const [saved, setSaved] = useState<{ title: string; lead: string } | null>(null);
 
@@ -42,7 +49,8 @@ function NewEntry({ preview }: { preview: boolean }) {
     const item = itemOf(draft, look.items);
     const after = balanceAfter(draft, look);
     const wallet = look.wallets.find((w) => w.id === after?.walletId);
-    const what = item ? ` for ${item.name}` : draft.note.trim() ? ` for ${draft.note.trim()}` : '';
+    const investment = look.investments?.find((i) => i.id === draft.investmentId);
+    const what = item ? ` for ${item.name}` : investment && draft.type === 'income' ? ` from ${investment.name}` : draft.note.trim() ? ` for ${draft.note.trim()}` : '';
     return `${amount}${what}.${wallet && after ? ` ${wallet.name} now has ${fcfa(after.balance)}.` : ''}`;
   }, [draft, look]);
 
