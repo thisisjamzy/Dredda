@@ -1,0 +1,110 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { motion } from 'motion/react';
+import { ChevronRight } from 'lucide-react';
+import { amount, monthWord, type BasketRow } from '@/src/entities/Money';
+import { spring } from '@/src/shared/motion/tokens';
+import { PressLink } from '@/src/shared/ui';
+import { BasketIcon } from './BasketIcon';
+import styles from './BasketsOverview.module.css';
+
+type Props = {
+  rows: BasketRow[];
+  /** Filtered to one month: that month's amount and dates instead of the two months and bars. */
+  month: string | null;
+  monthLines: Map<string, string>;
+  monthAmounts: Map<string, number>;
+  /** "Your baskets" with search, filter and New basket. */
+  tools: ReactNode;
+  chips: ReactNode;
+  empty: ReactNode;
+  footer?: ReactNode;
+};
+
+const figure = (n: number, flow: BasketRow['flow']) => (n > 0.5 ? `${flow === 'income' ? '+' : ''}${amount(n)}` : 'Nothing');
+
+/** Six small bars, one a month; the current month in colour. */
+function Bars({ row }: { row: BasketRow }) {
+  const top = Math.max(1, ...row.bars.map((b) => b.amount));
+  return (
+    <span className={styles.bars} aria-hidden>
+      {row.bars.map((b) =>
+        b.amount > 0.5 ? (
+          <span key={b.month} className={styles.barTrack}>
+            <motion.span
+              className={`${styles.bar} ${b.current ? (row.flow === 'expense' || row.flow === 'transfer' ? styles.barNow : styles.barNowDark) : ''}`}
+              initial={{ scaleY: 0 }}
+              animate={{ scaleY: Math.max(b.amount / top, 0.15) }}
+              transition={spring}
+            />
+          </span>
+        ) : (
+          <span key={b.month} className={styles.barTrack}>
+            <span className={styles.barNone} />
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
+/** Your baskets: name and how often, this month and next, and the next six months. */
+export function BasketTable({ rows, month, monthLines, monthAmounts, tools, chips, empty, footer }: Props) {
+  const range = rows[0]?.bars.length ? `${monthWord(rows[0].bars[0].month)} to ${monthWord(rows[0].bars[rows[0].bars.length - 1].month)}` : '';
+  return (
+    <section className={styles.list} aria-labelledby="your-baskets">
+      <div className={styles.listHead}>
+        <h2 id="your-baskets" className={styles.h2}>
+          Your baskets
+        </h2>
+        <div className={styles.tools}>{tools}</div>
+      </div>
+      {chips}
+      {rows.length === 0 ? (
+        empty
+      ) : (
+        <>
+          {!month && (
+            <div className={styles.columns} aria-hidden>
+              <span>Basket</span>
+              <span className={styles.num}>This month</span>
+              <span className={styles.num}>Next month</span>
+              <span>{range}</span>
+            </div>
+          )}
+          <ul className={styles.rows}>
+            {rows.map((r) => (
+              <li key={r.id}>
+                <PressLink href={`/baskets/${encodeURIComponent(r.id)}`} className={`${styles.row} ${month ? styles.rowMonth : ''}`}>
+                  <BasketIcon flow={r.flow} />
+                  <span className={styles.nameCell}>
+                    <span className={styles.name}>{r.name}</span>
+                    <span className={styles.line}>{month ? monthLines.get(r.id) : r.line}</span>
+                  </span>
+                  {month ? (
+                    <span className={`${styles.num} ${styles.strong}`}>{figure(monthAmounts.get(r.id) ?? 0, r.flow)}</span>
+                  ) : (
+                    <>
+                      <span className={`${styles.num} ${styles.strong} ${r.thisMonth > 0.5 ? '' : styles.mutedFigure}`}>
+                        {figure(r.thisMonth, 'expense')}
+                        <span className={styles.phoneWord}> this month</span>
+                      </span>
+                      <span className={`${styles.num} ${styles.next} ${r.nextMonth > 0.5 ? '' : styles.mutedFigure}`}>
+                        {figure(r.nextMonth, 'expense')}
+                        <span className={styles.phoneWord}> next month</span>
+                      </span>
+                      <Bars row={r} />
+                    </>
+                  )}
+                  <ChevronRight size={18} aria-hidden className={styles.chevron} />
+                </PressLink>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {footer}
+    </section>
+  );
+}

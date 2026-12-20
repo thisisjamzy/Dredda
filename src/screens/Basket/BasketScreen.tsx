@@ -1,0 +1,163 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, CalendarDays, Check, ChevronLeft, MoreHorizontal, Pencil, Plus, Share2, Tag, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
+import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
+import { filterCount } from '@/src/core/shared/listQuery/engine';
+import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
+import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, useBaskets, type BasketPlan } from '@/src/entities/Money';
+import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
+import { BasketCard, BasketItems, BasketStats } from '@/src/widgets/BasketDetail';
+import { AnchoredMenu, IconButton, PressButton, PressLink } from '@/src/shared/ui';
+import styles from './Basket.module.css';
+
+const ICONS: Record<string, LucideIcon> = { status: Check, category: Tag, wallet: Wallet, amount: BarChart3, name: Pencil };
+const ITEM_DEFAULTS = { filters: [], advanced: null, sorts: [], search: '' };
+
+/** Inside a basket (design page Baskets, section 2): the whole basket on its
+ *  card, its figures, and its items. The month and the filters live in the
+ *  three-dot menu and by Items. */
+export function BasketScreen({ id }: { id: string }) {
+  const data = useBaskets();
+  const plan = data.plans.find((p) => p.id === id) ?? null;
+  if (data.loading) return <div className={`container ${styles.page}`} aria-label="Loading the basket" />;
+  if (!plan)
+    return (
+      <div className={`container ${styles.page}`}>
+        <h1 className={styles.h1}>Basket not found</h1>
+        <p className={styles.muted}>It may have been deleted.</p>
+        <PressLink href="/baskets" className={styles.link}>
+          Back to Baskets
+        </PressLink>
+      </div>
+    );
+  return <Basket plan={plan} data={data} />;
+}
+
+/** One row of the basket menu: an icon, what it does, and a short note. */
+function MenuItem({ icon: Icon, title, note, onClick }: { icon: LucideIcon; title: string; note: string; onClick: () => void }) {
+  return (
+    <PressButton role="menuitem" className={styles.menuItem} onClick={onClick}>
+      <Icon size={18} aria-hidden className={styles.red} />
+      <span className={styles.menuText}>
+        <span>{title}</span>
+        <span className={styles.menuNote}>{note}</span>
+      </span>
+    </PressButton>
+  );
+}
+
+type MenuView = 'main' | 'months' | null;
+
+function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useBaskets> }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { now, wallets, categoryName } = data;
+  const current = monthKeyOf(now);
+  const asked = params.get('month');
+  const month = asked && /^\d{4}-\d{2}$/.test(asked) ? asked : current;
+  const view = useMemo(() => basketPage(plan, month, now, wallets), [plan, month, now, wallets]);
+  const [menu, setMenu] = useState<MenuView>(null);
+  const walletName = (wid: string | null) => wallets.find((w) => w.id === wid)?.name ?? '';
+
+  const fields = useMemo(() => basketItemFields(view.rows, categoryName, walletName), [view.rows, categoryName, wallets]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useListQuery({ listId: BASKET_ITEMS_LIST_ID, fields, defaults: ITEM_DEFAULTS });
+  const shown = useQueried(view.rows, fields, list.query);
+  const filtered = filterCount(list.query) > 0;
+  const look: FieldLook = { icons: ICONS, now, money: amount };
+
+  const chooseMonth = (m: string) => {
+    setMenu(null);
+    router.replace(m === current ? `/baskets/${encodeURIComponent(plan.id)}` : `/baskets/${encodeURIComponent(plan.id)}?month=${m}`, { scroll: false });
+  };
+
+  return (
+    <div className={`container ${styles.page}`}>
+      <header className={styles.header}>
+        <PressLink href="/baskets" className={styles.back} aria-label="Back to Baskets">
+          <ArrowLeft size={20} aria-hidden />
+        </PressLink>
+        <div className={styles.titles}>
+          <div className={styles.titleRow}>
+            <h1 className={styles.h1}>{view.title}</h1>
+            <div className={styles.anchor}>
+              <IconButton icon={MoreHorizontal} label="Basket menu" aria-haspopup="menu" aria-expanded={menu !== null} onClick={() => setMenu((m) => (m ? null : 'main'))} />
+              <AnchoredMenu open={menu !== null} onClose={() => setMenu(null)} label={menu === 'months' ? 'Choose a month' : 'Basket menu'} className={styles.menu}>
+                {menu === 'months' ? (
+                  <>
+                    <PressButton className={styles.menuBack} onClick={() => setMenu('main')}>
+                      <ChevronLeft size={18} aria-hidden />
+                      See one month
+                    </PressButton>
+                    {view.months.map((m) => (
+                      <PressButton key={m.month} role="menuitemradio" aria-checked={m.month === month} className={`${styles.menuItem} ${m.month === month ? styles.menuOn : ''}`} onClick={() => chooseMonth(m.month)}>
+                        <span className={styles.menuText}>
+                          <span>{m.label}</span>
+                          <span className={styles.menuNote}>{m.note}</span>
+                        </span>
+                        {m.month === month && <Check size={18} aria-hidden className={styles.red} />}
+                      </PressButton>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <MenuItem icon={Pencil} title="Edit basket" note="Name, wallet, dates, or delete it" onClick={() => setMenu(null)} />
+                    {!view.wholeBasket && view.months.length > 0 && <MenuItem icon={CalendarDays} title="See one month" note="Items and totals for one month" onClick={() => setMenu('months')} />}
+                    <MenuItem icon={Share2} title="Share or print" note="A receipt you can send or save" onClick={() => setMenu(null)} />
+                  </>
+                )}
+              </AnchoredMenu>
+            </div>
+          </div>
+          <p className={styles.line}>
+            {view.line}
+            {!view.wholeBasket && month !== current && <span className={styles.monthTag}>, showing {view.months.find((m) => m.month === month)?.label ?? month}</span>}
+          </p>
+        </div>
+      </header>
+
+      <div className={styles.top}>
+        <BasketCard card={view.card} />
+        <BasketStats stats={view.stats} />
+      </div>
+
+      <div className={styles.gap} aria-hidden />
+
+      <BasketItems
+        rows={shown}
+        flow={plan.flow}
+        wholeBasket={view.wholeBasket}
+        categoryName={categoryName}
+        walletName={walletName}
+        actionHref={(r) => (month > current ? null : basketActionHref(plan, r, now))}
+        tools={
+          <>
+            {view.rows.length > 0 && <AddFilter list={list} look={look} as="icon" />}
+            <IconButton icon={Plus} label="Add an item" tone="accent" />
+          </>
+        }
+        empty={
+          filtered ? (
+            <p className={styles.muted}>
+              No items match these filters.{' '}
+              <PressButton className={styles.link} onClick={list.clearFilters}>
+                Clear them
+              </PressButton>
+            </p>
+          ) : (
+            <p className={styles.muted}>Nothing in this basket{view.wholeBasket ? '' : ' this month'} yet. Add an item with the plus.</p>
+          )
+        }
+      />
+      {filtered && (
+        <div className={styles.chips}>
+          <FilterChips list={list} look={look} />
+          <PressButton className={styles.clear} onClick={list.clearFilters}>
+            Clear
+          </PressButton>
+        </div>
+      )}
+    </div>
+  );
+}

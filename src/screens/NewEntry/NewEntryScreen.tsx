@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { amountOfEntry, balanceAfter, emptyEntry, entryFromLink, fcfa, itemOf, saveEntry, SAVED_TITLE, useEntryOptions, useWalletWriter, type EntryDraft } from '@/src/entities/Money';
+import { amountOfEntry, balanceAfter, emptyEntry, entryFromLink, fcfa, fillLinkedItem, itemOf, saveEntry, SAVED_TITLE, useEntryOptions, useWalletWriter, type EntryDraft } from '@/src/entities/Money';
 import { EntryForm, SavedDialog } from '@/src/features/NewEntry';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { IconButton } from '@/src/shared/ui';
@@ -24,6 +24,14 @@ function NewEntry({ preview }: { preview: boolean }) {
   const [now] = useState(() => (preview ? new Date(2026, 11, 15, 9, 12) : new Date()));
   const [draft, setDraft] = useState<EntryDraft>(() => entryFromLink(params, now));
   const { look, debtFor, timeZone } = useEntryOptions(draft.day);
+  // A basket item's Pay link names the item; fill in its category and
+  // wallet once the choices arrive (during render, once).
+  const [linkFilled, setLinkFilled] = useState(false);
+  if (!linkFilled && look.items.length) {
+    const filled = fillLinkedItem(draft, look.items);
+    setLinkFilled(true);
+    if (filled) setDraft(filled);
+  }
   const { run, busy, error, clearError } = useWalletWriter();
   const [saved, setSaved] = useState<{ title: string; lead: string } | null>(null);
 

@@ -289,5 +289,16 @@ export function entryFromLink(params: { get: (k: string) => string | null }, now
     amount,
     fromId: params.get('from') ?? (type !== 'income' ? wallet : null),
     toId: params.get('to') ?? (type === 'income' ? wallet : null),
+    // A basket item's Pay button: the item is filled in once the choices load (fillLinkedItem).
+    bucketId: params.get('basket') ?? d.bucketId,
+    itemId: params.get('item') ?? d.itemId,
   };
+}
+
+/** A draft from a basket item's link, once its item is known: the item's category and wallet, the link's amount. */
+export function fillLinkedItem(d: EntryDraft, items: EntryItem[]): EntryDraft | null {
+  if (!d.itemId || d.categoryId) return null;
+  const item = items.find((i) => i.itemId === d.itemId && (!d.bucketId || i.bucketId === d.bucketId));
+  if (!item) return null;
+  return withItem(d, item);
 }

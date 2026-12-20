@@ -108,7 +108,7 @@ function FilterChip<T>({ list, look, ruleId }: { list: ListControl<T>; look: Fie
 }
 
 /** The title row's search: a button that opens a search box in its place. */
-export function SearchControl<T>({ list }: { list: ListControl<T> }) {
+export function SearchControl<T>({ list, label = 'Search transactions' }: { list: ListControl<T>; label?: string }) {
   const [open, setOpen] = useState(() => list.query.search !== '');
   if (!open) return <IconButton icon={Search} label="Search" onClick={() => setOpen(true)} />;
   return (
@@ -118,7 +118,7 @@ export function SearchControl<T>({ list }: { list: ListControl<T> }) {
         className={styles.searchInput}
         type="search"
         placeholder="Search"
-        aria-label="Search transactions"
+        aria-label={label}
         // Opened by the person on purpose, so it takes the cursor.
         autoFocus
         value={list.query.search}

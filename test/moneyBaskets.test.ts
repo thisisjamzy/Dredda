@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { basketActionHref, basketLine, basketPage, basketsOverview, buildBasketPlans, monthLine, monthsFrom, onlyMonth, orderRows } from '../src/entities/Money/model/baskets';
+import { fillLinkedItem, emptyEntry, entryFromLink } from '../src/entities/Money/model/entry';
+import { SAMPLE_BASKETS, SAMPLE_BASKET_ITEMS, SAMPLE_BASKET_PAYMENTS } from '../src/entities/Money/api/sampleBaskets';
+
+const now = new Date(2026, 11, 15, 10);
+const plans = buildBasketPlans({ buckets: SAMPLE_BASKETS, itemsByBucket: SAMPLE_BASKET_ITEMS, payments: SAMPLE_BASKET_PAYMENTS, months: monthsFrom('2025-12', 25), toDisplay: (n) => n });
+const plan = (id: string) => plans.find((p) => p.id === id)!;
+const wallets = [
+  { id: 'mtn', name: 'MTN Mobile Money', shortName: 'MTN', blocked: false },
+  { id: 'everyday', name: 'Everyday', shortName: 'EVD', blocked: false },
+  { id: 'rainy', name: 'Rainy day', shortName: 'RNY', blocked: true },
+  { id: 'cash', name: 'Cash bag', shortName: 'CSH', blocked: false },
+];
+
+test('the Baskets summary adds up the design figures', () => {
+  const o = basketsOverview(plans, now);
+  assert.equal(o.count, 11);
+  assert.deepEqual(o.regular, { spending: 294000, income: 400000, savings: 50000 });
+  assert.equal(o.ahead?.total, 245000);
+  assert.equal(o.ahead?.text, 'Holiday trip in January, car insurance in May');
+  assert.equal(o.chart[0].total, 294000);
+  assert.equal(o.chart[0].current, true);
+});
+
+test('each basket says how often it applies', () => {
+  assert.equal(basketLine(plan('bills')), 'Every month');
+  assert.equal(basketLine(plan('onetime')), 'Month by month');
+  assert.equal(basketLine(plan('holiday')), 'One time, by 20 Jan');
+  assert.equal(basketLine(plan('car')), 'Once a year');
+  assert.equal(basketLine(plan('roof')), '188\u202f000 of 500\u202f000 saved');
+  assert.equal(basketLine(plan('shop')), 'Every week, bit by bit');
+  assert.equal(basketLine(plan('salary')), 'Every month, all at once');
+});
+
+test('Monthly bills in December: 44 000 left, unpaid by date then paid, latest first', () => {
+  const v = basketPage(plan('bills'), '2026-12', now, wallets);
+  assert.equal(v.card.figure, 44000);
+  assert.equal(v.card.sub, '4 items to go');
+  assert.deepEqual(
+    v.rows.map((r) => r.name),
+    ['Electricity', 'Internet', 'Water', 'TV subscription', 'Phone data', 'Cooking gas', 'Rent'],
+  );
+  assert.equal(v.stats.find((s) => s.label === 'Next')?.note, 'Electricity, 18 Dec');
+  assert.equal(v.stats.find((s) => s.label === 'Paid from')?.value, 'MTN');
+  assert.equal(v.months[0].note, 'Next month, 132\u202f000 to pay');
+});
+
+test('a weekly income has a row a week, filled in date order', () => {
+  const v = basketPage(plan('shop'), '2026-12', now, wallets);
+  assert.equal(v.card.tone, 'dark');
+  assert.equal(v.card.figure, 90000);
+  assert.deepEqual(
+    v.rows.map((r) => `${r.name}:${r.done}`),
+    ['Shop sales, week 3:false', 'Shop sales, week 4:false', 'Shop sales, week 2:true', 'Shop sales, week 1:true'],
+  );
+  assert.equal(v.rows[2].paidOn?.getDate(), 14);
+});
+
+test('a one-time basket shows the whole basket, not a month', () => {
+  const v = basketPage(plan('holiday'), '2026-12', now, wallets);
+  assert.equal(v.wholeBasket, true);
+  assert.equal(v.card.figure, 185000);
+  assert.equal(v.rows.length, 5);
+  assert.equal(v.card.sub, '6 weeks to go');
+});
+
+test('savings: saved so far against the goal, with its off-plan first save', () => {
+  const v = basketPage(plan('roof'), '2026-12', now, wallets);
+  assert.equal(v.card.figure, 188000);
+  assert.equal(v.stats[0].value, '312\u202f000');
+  assert.equal(v.stats.find((s) => s.label === 'Kept in')?.note, 'Blocked');
+});
+
+test('a month line for the month filter', () => {
+  assert.equal(monthLine(plan('holiday'), '2027-01'), '5 items, 4 to 20 January');
+  assert.equal(monthLine(plan('shop'), '2027-01'), 'Every Monday');
+  assert.equal(monthLine(plan('tenant'), '2027-01'), 'Expected 5 January');
+  assert.equal(onlyMonth({ filters: [{ id: 'a', kind: 'rule', field: 'month', op: 'is', value: ['2027-01'] }], advanced: null, sorts: [], search: '' }), '2027-01');
+});
+
+test('Pay opens New entry with the item; nothing for paid or next-month rows', () => {
+  const v = basketPage(plan('bills'), '2026-12', now, wallets);
+  assert.equal(basketActionHref(plan('bills'), v.rows[0], now), '/new?type=expense&basket=bills&item=elec&wallet=mtn&amount=12000');
+  assert.equal(basketActionHref(plan('bills'), v.rows[6], now), null);
+  const jan = basketPage(plan('holiday'), '2026-12', now, wallets);
+  assert.equal(basketActionHref(plan('holiday'), jan.rows[0], now), null);
+  const roof = basketPage(plan('roof'), '2026-12', now, wallets);
+  assert.equal(basketActionHref(plan('roof'), roof.rows[0], now), '/new?type=savings&from=everyday&to=rainy&amount=25000');
+});
+
+test('orderRows keeps rows with no date last among the unpaid', () => {
+  const r = (key: string, due: Date | null, done = false) => ({ key, itemId: key, name: key, categoryId: null, walletId: null, toWalletId: null, due, amount: 1, paid: done ? 1 : 0, paidOn: done ? due : null, done });
+  assert.deepEqual(
+    orderRows([r('a', null), r('b', new Date(2026, 11, 3)), r('c', new Date(2026, 11, 1), true)]).map((x) => x.key),
+    ['b', 'a', 'c'],
+  );
+});
+
+test('a Pay link fills the item once the choices arrive', () => {
+  const d = entryFromLink(new URLSearchParams('type=expense&basket=bills&item=elec&amount=12000'), now);
+  assert.equal(d.itemId, 'elec');
+  const item = { key: 'elec@2026-12', itemId: 'elec', bucketId: 'bills', bucketName: 'Monthly bills', name: 'Electricity', type: 'Expense' as const, categoryId: 'cat-bills', categoryName: 'Bills', left: 12000, accountId: 'mtn' };
+  const filled = fillLinkedItem(d, [item]);
+  assert.equal(filled?.categoryId, 'cat-bills');
+  assert.equal(filled?.fromId, 'mtn');
+  assert.equal(filled?.amount, '12000');
+  assert.equal(fillLinkedItem(emptyEntry(now, 'expense'), [item]), null);
+});
