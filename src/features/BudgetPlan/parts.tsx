@@ -1,9 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { amount as group, typedAmount } from '@/src/entities/Money';
-import { Button } from '@/src/shared/ui';
 import styles from './BudgetPlan.module.css';
 
 /** A name and a note, with an amount to type on the right. */
@@ -33,40 +31,4 @@ export function AmountRow({ icon: Icon, name, note, value, onChange, lit = false
   );
 }
 
-/** Lines that add up, the last one strong. */
-export function Sums({ lines }: { lines: [label: string, value: number][] }) {
-  return (
-    <dl className={styles.sums}>
-      {lines.map(([label, value], i) => (
-        <div key={label} className={i === lines.length - 1 ? styles.strong : undefined}>
-          <dt>{label}</dt>
-          <dd>{group(value)}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** What went wrong, then Cancel and the action. */
-export function Actions({ onCancel, onSave, busy, error, disabled = false, children }: { onCancel: () => void; onSave: () => void; busy: boolean; error: string | null; disabled?: boolean; children: ReactNode }) {
-  return (
-    <>
-      {error && (
-        <p className={styles.problem} role="alert">
-          {error}
-        </p>
-      )}
-      <div className={styles.actions}>
-        <Button variant="secondary" onClick={onCancel} disabled={busy}>
-          Cancel
-        </Button>
-        <Button onClick={onSave} loading={busy} disabled={disabled}>
-          {children}
-        </Button>
-      </div>
-    </>
-  );
-}
-
-/** What was done, and how to take it back (nothing to take back in the preview). */
-export type Done = (message: string, undo?: (uid: string) => Promise<void>) => void;
+export { Actions, Sums, type Done } from '@/src/entities/Money';

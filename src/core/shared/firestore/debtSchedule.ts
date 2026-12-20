@@ -56,7 +56,9 @@ export function scheduledLikeOf(list: FirestoreScheduledRepayment[] | undefined)
 }
 
 /** A record-only debt paid from nowhere is tracked on the debt only. */
-export function hasBudgetLine(debt: Pick<DebtDoc, 'debtType'>, paidFrom: DebtPaidFrom | null): boolean {
+export function hasBudgetLine(debt: Pick<DebtDoc, 'debtType' | 'direction'>, paidFrom: DebtPaidFrom | null): boolean {
+  // Money coming back to you is not an expense to plan for.
+  if (debt.direction === 'owed') return false;
   return debt.debtType === 'cash' || Boolean(paidFrom);
 }
 
@@ -105,7 +107,7 @@ function writeLines(
     tx.set(bucketRef(uid, REPAYMENTS_BASKET_ID), {
       ref: stampRef(tx, uid, 'basket', bucketRef(uid, REPAYMENTS_BASKET_ID)),
       name: 'Debt repayments',
-      description: 'Scheduled repayments of your debts. Dreda keeps this basket up to date from each debt.',
+      description: 'Scheduled repayments of your debts. Dredda keeps this basket up to date from each debt.',
       totalAmount: 0,
       lineItemCount: 0,
       completedLineItemCount: 0,
@@ -287,7 +289,7 @@ export async function syncScheduledLines(uid: string, debtId: string): Promise<v
 async function recordScheduledLineWrite(
   uid: string,
   line: { bucketId: string; itemId: string; month: string },
-  payment: { amount: number; accountId: string | null; date: Date },
+  payment: { amount: number; accountId: string | null; date: Date; notes?: string },
   ctx: CurrencyContext
 ): Promise<{ repaymentId: string; transactionId: string | null }> {
   const item = (await getDoc(bucketLineItemRef(uid, line.bucketId, line.itemId))).data();
@@ -301,7 +303,7 @@ async function recordScheduledLineWrite(
     {
       amount: payment.amount,
       date: payment.date,
-      notes: item.description ?? '',
+      notes: payment.notes ?? item.description ?? '',
       method: 'planned',
       accountId: payment.accountId,
       categoryId: REPAYMENTS_CATEGORY_ID,

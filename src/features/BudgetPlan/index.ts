@@ -7,5 +7,4 @@ export { ChangeMonthDialog } from './ChangeMonthDialog';
 export { CloseBasketDialog } from './CloseBasketDialog';
 export { RecordMoveDialog } from './RecordMoveDialog';
 export { OtherWayDialog } from './OtherWayDialog';
-export { useDone } from './useDone';
-export type { Done } from './parts';
+export { useDone, type Done } from '@/src/entities/Money';

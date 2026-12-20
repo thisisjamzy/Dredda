@@ -24,7 +24,7 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
       ) : sheet.kind === 'budget' ? (
         <>
           <p className={styles.paperTitle}>{sheet.title}</p>
-          <p className={styles.paperSub}>{sheet.subtitle}</p>
+          <p className={styles.paperSub}>{sheet.lead ? `${sheet.lead}. ${sheet.subtitle}` : sheet.subtitle}</p>
           <dl className={`${styles.paperFigures} ${styles.onPaper}`}>
             {sheet.figures.map((f) => (
               <div key={f.label}>
@@ -39,7 +39,7 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
                 <tr>
                   <th scope="col">{s.title}</th>
                   {s.columns.map((c, i) => (
-                    <th key={c} scope="col" className={i > 0 ? styles.onPaper : undefined}>
+                    <th key={c} scope="col" className={i !== (sheet.previewColumn ?? 0) ? styles.onPaper : undefined}>
                       {c}
                     </th>
                   ))}
@@ -50,7 +50,7 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
                   <tr key={n} className={r.item ? styles.budgetItem : undefined}>
                     <td>{r.name}</td>
                     {r.values.map((v, i) => (
-                      <td key={i} className={i > 0 ? styles.onPaper : undefined}>
+                      <td key={i} className={i !== (sheet.previewColumn ?? 0) ? styles.onPaper : undefined}>
                         {v}
                       </td>
                     ))}
@@ -59,9 +59,9 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
               </tbody>
               <tfoot>
                 <tr>
-                  <td>Total</td>
+                  <td>{s.totalLabel ?? 'Total'}</td>
                   {s.total.map((v, i) => (
-                    <td key={i} className={i > 0 ? styles.onPaper : undefined}>
+                    <td key={i} className={i !== (sheet.previewColumn ?? 0) ? styles.onPaper : undefined}>
                       {v}
                     </td>
                   ))}
@@ -74,6 +74,16 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
               <span>Spent without a plan</span>
               <span>{sheet.unplanned}</span>
             </p>
+          )}
+          {sheet.fields && (
+            <dl className={styles.paperFields}>
+              {sheet.fields.map((f) => (
+                <div key={f.label}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
           )}
           <p className={styles.paperFoot}>{sheet.footer}</p>
         </>

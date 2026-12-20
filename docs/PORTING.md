@@ -128,3 +128,24 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - **Budget sheet.** Share, print and PDF use the same sheet as Transactions, with a `budget` kind.
 - Tested in `test/moneyBudgetPlan.test.ts` (the sums, not the writes).
 - **Left for later:** "Remind me" in an item's menu, until Dredda can send reminders.
+
+## Debts (design page Debts)
+
+Routes `/debts` and `/debts/[id]`. The sums are Dreda's (`viewmodels/debtInterest.ts`, `viewmodels/debtSchedule.ts`); `src/entities/Money/model/debts.ts` turns them into the page's words, and `api/debtWrites.ts` calls Dreda's writes. Tested in `test/moneyDebts.test.ts` and `test/debtWalletEffect.test.ts`.
+
+Also ported: `firestore/funding.ts` and `firestore/plannedDebt.ts` (loans you expect).
+
+Changed in the core, with the fields and the layout kept as they were:
+
+- **Money lent** (`direction: 'owed'`) is money out when it is lent and other income when it comes back. Dreda wrote it as a loan received.
+- **Dated repayments stay** when the regular plan is changed, skipped or removed. Dreda dropped them.
+- **Moving the next payment** takes the place of the plan's own next date. Before, the old date came back after the moved one.
+- **Deleting a debt with repayments** is allowed: its entries stay as ordinary transactions. Dreda refused. A debt with no repayments still takes its borrowing entry with it, as in Dreda, and the dialog says so.
+
+Decisions:
+
+- "Repay by" is a dated repayment of everything left, so it is the same data Dreda already reads.
+- A plan is a fixed amount each time. "20 000 a month, plus interest" has no field to live in, so the sample loan uses dated repayments.
+- Closing or deleting a debt, or paying the last of it, removes its dated repayments that are not paid yet, with their budget lines. Undo after closing or paying puts them back.
+
+Left for later: reminders ("Remind me"), and choosing what an expected loan will pay for.

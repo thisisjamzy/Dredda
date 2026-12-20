@@ -24,7 +24,7 @@ import { debtActivityRef, debtRef, repaymentsRef, transactionsRef } from './refs
 import { fromStored, toStored } from './storedDates';
 import type { CurrencyContext } from './currency';
 import type { DebtPaidFrom, DebtPriority, FirestoreDebt, FirestoreDebtInterest, FirestoreDebtPaymentPlan, FirestoreRepayment } from './types';
-import { storedInterest, syncDebtInterest, type DebtInterestInput } from './aggregation';
+import { addInterval, storedInterest, syncDebtInterest, type DebtInterestInput } from './aggregation';
 import { debtFigures, interestTermsOf } from '@/src/core/shared/debt/interest';
 import type { WalletChange } from '@/src/core/shared/debt/walletEffect';
 import {
@@ -115,9 +115,10 @@ export async function updateDebtInterest(uid: string, debtId: string, input: Deb
   await syncDebtInterest(uid, debtId);
 }
 
-export async function deleteDebt(uid: string, debtId: string, ctx: CurrencyContext): Promise<void> {
+/** `keepTransactions`: a debt with repayments can go too; its entries stay, untied (Dredda's Delete debt). */
+export async function deleteDebt(uid: string, debtId: string, ctx: CurrencyContext, keepTransactions = false): Promise<void> {
   const activity = await getDocs(debtActivityRef(uid, debtId));
-  await runDeleteDebt(debtLedgerStore(uid), { debtId, ctx, now: new Date(), uid, activityIds: activity.docs.map((d) => d.id) });
+  await runDeleteDebt(debtLedgerStore(uid), { debtId, ctx, now: new Date(), uid, activityIds: activity.docs.map((d) => d.id), keepTransactions });
 }
 
 /** Adds an activity entry inside a write that's already running. */
@@ -200,14 +201,20 @@ export async function updateDebtPlan(
     const debt = snap.data() as Omit<FirestoreDebt, 'id'> | undefined;
     if (!debt) throw new Error('This debt no longer exists.');
     const current = debt.paymentPlan.type === 'recurring' ? debt.paymentPlan.recurring : undefined;
+    // Dated repayments are not part of the repeating plan: they stay.
+    const kept = debt.paymentPlan.scheduled ? { scheduled: debt.paymentPlan.scheduled } : {};
     let next: FirestoreDebtPaymentPlan;
     let title: string;
     if (scope === 'next' && current && input) {
-      next = { type: 'recurring', recurring: { ...current, nextOverride: { amount: input.amount, date: Timestamp.fromDate(input.firstPayment) } } };
+      // The moved payment takes the place of the plan's next one, so the plan
+      // carries on from the date after it (Dredda). Already moved: it did.
+      const after = current.nextOverride ? current.nextPaymentDate : Timestamp.fromDate(addInterval(current.nextPaymentDate.toDate(), current.interval));
+      next = { ...kept, type: 'recurring', recurring: { ...current, nextPaymentDate: after, nextOverride: { amount: input.amount, date: Timestamp.fromDate(input.firstPayment) } } };
       title = 'Next payment changed';
     } else {
       next = input
         ? {
+            ...kept,
             type: 'recurring',
             recurring: {
               amount: input.amount,
@@ -219,7 +226,7 @@ export async function updateDebtPlan(
               nextOverride: null,
             },
           }
-        : { type: 'none' };
+        : { ...kept, type: 'none' };
       title = input ? (current ? 'Payment plan changed' : 'Payment plan set') : 'Payment plan removed';
     }
     tx.update(debtRef(uid, debtId), { paymentPlan: next, updatedAt: serverTimestamp() });
@@ -304,7 +311,7 @@ export async function skipNextPayment(uid: string, debtId: string): Promise<{ ne
     const skipped = current.nextOverride ? current.nextOverride.date.toDate() : current.nextPaymentDate.toDate();
     const next = addInterval(current.nextPaymentDate.toDate(), current.interval);
     tx.update(debtRef(uid, debtId), {
-      paymentPlan: { type: 'recurring', recurring: { ...current, nextPaymentDate: Timestamp.fromDate(next), nextOverride: null } },
+      paymentPlan: { ...debt.paymentPlan, recurring: { ...current, nextPaymentDate: Timestamp.fromDate(next), nextOverride: null } },
       updatedAt: serverTimestamp(),
     });
     const day = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -323,7 +330,7 @@ export async function restoreNextPayment(uid: string, debtId: string, before: { 
     const debt = snap.data() as Omit<FirestoreDebt, 'id'> | undefined;
     const current = debt?.paymentPlan.type === 'recurring' ? debt.paymentPlan.recurring : undefined;
     if (!debt || !current) throw new Error('The repeating payment has changed since.');
-    tx.update(debtRef(uid, debtId), { paymentPlan: { type: 'recurring', recurring: { ...current, ...before } }, updatedAt: serverTimestamp() });
+    tx.update(debtRef(uid, debtId), { paymentPlan: { ...debt.paymentPlan, recurring: { ...current, ...before } }, updatedAt: serverTimestamp() });
     writeDebtActivity(tx, uid, debtId, { kind: 'plan', title: 'Skip undone' });
   });
   await (await import('./debtSchedule')).syncScheduledLines(uid, debtId).catch(() => undefined);

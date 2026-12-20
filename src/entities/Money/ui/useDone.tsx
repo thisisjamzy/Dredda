@@ -1,14 +1,16 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { useWalletWriter } from '@/src/entities/Money';
 import { Toast } from '@/src/shared/ui';
-import type { Done } from './parts';
+import { useWalletWriter } from '../api/useWalletWriter';
+import type { DebtMessage } from '../model/lastDelete';
+import type { Done } from './FormParts';
 
-/** The message after something is saved, with Undo when it can be taken back. */
-export function useDone(): { done: Done; toast: React.ReactNode } {
+/** The message after something is saved, with Undo when it can be taken back.
+ *  `first` gives one handed over from the page before this one. */
+export function useDone(first?: () => DebtMessage | null): { done: Done; toast: React.ReactNode } {
   const { run, preview } = useWalletWriter();
-  const [last, setLast] = useState<{ message: string; undo?: (uid: string) => Promise<void> } | null>(null);
+  const [last, setLast] = useState<DebtMessage | null>(() => first?.() ?? null);
   const done = useCallback<Done>((message, undo) => setLast({ message: preview ? `${message}. The preview keeps nothing.` : message, undo: preview ? undefined : undo }), [preview]);
   const undo = last?.undo;
   const toast = (

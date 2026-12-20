@@ -1,6 +1,7 @@
 // The design's sample choices for New entry (?preview, development only).
 
 import type { EntryItem, EntryLookups } from '../model/entry';
+import { SAMPLE_DEBTS } from './sampleDebts';
 import { SAMPLE_WALLET_VIEWS } from './sampleWallets';
 import { countsAsSavings } from '../model/wallets';
 
@@ -43,5 +44,5 @@ export const SAMPLE_ENTRY_LOOKUPS: EntryLookups = {
     { id: 'roof', name: 'Roof repair' },
     { id: 'school-next', name: 'Next school year' },
   ],
-  debts: [{ id: 'machine', name: 'Sewing machine', lender: 'Aunty Grace', balance: 40000 }],
+  debts: SAMPLE_DEBTS.map((d) => ({ id: d.id, name: d.name, lender: d.lender, balance: d.balance, side: d.side })),
 };

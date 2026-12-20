@@ -146,6 +146,7 @@ export function walletStateOf(
     debt: {
       id: debtId,
       name: String(debtDoc.name ?? 'Debt'),
+      direction: debtDoc.direction === 'owed' ? 'owed' : 'owe',
       debtType: (debtDoc.debtType as DebtKind) ?? 'existing',
       accountId: (debtDoc.accountId as string | null) ?? null,
       principalAmount: Number(debtDoc.principalAmount) || 0,
@@ -194,7 +195,7 @@ function txDoc(id: string, tx: TxState, debtId: string, uid: string): LedgerDoc 
     signedAmount,
     month: monthKey(tx.date),
     linkedDebtId: debtId,
-    ...(tx.role === 'repayment' ? { isDebtRepayment: true } : { incomeSubtype: 'debt_financing' }),
+    ...(tx.role === 'repayment' ? { isDebtRepayment: true, ...(tx.type === 'Income' ? { incomeSubtype: 'other' } : {}) } : tx.type === 'Income' ? { incomeSubtype: 'debt_financing' } : {}),
     excluded: tx.excluded,
     excludedReason: tx.excludedReason,
     bucketItem: null,
@@ -398,8 +399,8 @@ export async function undoWalletChange(
  */
 export async function runDeleteDebt(
   store: LedgerStore,
-  options: { debtId: string; ctx: Pick<CurrencyContext, 'base' | 'rates'>; now: Date; uid: string; activityIds: string[]; format?: (n: number) => string }
-): Promise<WalletPlan> {
+  options: { debtId: string; ctx: Pick<CurrencyContext, 'base' | 'rates'>; now: Date; uid: string; activityIds: string[]; format?: (n: number) => string; keepTransactions?: boolean }
+): Promise<WalletPlan | null> {
   const { debtId, ctx, now, uid, activityIds } = options;
   const [linkedIds, repaymentIds] = await Promise.all([store.linkedTransactionIds(debtId), store.repaymentIds(debtId)]);
   return store.run(async (t) => {
@@ -408,6 +409,17 @@ export async function runDeleteDebt(
     const repayments = await readDocs(t, repaymentIds, (id) => ledgerPaths.repayment(debtId, id));
     const txs = await readDocs(t, unique([...linkedIds, debtDoc.borrowingTransactionId as string | null]), ledgerPaths.transaction);
     const accounts = await readDocs(t, unique(txs.map((d) => d.accountId as string)), ledgerPaths.account);
+    // A debt with repayments (Dredda): its entries stay as ordinary ones, no
+    // longer tied to a debt, so no balance or month changes.
+    if (options.keepTransactions && repayments.length) {
+      const ref = debtDoc.ref ? await t.get(`refs/${String(debtDoc.ref)}`) : null;
+      for (const tx of txs) t.merge(ledgerPaths.transaction(tx.id), { linkedDebtId: null, ...(tx.isDebtRepayment ? { isDebtRepayment: false } : {}), updatedAt: now });
+      for (const r of repayments) t.delete(ledgerPaths.repayment(debtId, r.id));
+      for (const id of activityIds) t.delete(ledgerPaths.activity(debtId, id));
+      t.delete(ledgerPaths.debt(debtId));
+      if (ref && !ref.deletedAt) t.merge(`refs/${String(debtDoc.ref)}`, { deletedAt: now });
+      return null;
+    }
     const state = walletStateOf(debtId, debtDoc, repayments, txs, accounts);
     const plan = planDeleteDebt(state, ctx, now, options.format);
     // The ID registry (shared/refs): the debt's ref and the refs of the

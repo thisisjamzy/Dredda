@@ -6,6 +6,9 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, HandCoins, Vault, t
 import {
   amount as group,
   basketsFor,
+  borrowedWords,
+  debtOf,
+  HOW_OFTEN,
   ENTRY_TYPES,
   fcfa,
   itemOf,
@@ -22,12 +25,12 @@ import {
   type EntryWallet,
 } from '@/src/entities/Money';
 import { spring } from '@/src/shared/motion/tokens';
-import { Button, PressButton, RangeCalendar, TextField } from '@/src/shared/ui';
+import { Button, DateField, PressButton, RangeCalendar, Select, Switch, TextField } from '@/src/shared/ui';
 import styles from '../NewEntry.module.css';
 
 export const TYPE_ICON: Record<EntryType, LucideIcon> = { expense: ArrowUpRight, income: ArrowDownLeft, savings: Vault, transfer: ArrowLeftRight, debt: HandCoins };
 
-type RowId = 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'when';
+type RowId = 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'loan' | 'when';
 
 type Props = {
   draft: EntryDraft;
@@ -116,7 +119,9 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
   const categories = look.categories.filter((c) => c.type === (d.type === 'income' ? 'Income' : 'Expense'));
   const categoryName = look.categories.find((c) => c.id === d.categoryId)?.name;
   const savingsWallets = usable.filter((w) => w.savings && w.id !== d.fromId);
-  const debt = look.debts.find((x) => x.id === d.debtId);
+  const debt = debtOf(d, look);
+  const owed = debt?.side === 'owed';
+  const borrowed = d.type === 'income' && d.borrowed;
 
   return (
     <div className={styles.details}>
@@ -142,7 +147,7 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
       <div className={styles.rows}>
         {(d.type === 'expense' || d.type === 'income') && (
           <>
-            <Row id="basket" label="Basket" value={d.notPlanned ? 'Not planned' : (baskets.find((b) => b.id === d.bucketId)?.name ?? 'Choose a basket')} open={open === 'basket'} onToggle={toggle}>
+            <Row id="basket" label="Basket" value={d.notPlanned || (borrowed && !d.bucketId) ? 'Not planned' : (baskets.find((b) => b.id === d.bucketId)?.name ?? 'Choose a basket')} open={open === 'basket'} onToggle={toggle}>
               <ul role="menu" className={styles.choices}>
                 {baskets.map((b) => (
                   <Choice key={b.id} label={b.name} note={b.left > 0 ? `${fcfa(b.left)} left` : 'Nothing left this month'} chosen={!d.notPlanned && d.bucketId === b.id} onPick={() => pick(withBasket(d, b.id), 'item')} />
@@ -164,7 +169,7 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
               {walletList(d.type === 'income' ? 'toId' : 'fromId', usable, null)}
             </Row>
             {d.notPlanned ? (
-              <Row id="category" label="Category" value={categoryName ?? 'Choose a category'} open={open === 'category'} onToggle={toggle}>
+              <Row id="category" label="Category" value={categoryName ?? (borrowed ? 'None' : 'Choose a category')} open={open === 'category'} onToggle={toggle}>
                 <ul role="menu" className={styles.choices}>
                   {categories.map((c) => (
                     <Choice key={c.id} label={c.name} chosen={d.categoryId === c.id} onPick={() => pick({ ...d, categoryId: c.id })} />
@@ -174,6 +179,26 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
               </Row>
             ) : (
               <Row id="category" label="Category" value={item ? `${item.categoryName || 'None'}, set by the item` : 'Set by the item'} open={false} onToggle={toggle} fixed />
+            )}
+            {d.type === 'income' && (
+              <div className={styles.loan}>
+                <Switch label="Borrowed money" checked={d.borrowed} onChange={(on) => onChange({ ...d, borrowed: on, notPlanned: d.notPlanned || (on && !d.itemId) })} className={styles.loanSwitch} />
+                <AnimatePresence initial={false}>
+                  {d.borrowed && (
+                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring}>
+                      <div className={styles.loanFields}>
+                        <TextField label="Lent by" value={d.lender} autoComplete="off" placeholder="Their name" onChange={(e) => onChange({ ...d, lender: e.target.value })} />
+                        <DateField label="Repay by" value={d.repayBy} onChange={(day) => onChange({ ...d, repayBy: day })} placeholder="Optional" clearable />
+                        <TextField label="Payment plan" inputMode="numeric" autoComplete="off" placeholder="Optional" suffix="FCFA" value={d.planEach} onChange={(e) => onChange({ ...d, planEach: typedAmount(e.target.value) })} />
+                        <Select showLabel label="How often" value={d.planOften} options={HOW_OFTEN} onChange={(planOften) => onChange({ ...d, planOften })} />
+                      </div>
+                      <p className={styles.choiceNote} role="status">
+                        {borrowedWords(d)}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             )}
           </>
         )}
@@ -220,13 +245,13 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
             <Row id="debt" label="Debt" value={debt ? `${debt.name}${debt.lender ? `, ${debt.lender}` : ''}` : 'Choose the debt'} open={open === 'debt'} onToggle={toggle}>
               <ul role="menu" className={styles.choices}>
                 {look.debts.map((x) => (
-                  <Choice key={x.id} label={x.name} note={`${x.lender ? `${x.lender}, ` : ''}${fcfa(x.balance)} left`} chosen={d.debtId === x.id} onPick={() => pick({ ...d, debtId: x.id }, 'from')} />
+                  <Choice key={x.id} label={x.name} note={`${x.lender ? `${x.lender}, ` : ''}${fcfa(x.balance)} ${x.side === 'owed' ? 'still owed to you' : 'left'}`} chosen={d.debtId === x.id} onPick={() => pick({ ...d, debtId: x.id }, 'from')} />
                 ))}
               </ul>
-              {look.debts.length === 0 && <p className={styles.choiceNote}>You have no debts to pay back.</p>}
+              {look.debts.length === 0 && <p className={styles.choiceNote}>You have no open debts.</p>}
             </Row>
-            <Row id="debt" label="What happened" value="You paid some back" open={false} onToggle={toggle} fixed />
-            <Row id="from" label="From wallet" value={walletName(d.fromId)} open={open === 'from'} onToggle={toggle}>
+            <Row id="debt" label="What happened" value={owed ? 'They paid some back' : 'You paid some back'} open={false} onToggle={toggle} fixed />
+            <Row id="from" label={owed ? 'Into wallet' : 'From wallet'} value={walletName(d.fromId)} open={open === 'from'} onToggle={toggle}>
               {walletList('fromId', usable, null)}
             </Row>
           </>

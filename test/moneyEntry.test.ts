@@ -49,7 +49,7 @@ const LOOK: EntryLookups = {
   ],
   categories: [{ id: 'eating', name: 'Eating out', type: 'Expense' }],
   goals: [{ id: 'roof', name: 'Roof repair' }],
-  debts: [{ id: 'machine', name: 'Sewing machine', lender: 'Aunty Grace', balance: 40000 }],
+  debts: [{ id: 'machine', name: 'Sewing machine', lender: 'Aunty Grace', balance: 40000, side: 'owe' }, { id: 'emmanuel', name: 'Loan to Emmanuel', lender: 'Emmanuel', balance: 15000, side: 'owed' }],
 };
 
 test('the number pad: no leading zeros, 000, back, at most 12 digits', () => {

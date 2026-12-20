@@ -34,6 +34,8 @@ export interface FieldDef<T> {
   searchable?: boolean;
   filterable?: boolean;
   sortable?: boolean;
+  /** The order's words when the type's own don't suit ("Soonest first"). */
+  directions?: { asc: string; desc: string };
 }
 
 export type Operator =
@@ -162,7 +164,8 @@ export function valueless(op: Operator): boolean {
 }
 
 /** "Oldest first / Newest first", "A to Z / Z to A", "Low to high / High to low". */
-export function directionLabels(field: Pick<FieldDef<unknown>, 'type'>): { asc: string; desc: string } {
+export function directionLabels(field: Pick<FieldDef<unknown>, 'type' | 'directions'>): { asc: string; desc: string } {
+  if (field.directions) return field.directions;
   switch (field.type) {
     case 'date':
       return { asc: 'Oldest first', desc: 'Newest first' };

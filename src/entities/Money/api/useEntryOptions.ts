@@ -26,15 +26,15 @@ export function useEntryOptions(day: string) {
   const { data: categories } = useCategories();
   const { data: settings } = useSettings();
   const { data: goals } = useFirestoreCollection<FirestoreGoal>(useMemo(() => (uid ? query(savingsGoalsRef(uid)) : null), [uid]));
-  const { data: debts } = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid), where('archived', '==', false)) : null), [uid]));
+  const { data: debts } = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid), where('archivedAt', '==', null)) : null), [uid]));
 
   return useMemo((): { loading: boolean; look: EntryLookups; debtFor: (id: string) => RepaymentDebt | null; timeZone: string } => {
     if (preview) return { loading: false, look: SAMPLE_ENTRY_LOOKUPS, debtFor: () => null, timeZone: DEFAULT_TIME_ZONE };
     const ctx = cur.ctx;
     const accounts = (cur.accounts as DreddaAccount[]).filter((a) => !a.archived && !a.isSystemWallet);
     const views = accounts.map((a) => walletViewOf(a, ctx));
-    // Debts you owe that are still open: the ones a repayment can pay.
-    const owed = debts.filter((d) => (d.direction ?? 'owe') === 'owe' && (d.status ?? 'active') === 'active' && d.currentBalance > 0.5);
+    // Debts still open, both ways: paying one back, or being paid back.
+    const owed = debts.filter((d) => (d.status ?? 'active') === 'active' && d.currentBalance > 0.5);
     return {
       loading: cur.loading,
       timeZone: settings?.timezone || DEFAULT_TIME_ZONE,
@@ -56,7 +56,7 @@ export function useEntryOptions(day: string) {
           })),
         categories: categories.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
         goals: goals.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name })),
-        debts: owed.map((d) => ({ id: d.id, name: d.name, lender: d.lender ?? '', balance: toDisplay(ctx, d.currentBalance, d.currency) })),
+        debts: owed.map((d) => ({ id: d.id, name: d.name, lender: d.lender ?? '', balance: toDisplay(ctx, d.currentBalance, d.currency), side: d.direction ?? ('owe' as const) })),
       },
       debtFor: (id) => {
         const d = debts.find((x) => x.id === id);

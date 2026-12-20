@@ -123,6 +123,10 @@ function drawBudget(pdf: PDFDocument, sheet: BudgetSheet, fonts: Fonts) {
   let y = drawHeader(page, fonts);
   right(page, sheet.subtitle, end, A4.height - MARGIN - 14, 9, fonts.regular, MUTED);
   page.drawText(fit(sheet.title, fonts.bold, 18, width), { x: MARGIN, y, size: 18, font: fonts.bold, color: INK });
+  if (sheet.lead) {
+    y -= 16;
+    page.drawText(fit(sheet.lead, fonts.regular, 10, width), { x: MARGIN, y, size: 10, font: fonts.regular, color: MUTED });
+  }
   y -= 30;
   sheet.figures.forEach((f, i) => {
     const x = MARGIN + i * (width / sheet.figures.length);
@@ -156,7 +160,7 @@ function drawBudget(pdf: PDFDocument, sheet: BudgetSheet, fonts: Fonts) {
     room(1);
     drawRule(page, y + 10);
     y -= 3;
-    page.drawText('Total', { x: MARGIN, y, size: 9, font: fonts.bold, color: RED });
+    page.drawText(s.totalLabel ?? 'Total', { x: MARGIN, y, size: 9, font: fonts.bold, color: RED });
     s.total.forEach((v, i) => right(page, v, ends[i], y, 9, fonts.bold, RED));
     y -= 30;
   }
@@ -164,6 +168,18 @@ function drawBudget(pdf: PDFDocument, sheet: BudgetSheet, fonts: Fonts) {
     room(1);
     page.drawText('Spent without a plan', { x: MARGIN, y, size: 9, font: fonts.regular, color: INK });
     right(page, sheet.unplanned, end, y, 9, fonts.regular);
+  }
+  if (sheet.fields?.length) {
+    room(2);
+    page.drawText('Details', { x: MARGIN, y, size: 11, font: fonts.bold, color: INK });
+    drawRule(page, y - 6);
+    y -= 20;
+    for (const f of sheet.fields) {
+      room(1);
+      page.drawText(f.label, { x: MARGIN, y, size: 9, font: fonts.regular, color: MUTED });
+      right(page, fit(f.value, fonts.regular, 9, width - 110), end, y, 9, fonts.regular);
+      y -= 16;
+    }
   }
   pages.forEach((p, i) => {
     p.drawText(sheet.footer, { x: MARGIN, y: MARGIN / 2, size: 8, font: fonts.regular, color: MUTED });

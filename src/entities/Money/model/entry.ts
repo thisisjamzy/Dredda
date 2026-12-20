@@ -2,7 +2,9 @@
 // form's state and rules, pure so they can be tested. The writes are in
 // api/entryWrites.ts and follow Dreda's logic/addTransaction handleConfirm.
 
-import { fcfa } from './format';
+import { HOW_OFTEN, loanName, type DebtSide } from './debts';
+import { amount as group, fcfa } from './format';
+import type { PlanInterval } from '@/src/core/viewmodels/debt';
 
 export type EntryType = 'expense' | 'income' | 'savings' | 'transfer' | 'debt';
 
@@ -84,6 +86,7 @@ export interface EntryDebt {
   name: string;
   lender: string;
   balance: number;
+  side: DebtSide;
 }
 
 export interface EntryLookups {
@@ -110,6 +113,14 @@ export interface EntryDraft {
   charge: string;
   goalId: string | null;
   debtId: string | null;
+  /** Income that is a loan: saving also adds the debt. */
+  borrowed: boolean;
+  lender: string;
+  /** yyyy-MM-dd, or '' for no date. */
+  repayBy: string;
+  /** Its payment plan; no amount means none. */
+  planEach: string;
+  planOften: PlanInterval;
   /** yyyy-MM-dd */
   day: string;
   /** Minutes after midnight, or null for "the time it is saved". */
@@ -125,7 +136,7 @@ const dateOfDay = (day: string) => {
 };
 
 export function emptyEntry(now: Date, type: EntryType = 'expense'): EntryDraft {
-  return { type, amount: '', note: '', bucketId: null, itemId: null, notPlanned: false, categoryId: null, fromId: null, toId: null, charge: '', goalId: null, debtId: null, day: dayOf(now), time: null };
+  return { type, amount: '', note: '', bucketId: null, itemId: null, notPlanned: false, categoryId: null, fromId: null, toId: null, charge: '', goalId: null, debtId: null, borrowed: false, lender: '', repayBy: '', planEach: '', planOften: 'monthly', day: dayOf(now), time: null };
 }
 
 // ---- The amount ----
@@ -198,6 +209,19 @@ export function withItem(d: EntryDraft, item: EntryItem): EntryDraft {
 
 // ---- Reading it back ----
 
+export const debtOf = (d: EntryDraft, look: EntryLookups) => (d.type === 'debt' ? (look.debts.find((x) => x.id === d.debtId) ?? null) : null);
+
+/** Money coming in: income, or a debt owed to you being paid back. */
+export const comesIn = (d: EntryDraft, look: EntryLookups) => d.type === 'income' || debtOf(d, look)?.side === 'owed';
+
+/** What saving borrowed money also does: "Saving also creates the debt Loan from Emmanuel, with 150 000 to pay back." */
+export function borrowedWords(d: EntryDraft): string {
+  const n = amountOfEntry(d.amount);
+  const each = amountOfEntry(d.planEach);
+  const plan = each > 0 ? ` ${group(each)} ${HOW_OFTEN.find((o) => o.value === d.planOften)!.label.toLowerCase()}.` : '';
+  return `Saving also creates the debt ${loanName('', d.lender)}${n > 0 ? `, with ${group(n)} to pay back` : ''}.${plan}`;
+}
+
 const nameIn = <T extends { id: string; name: string }>(list: T[], id: string | null) => (id ? list.find((x) => x.id === id)?.name ?? null : null);
 
 /** The banner's second line, such as "Electricity, in Monthly bills". */
@@ -205,6 +229,7 @@ export function summaryOf(d: EntryDraft, look: EntryLookups): string {
   const wallet = (id: string | null) => nameIn(look.wallets, id);
   if (d.type === 'expense' || d.type === 'income') {
     const item = itemOf(d, look.items);
+    if (d.type === 'income' && d.borrowed) return `${loanName('', d.lender)}, to pay back`;
     if (item) return `${item.name}, in ${item.bucketName}`;
     if (d.notPlanned) return `${nameIn(look.categories, d.categoryId) ?? 'No category yet'}, not planned`;
     return 'Choose what it is for';
@@ -215,8 +240,8 @@ export function summaryOf(d: EntryDraft, look: EntryLookups): string {
     return wallet(d.toId) ? `Into ${wallet(d.toId)}` : 'Choose where it goes';
   }
   if (d.type === 'transfer') return wallet(d.fromId) && wallet(d.toId) ? `${wallet(d.fromId)} to ${wallet(d.toId)}` : 'Choose the wallets';
-  const debt = look.debts.find((x) => x.id === d.debtId);
-  return debt ? `${debt.name}${debt.lender ? `, to ${debt.lender}` : ''}` : 'Choose the debt';
+  const debt = debtOf(d, look);
+  return debt ? `${debt.name}${debt.lender ? `, ${debt.side === 'owed' ? 'from' : 'to'} ${debt.lender}` : ''}` : 'Choose the debt';
 }
 
 /** "Today, 09:12", "Yesterday, 18:40" or "Mon 14 Dec, 12:05"; no time set reads the clock now. */
@@ -250,7 +275,10 @@ export function entryProblem(d: EntryDraft, look: EntryLookups): string | null {
   const amount = amountOfEntry(d.amount);
   if (amount <= 0) return 'Type the amount.';
   const wallet = (id: string | null) => look.wallets.find((w) => w.id === id);
-  if (d.type === 'expense' || d.type === 'income') {
+  const borrowed = d.type === 'income' && d.borrowed;
+  if (borrowed && !d.lender.trim()) return 'Say who lent it to you.';
+  if (borrowed && d.repayBy && d.repayBy < d.day) return '"Repay by" is before the date it came in.';
+  if ((d.type === 'expense' || d.type === 'income') && !borrowed) {
     if (!d.itemId && !d.notPlanned) return d.type === 'expense' ? 'Choose the basket it is paid from, or Not planned.' : 'Choose what it is for, or Not planned.';
     if (d.notPlanned && !d.categoryId) return 'Choose a category.';
   }
@@ -258,9 +286,9 @@ export function entryProblem(d: EntryDraft, look: EntryLookups): string | null {
   if (d.type === 'savings' && !d.toId) return 'Choose the wallet it goes into.';
   if (d.type === 'transfer' && !d.toId) return 'Choose the wallet it goes to.';
   const fromKey = d.type === 'income' ? 'toId' : 'fromId';
-  if (!d[fromKey]) return d.type === 'income' ? 'Choose the wallet it went into.' : 'Choose the wallet it is paid from.';
+  if (!d[fromKey]) return comesIn(d, look) ? 'Choose the wallet it went into.' : 'Choose the wallet it is paid from.';
   if ((d.type === 'transfer' || d.type === 'savings') && d.fromId === d.toId) return 'Choose two different wallets.';
-  if (d.type !== 'income') {
+  if (!comesIn(d, look)) {
     const from = wallet(d.fromId);
     const charge = d.type === 'transfer' ? amountOfEntry(d.charge) : 0;
     if (from && amount + charge > from.balance + 0.5) return `${from.name} has only ${fcfa(from.balance)}.`;
@@ -275,7 +303,7 @@ export function balanceAfter(d: EntryDraft, look: EntryLookups): { walletId: str
   const w = look.wallets.find((x) => x.id === id);
   if (!w) return null;
   const charge = d.type === 'transfer' ? amountOfEntry(d.charge) : 0;
-  return { walletId: w.id, balance: d.type === 'income' ? w.balance + amount : w.balance - amount - charge };
+  return { walletId: w.id, balance: comesIn(d, look) ? w.balance + amount : w.balance - amount - charge };
 }
 
 /** A link such as /new?type=transfer&from=everyday&to=mtn&amount=26000, or ?wallet=mtn. */
@@ -288,6 +316,7 @@ export function entryFromLink(params: { get: (k: string) => string | null }, now
     ...d,
     amount,
     fromId: params.get('from') ?? (type !== 'income' ? wallet : null),
+    debtId: type === 'debt' ? params.get('debt') : null,
     toId: params.get('to') ?? (type === 'income' ? wallet : null),
     // A basket item's Pay button: the item is filled in once the choices load (fillLinkedItem).
     bucketId: params.get('basket') ?? d.bucketId,

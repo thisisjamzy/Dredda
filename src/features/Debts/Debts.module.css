@@ -1,0 +1,99 @@
+/* The Debts forms (design page Debts, sections 3 to 6). */
+
+.body {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.body > * {
+  min-width: 0;
+}
+
+.lead {
+  margin-top: calc(-1 * var(--space-4));
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4) var(--space-3);
+}
+
+.strong {
+  font-weight: var(--weight-semibold);
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.optional {
+  padding-top: var(--space-2);
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.switch {
+  border-bottom: 0;
+}
+
+.switchText {
+  display: grid;
+  text-align: left;
+}
+
+.optionalBody {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-2) var(--space-3);
+}
+
+.info {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  font-size: var(--text-body-sm);
+}
+
+.info svg {
+  flex-shrink: 0;
+}
+
+.label {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+}
+
+.link {
+  justify-self: center;
+  padding: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-link);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.planned {
+  display: grid;
+}
+
+.planned li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+  font-size: var(--text-body-sm);
+  font-variant-numeric: tabular-nums;
+}

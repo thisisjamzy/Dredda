@@ -8,6 +8,7 @@ import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
 // The model files, not the whole entity: this stays free of the interface, so it can be tested.
 import { monthWord, type BasketFlow, type PlanRow } from '@/src/entities/Money/model/baskets';
 import { amount, signed } from '@/src/entities/Money/model/format';
+import { debtFacts, firstLine, interestLines, nextWords, repaymentRows, type DebtView } from '@/src/entities/Money/model/debts';
 import { basketLabel, categoryLabel, ledgerTotals, listedAmount, type LedgerRow } from '@/src/entities/Money/model/ledger';
 import { clockTime, dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
 
@@ -53,16 +54,24 @@ export interface BudgetSection {
   columns: [string, string, string];
   rows: { name: string; values: [string, string, string]; item: boolean }[];
   total: [string, string, string];
+  /** "Total" unless it says more. */
+  totalLabel?: string;
 }
 
 export interface BudgetSheet {
   kind: 'budget';
   title: string;
   subtitle: string;
+  /** A line under the title. */
+  lead?: string;
   figures: { label: string; value: string }[];
   sections: BudgetSection[];
   /** "Spent without a plan", when shown. */
   unplanned: string | null;
+  /** Facts after the tables. */
+  fields?: { label: string; value: string }[];
+  /** Which amount the small preview has room for; the first unless set. */
+  previewColumn?: 0 | 1 | 2;
   footer: string;
 }
 
@@ -213,6 +222,82 @@ export function budgetSheet(b: { month: string; budget: MonthBudget; totals: Mon
     ],
     sections: sections.filter((x) => x.rows.length),
     unplanned: o.unplanned ? amount(budget.flows.unplannedSpent) : null,
+    footer: 'All amounts are in FCFA. Made with Dredda.',
+  };
+}
+
+/** The debts on the list, those you owe and those owed to you, with what is left on each. */
+export function debtsSheet(debts: DebtView[], owner: string, now: Date): BudgetSheet {
+  const add = (rows: DebtView[], of: (v: DebtView) => number) => amount(rows.reduce((s, v) => s + of(v), 0));
+  const part = (side: DebtView['side']) => debts.filter((v) => v.side === side);
+  const section = (title: string, rows: DebtView[], first: string): BudgetSection => ({
+    title,
+    columns: [first, 'Paid back', 'Left'],
+    rows: rows.flatMap((v) => [
+      { name: [v.name, v.lender].filter(Boolean).join(', '), values: [amount(v.principal), amount(v.paid), amount(v.left)] as [string, string, string], item: false },
+      { name: nextWords(v).short, values: ['', '', ''] as [string, string, string], item: true },
+    ]),
+    total: [add(rows, (v) => v.principal), add(rows, (v) => v.paid), add(rows, (v) => v.left)],
+  });
+  return {
+    kind: 'budget',
+    title: 'Debts',
+    subtitle: `${owner ? `${owner}, ` : ''}${dayMonthYear(now)}`,
+    figures: [
+      { label: 'You owe', value: add(part('owe'), (v) => v.left) },
+      { label: 'Owed to you', value: add(part('owed'), (v) => v.left) },
+      { label: 'Interest to come', value: add(part('owe'), (v) => v.interestToCome) },
+    ],
+    sections: [section('You owe', part('owe'), 'Borrowed'), section('Owed to you', part('owed'), 'Lent')].filter((x) => x.rows.length),
+    unplanned: null,
+    previewColumn: 2,
+    footer: 'All amounts are in FCFA. Made with Dredda.',
+  };
+}
+
+/** One debt on paper: what was paid, what is still to pay, and its details. */
+export function debtSheet(v: DebtView, walletName: (id: string | null) => string, owner: string, now: Date): BudgetSheet {
+  const owed = v.side === 'owed';
+  const borrowed = owed ? 'Lent' : 'Borrowed';
+  const columns: BudgetSection['columns'] = ['Interest', owed ? 'Amount lent' : 'Amount borrowed', 'Paid'];
+  const paid = repaymentRows(v).reverse();
+  const first = firstLine(v, walletName);
+  const add = <T>(rows: T[], of: (r: T) => number) => amount(rows.reduce((s, r) => s + of(r), 0));
+  const interest = interestLines(v);
+  const sections: BudgetSection[] = [
+    {
+      title: 'Repayments',
+      columns,
+      rows: [
+        { name: `${day(v.source.startDate)}, ${first.title.toLowerCase()}`, values: ['', first.amount, ''], item: false },
+        ...paid.map((r) => ({ name: `${day(r.date)}${r.walletId ? `, ${walletName(r.walletId)}` : ''}`, values: [amount(r.toInterest), amount(r.toPrincipal), amount(r.amount)] as [string, string, string], item: false })),
+      ],
+      total: [add(paid, (r) => r.toInterest), add(paid, (r) => r.toPrincipal), add(paid, (r) => r.amount)],
+      totalLabel: 'Total repaid',
+    },
+  ];
+  if (v.due.length)
+    sections.push({
+      title: owed ? 'Still to come' : 'Still to pay',
+      columns: [columns[0], columns[1], owed ? 'To come' : 'To pay'],
+      rows: v.due.map((e) => ({ name: `${day(e.date)} ${e.date.getFullYear()}${e.overdue ? ', overdue' : ''}`, values: [amount(e.interest), amount(e.amount - e.interest), amount(e.amount)], item: false })),
+      total: [add(v.due, (e) => e.interest), add(v.due, (e) => e.amount - e.interest), add(v.due, (e) => e.amount)],
+    });
+  return {
+    kind: 'budget',
+    title: v.name,
+    subtitle: `${owner ? `${owner}, ` : ''}${dayMonthYear(now)}`,
+    lead: v.open ? v.who : nextWords(v).when,
+    figures: [
+      { label: borrowed, value: amount(v.principal) },
+      { label: 'Paid back', value: amount(v.paid) },
+      { label: owed ? 'Left to come' : 'Left to pay', value: amount(v.left) },
+      { label: 'Interest', value: interest ? interest.title.split(',')[0] : 'None' },
+    ],
+    sections,
+    unplanned: null,
+    fields: [...debtFacts(v, walletName), ...(interest ? [{ label: 'Interest', value: interest.title }] : [])],
+    previewColumn: 2,
     footer: 'All amounts are in FCFA. Made with Dredda.',
   };
 }

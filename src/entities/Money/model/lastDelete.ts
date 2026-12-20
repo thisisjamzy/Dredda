@@ -28,3 +28,20 @@ export function takeBasketDelete(): { name: string; id: string | null } | null {
   lastBasket = null;
   return was;
 }
+
+// What was done on a debt's page (closed, deleted), said on the Debts list.
+export interface DebtMessage {
+  message: string;
+  undo?: (uid: string) => Promise<void>;
+}
+let lastDebt: DebtMessage | null = null;
+
+export function handOverDebtMessage(done: DebtMessage) {
+  lastDebt = done;
+}
+
+export function takeDebtMessage(): DebtMessage | null {
+  const was = lastDebt;
+  lastDebt = null;
+  return was;
+}

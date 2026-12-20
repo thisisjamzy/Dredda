@@ -421,3 +421,34 @@ test('deleting a debt marks its ID and its borrowing transaction ID deleted in t
   assert.equal(plain.get('debts/d1'), undefined);
   assert.equal(plain.get('refs/DB-CCCCC3'), undefined);
 });
+
+test('money you lent: choosing a wallet takes it out as an expense, and a changed amount follows', async () => {
+  const w = recordOnlyWorld();
+  w['debts/d1'] = { ...w['debts/d1'], direction: 'owed' };
+  const store = new MemoryStore(w);
+  const before = store.balance('orange');
+  await run(store, { kind: 'toCash', accountId: 'orange', receivedOn: day(9, 1), repayments: { fromAccounts: false } });
+  const tx = [...store.docs].find(([p, d]) => p.startsWith('transactions/') && d.linkedDebtId === 'd1' && !d.isDebtRepayment)![1];
+  assert.equal(tx.type, 'Expense');
+  assert.equal(tx.direction, 'Outflow');
+  assert.equal(tx.incomeSubtype, undefined, 'never counted as borrowed income');
+  assert.equal(store.balance('orange'), before - 200_000);
+  await run(store, { kind: 'edit', amount: 150_000 });
+  assert.equal(store.balance('orange'), before - 150_000);
+});
+
+test('deleting a debt and keeping its entries: no balance or month changes, the entries are ordinary ones', async () => {
+  const w = cashWorld();
+  w['debts/d1/activity/a1'] = { kind: 'created' };
+  const store = new MemoryStore(w);
+  const balance = store.balance('mtn');
+  const month = structuredClone(store.month('2026-10'));
+  await runDeleteDebt(store, { debtId: 'd1', ctx, now, uid: 'u1', activityIds: ['a1'], keepTransactions: true });
+  assert.equal([...store.docs.keys()].filter((p) => p.startsWith('debts/d1')).length, 0);
+  assert.equal(store.balance('mtn'), balance);
+  assert.deepEqual(store.month('2026-10'), month);
+  for (const id of ['b1', 'r1', 'r2']) {
+    assert.equal(store.get(`transactions/${id}`)!.linkedDebtId, null);
+    assert.ok(!store.get(`transactions/${id}`)!.isDebtRepayment);
+  }
+});

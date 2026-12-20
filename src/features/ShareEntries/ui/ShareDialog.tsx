@@ -5,10 +5,10 @@ import { createPortal } from 'react-dom';
 import { Download, Printer } from 'lucide-react';
 import type { MonthBudget } from '@/src/core/shared/budget/monthBudget';
 import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
-import type { BasketFlow, LedgerRow, LedgerWallet, PlanRow } from '@/src/entities/Money';
+import type { BasketFlow, DebtView, LedgerRow, LedgerWallet, PlanRow } from '@/src/entities/Money';
 import { Button, Dialog, Select, Switch } from '@/src/shared/ui';
 import { dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
-import { basketSheet, budgetSheet, chosenSheet, fileName, periodSheet, receiptSheet, type BasketOptions, type BudgetOptions, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
+import { basketSheet, budgetSheet, chosenSheet, debtSheet, debtsSheet, fileName, periodSheet, receiptSheet, type BasketOptions, type BudgetOptions, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
 import { sheetPdf } from '../model/pdf';
 import { SheetView } from './SheetView';
 import styles from './ShareEntries.module.css';
@@ -19,6 +19,9 @@ export type ShareWhat =
   | { kind: 'single'; row: LedgerRow }
   /** A basket's receipt; `months` lets the person pick which month. */
   | { kind: 'basket'; name: string; flow: BasketFlow; month: string; months: { value: string; label: string; rows: PlanRow[] }[]; walletName: (id: string | null) => string }
+  /** The debts on the list, or one of them with its repayments. */
+  | { kind: 'debts'; debts: DebtView[] }
+  | { kind: 'debt'; debt: DebtView; walletName: (id: string | null) => string }
   /** A whole month's budget; choosing another month asks for it. */
   | { kind: 'budget'; month: string; months: { value: string; label: string }[]; onMonth: (month: string) => void; budget: MonthBudget; totals: MonthTotals; loading: boolean; walletName: (id: string | null) => string };
 
@@ -88,6 +91,8 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
       return basketSheet({ name: what.name, label: m?.label ?? '', flow: what.flow, rows: m?.rows ?? [], walletName: what.walletName }, owner, now, basket);
     }
     if (what.kind === 'budget') return budgetSheet(what, owner, now, plan);
+    if (what.kind === 'debts') return debtsSheet(what.debts, owner, now);
+    if (what.kind === 'debt') return debtSheet(what.debt, what.walletName, owner, now);
     if (what.kind === 'chosen') return chosenSheet(what.rows, owner, now, list);
     const [a, b] = periodRange(period, now);
     const rows = what.rows.filter((r) => r.date >= a && r.date <= b && (wallet === 'all' || r.walletIds.includes(wallet)));
@@ -140,8 +145,10 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
 
   const [a, b] = periodRange(period, now);
   const loading = what.kind === 'budget' && what.loading;
-  const toggles =
-    what.kind === 'budget'
+  const debts = what.kind === 'debts' || what.kind === 'debt';
+  const toggles = debts
+    ? null
+    : what.kind === 'budget'
       ? (
           [
             ['income', 'Money in'],
@@ -180,7 +187,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} title={what.kind === 'budget' ? 'Share or print' : 'Print or share'} wide phone="page">
+      <Dialog open={open} onClose={onClose} title={what.kind === 'budget' ? 'Share or print' : what.kind === 'debt' ? 'Export as PDF' : 'Print or share'} wide phone="page">
         <div className={styles.layout}>
           <div className={styles.form}>
             {what.kind === 'single' && (
@@ -220,10 +227,18 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
                 />
               </>
             )}
-            <div>
-              <p className={styles.label}>What to show</p>
-              {toggles}
-            </div>
+            {debts && (
+              <div className={styles.static}>
+                <span className={styles.label}>{what.kind === 'debt' ? 'Debt' : 'Debts'}</span>
+                <span className={styles.staticBox}>{what.kind === 'debt' ? what.debt.name : `${what.debts.length} on your list now`}</span>
+              </div>
+            )}
+            {toggles && (
+              <div>
+                <p className={styles.label}>What to show</p>
+                {toggles}
+              </div>
+            )}
             <div className={styles.buttons}>
               <Button variant="secondary" onClick={save} loading={busy === 'pdf'} disabled={loading}>
                 <Download size={18} aria-hidden />

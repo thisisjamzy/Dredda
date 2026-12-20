@@ -60,6 +60,8 @@ export interface DebtFields {
 }
 
 export interface DebtSnapshot extends DebtFields {
+  /** 'owed': money you lent. It leaves the wallet, and repayments come back in. Absent: 'owe'. */
+  direction?: 'owe' | 'owed';
   id: string;
   name: string;
   totalRepaid: number;
@@ -270,16 +272,17 @@ export function planWalletChange(
   const repaymentLinks: WalletPlan['repaymentLinks'] = [];
   const warnings: string[] = [];
   const today = shortDay(now);
-  const borrowingDescription = `Loan received: ${debt.name}`;
+  const lent = debt.direction === 'owed';
+  const borrowingDescription = `${lent ? 'Money lent' : 'Loan received'}: ${debt.name}`;
 
   const borrowingState = (fields: { date: Date; accountId: string; amount: number }): TxState => ({
     date: fields.date,
-    type: 'Income',
+    type: lent ? 'Expense' : 'Income',
     description: state.borrowing?.description ?? borrowingDescription,
     accountId: fields.accountId,
     categoryId: state.borrowing?.categoryId ?? null,
     amount: fields.amount,
-    direction: 'Inflow',
+    direction: lent ? 'Outflow' : 'Inflow',
     excluded: false,
     excludedReason: null,
     role: 'borrowing',
@@ -318,7 +321,7 @@ export function planWalletChange(
     }
     if (monthKey(change.receivedOn) !== monthKey(now)) {
       const month = monthName(monthKey(change.receivedOn), now);
-      warnings.push(`This adds ${format(debt.principalAmount)} to ${month}'s income and changes ${month}'s figures.`);
+      warnings.push(`This adds ${format(debt.principalAmount)} to ${month}'s ${lent ? 'spending' : 'income'} and changes ${month}'s figures.`);
     }
     if (change.repayments.fromAccounts) {
       const choice = change.repayments;
@@ -340,12 +343,12 @@ export function planWalletChange(
           before: null,
           after: {
             date: repayment.date,
-            type: 'Expense',
-            description: `Repayment: ${debt.name}`,
+            type: lent ? 'Income' : 'Expense',
+            description: `${lent ? 'Paid back' : 'Repayment'}: ${debt.name}`,
             accountId,
             categoryId: null,
             amount: repayment.amount,
-            direction: 'Outflow',
+            direction: lent ? 'Inflow' : 'Outflow',
             excluded: false,
             excludedReason: null,
             role: 'repayment',
@@ -372,7 +375,7 @@ export function planWalletChange(
         const to = monthKey(target.date);
         if (from !== to) {
           warnings.push(
-            `This moves ${format(after.principalAmount)} of borrowed income from ${monthName(from, now)} to ${monthName(to, now)} and changes both months' figures.`
+            `This moves ${format(after.principalAmount)} of ${lent ? 'lent money' : 'borrowed income'} from ${monthName(from, now)} to ${monthName(to, now)} and changes both months' figures.`
           );
         }
       } else if (!debt.accountId && accountId) {
@@ -456,9 +459,9 @@ export function planDeleteDebt(state: WalletState, ctx: Pick<CurrencyContext, 'b
   for (const id of Object.keys(plan.accounts)) {
     if (state.accounts[id]?.frozen) throw new WalletChangeError(`${state.accounts[id].name} is frozen. Unfreeze it before deleting this debt.`);
   }
-  plan.lines = describePlan(plan, state, now, format).filter((line) => !line.startsWith('What you owe'));
-  if (plan.txChanges.length) plan.lines.push('The borrowing transaction is deleted.');
-  plan.lines.push(`${format(debt.currentBalance)} leaves what you owe.`);
+  plan.lines = describePlan(plan, state, now, format).filter((line) => !line.startsWith('What you '));
+  if (plan.txChanges.length) plan.lines.push(`The ${debt.direction === 'owed' ? 'lending' : 'borrowing'} transaction is deleted.`);
+  plan.lines.push(`${format(debt.currentBalance)} leaves what you ${debt.direction === 'owed' ? 'are owed' : 'owe'}.`);
   return plan;
 }
 
@@ -466,6 +469,9 @@ export function planDeleteDebt(state: WalletState, ctx: Pick<CurrencyContext, 'b
 export function describePlan(plan: WalletPlan, state: WalletState, now: Date, format: (n: number) => string = defaultFormat): string[] {
   if (plan.noop) return ['Nothing changes.'];
   const lines: string[] = [];
+  const lent = state.debt.direction === 'owed';
+  const owing = lent ? 'What you are owed' : 'What you owe';
+  const borrowing = lent ? 'lending' : 'borrowing';
   for (const [accountId, delta] of Object.entries(plan.accounts)) {
     const account = state.accounts[accountId];
     if (!account) continue;
@@ -479,7 +485,7 @@ export function describePlan(plan: WalletPlan, state: WalletState, now: Date, fo
       lines.push(`${name} income ${m.income < 0 ? 'drops' : 'rises'} by ${format(Math.abs(m.income))}${borrowedOnly ? ' (borrowed)' : ''}.`);
     }
     if (m.expense !== 0) {
-      lines.push(`${name} spending ${m.expense < 0 ? 'drops' : 'rises'} by ${format(Math.abs(m.expense))} (repayments).`);
+      lines.push(`${name} spending ${m.expense < 0 ? 'drops' : 'rises'} by ${format(Math.abs(m.expense))}${lent ? '' : ' (repayments)'}.`);
     }
   }
   const excluded = plan.txChanges.filter((c) => c.before && !c.before.excluded && c.after?.excluded);
@@ -487,7 +493,7 @@ export function describePlan(plan: WalletPlan, state: WalletState, now: Date, fo
   const created = plan.txChanges.filter((c) => c.before === null && c.after);
   const count = (list: TxChange[], role: TxState['role']) => list.filter((c) => (c.after ?? c.before)!.role === role).length;
   const words = (n: number, role: TxState['role']) =>
-    role === 'borrowing' ? 'The borrowing transaction' : `${n} repayment ${n === 1 ? 'transaction' : 'transactions'}`;
+    role === 'borrowing' ? `The ${borrowing} transaction` : `${n} repayment ${n === 1 ? 'transaction' : 'transactions'}`;
   for (const role of ['borrowing', 'repayment'] as const) {
     const ex = count(excluded, role);
     if (ex) lines.push(`${words(ex, role)} ${ex === 1 ? 'is' : 'are'} excluded from your figures (kept under "Show excluded").`);
@@ -497,7 +503,7 @@ export function describePlan(plan: WalletPlan, state: WalletState, now: Date, fo
     if (cr) {
       if (role === 'borrowing') {
         const tx = created.find((c) => c.after!.role === 'borrowing')!.after!;
-        lines.push(`A borrowing transaction of ${format(tx.amount)} is created on ${shortDay(tx.date)}.`);
+        lines.push(`A ${borrowing} transaction of ${format(tx.amount)} is created on ${shortDay(tx.date)}.`);
       } else {
         lines.push(`${cr} repayment ${cr === 1 ? 'transaction is' : 'transactions are'} created.`);
       }
@@ -505,9 +511,9 @@ export function describePlan(plan: WalletPlan, state: WalletState, now: Date, fo
   }
   const { before, after } = plan.debt;
   if (before.principalAmount !== after.principalAmount) {
-    lines.push(`What you owe goes from ${format(before.currentBalance)} to ${format(after.currentBalance)}.`);
+    lines.push(`${owing} goes from ${format(before.currentBalance)} to ${format(after.currentBalance)}.`);
   } else if (before.debtType !== after.debtType) {
-    lines.push(`What you owe stays ${format(after.currentBalance)}.`);
+    lines.push(`${owing} stays ${format(after.currentBalance)}.`);
   }
   if (lines.length === 0) lines.push('Your balances and figures don’t change.');
   return lines;

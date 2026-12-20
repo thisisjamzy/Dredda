@@ -62,6 +62,7 @@ import type {
   DebtPaidFrom,
   FirestoreDebtPaymentPlan,
   DebtType,
+  DebtDirection,
   DebtPriority,
   BudgetLineType,
   Priority,
@@ -276,7 +277,7 @@ export function writeTransactionContribution(
       : {}),
     ...(input.isFrozenSavings ? { isFrozenSavings: true } : {}),
     ...(input.type === 'Income' && input.incomeSubtype ? { incomeSubtype: input.incomeSubtype } : {}),
-    ...(input.incomeSubtype === 'debt_financing' && input.linkedDebtId && !input.isDebtRepayment ? { linkedDebtId: input.linkedDebtId } : {}),
+    ...(input.linkedDebtId && !input.isDebtRepayment ? { linkedDebtId: input.linkedDebtId } : {}),
     ...(input.forMonth ? { forMonth: input.forMonth } : {}),
     ...(input.type === 'Income' && input.incomeLineId && input.incomeSubtype !== 'debt_financing' ? { incomeLineId: input.incomeLineId } : {}),
     bucketItem: storedLink(input.bucketItem),
@@ -1958,6 +1959,8 @@ async function recordBucketLineItemPaymentWrite(
 
 export interface CreateDebtInput {
   name: string;
+  // 'owed': money you lent, so a 'cash' debt's amount leaves the wallet. Absent: 'owe'.
+  direction?: DebtDirection;
   description: string;
   debtType: DebtType;
   // The wallet a 'cash' debt's borrowed money lands in, required for
@@ -2027,6 +2030,7 @@ async function createDebtWrite(uid: string, input: CreateDebtInput, ctx: Currenc
       }
     : { type: 'none' };
   const isCash = input.debtType === 'cash' && Boolean(input.accountId);
+  const lent = input.direction === 'owed';
   const borrowingTransactionId = isCash ? (input.credit?.transactionId ?? crypto.randomUUID()) : null;
   const debtFields = {
     name: input.name,
@@ -2047,6 +2051,7 @@ async function createDebtWrite(uid: string, input: CreateDebtInput, ctx: Currenc
     paymentPlan,
     notes: input.notes,
     lender: input.lender ?? '',
+    direction: input.direction ?? 'owe',
     borrowingTransactionId,
     lastChangeId: null,
     paidOffAt: null,
@@ -2070,16 +2075,16 @@ async function createDebtWrite(uid: string, input: CreateDebtInput, ctx: Currenc
         {
           id: borrowingTransactionId,
           date: input.startDate,
-          type: 'Income',
-          description: input.credit?.description || `Loan received: ${input.name}`,
+          type: lent ? 'Expense' : 'Income',
+          description: input.credit?.description || `${lent ? 'Money lent' : 'Loan received'}: ${input.name}`,
           accountId: input.accountId!,
           categoryId: input.credit?.categoryId ?? null,
           amount: input.principalAmount,
-          direction: 'Inflow',
+          direction: lent ? 'Outflow' : 'Inflow',
           createdBy: uid,
           // Borrowed money is income for its month, as debt financing,
           // linked to the debt that tracks paying it back.
-          incomeSubtype: 'debt_financing',
+          incomeSubtype: lent ? null : 'debt_financing',
           linkedDebtId: id,
           bucketItem: storedLink(input.credit?.bucketItem),
         },
@@ -2091,7 +2096,7 @@ async function createDebtWrite(uid: string, input: CreateDebtInput, ctx: Currenc
     writeDebtActivity(tx, uid, id, {
       kind: 'created',
       title: 'Debt created',
-      lines: [isCash ? `Received into ${accountSnap!.data()?.name ?? 'an account'}, counted as income for its month (borrowed).` : 'Record only: your balances didn\u2019t change.'],
+      lines: [isCash && lent ? `Lent from ${accountSnap!.data()?.name ?? 'an account'}.` : isCash ? `Received into ${accountSnap!.data()?.name ?? 'an account'}, counted as income for its month (borrowed).` : 'Record only: your balances didn\u2019t change.'],
     });
   });
 
@@ -2166,7 +2171,9 @@ async function recordRepaymentWrite(
     const repaymentSnaps = await Promise.all(existingIds.map((id) => tx.get(repaymentRef(uid, debt.id, id))));
     const accountSnap = shouldLinkTransaction ? await tx.get(accountRef(uid, input.accountId!)) : null;
     const account = accountSnap?.data();
-    if (input.checkFunds && account) {
+    // Money you lent comes back in: an Income entry, and nothing to check.
+    const lent = current.direction === 'owed';
+    if (input.checkFunds && account && !lent) {
       const available = round2((account.currentBalance ?? 0) - (account.lockedAmount ?? 0));
       if (available < input.amount) {
         throw new Error(`${account.name} doesn\u2019t have enough money for this (${Math.round(available).toLocaleString('en-US')} available).`);
@@ -2183,12 +2190,13 @@ async function recordRepaymentWrite(
         {
           id: transactionId,
           date: input.date,
-          type: 'Expense',
-          description: `Repayment: ${current.name}`,
+          type: lent ? 'Income' : 'Expense',
+          description: `${lent ? 'Paid back' : 'Repayment'}: ${current.name}`,
+          ...(lent ? { incomeSubtype: 'other' as const } : {}),
           accountId: input.accountId!,
           categoryId: input.categoryId,
           amount: input.amount,
-          direction: 'Outflow',
+          direction: lent ? 'Inflow' : 'Outflow',
           createdBy: uid,
           isDebtRepayment: true,
           linkedDebtId: debt.id,
@@ -2272,7 +2280,7 @@ async function recordRepaymentWrite(
       kind: 'repayment',
       title: currentBalance <= 0 ? 'Paid off' : 'Repayment recorded',
       changes: [{ label: 'Balance owed', from: fmt(current.currentBalance), to: fmt(currentBalance) }],
-      lines: [account ? `${fmt(input.amount)} from ${account.name}.` : `${fmt(input.amount)}, not from your accounts.`],
+      lines: [account ? `${fmt(input.amount)} ${lent ? 'into' : 'from'} ${account.name}.` : `${fmt(input.amount)}, not from your accounts.`],
     });
   });
 
