@@ -1,0 +1,23 @@
+/* Close for a month, and Postpone (design page Payments calendar, section 2). */
+
+.body {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.lead {
+  margin-top: calc(-1 * var(--space-4));
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.text {
+  font-size: var(--text-body-sm);
+}
+
+.note {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  font-size: var(--text-body-sm);
+}

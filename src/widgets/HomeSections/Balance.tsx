@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { CalendarDays, Eye, EyeOff, Lock } from 'lucide-react';
 import { Amount, useHiddenAmounts, type Balance as BalanceFigures, type Bills } from '@/src/entities/Money';
 import { PressButton } from '@/src/shared/ui';
@@ -60,7 +61,11 @@ export function Balance({ balance, bills, monthName }: Props) {
             </dd>
           </div>
           <div>
-            <dt>Bills due</dt>
+            <dt>
+              <Link href="/payments/ready" className={styles.figureLink}>
+                Bills due
+              </Link>
+            </dt>
             <dd>
               <Amount value={bills.total} />
             </dd>
@@ -103,7 +108,7 @@ export function Balance({ balance, bills, monthName }: Props) {
             <CalendarDays size={16} aria-hidden className={styles.red} />
             <span>
               <span className={styles.figureName}>Bills due</span>
-              <span className={styles.figureNote}>{billsText}</span>
+              <span className={styles.figureNote}>{bills.count === 0 ? billsText : <Link href="/payments/ready" className={styles.figureLink}>{billsText}</Link>}</span>
             </span>
             <Amount value={bills.total} className={styles.figureValue} />
           </li>

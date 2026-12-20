@@ -77,7 +77,7 @@ export const SAMPLE_BASKET_ITEMS: Record<string, BasketItemSource[]> = {
     item('food', 'market', 'Market', 30000, [2026, 0, 19], 'cat-food', 'cash', from(['takings', null])),
   ],
   transport: [item('transport', 'taxi', 'Taxi fares', 36000, [2026, 0, 2], 'cat-transport', 'cash', from(['takings', null]))],
-  school: [item('school', 'fees', 'School fees', 32000, [2026, 0, 8], 'cat-school', 'mtn', from(['pay', null]))],
+  school: [item('school', 'fees', 'School fees', 32000, [2026, 0, 8], 'cat-school', 'mtn', { ...from(['pay', null]), monthOverrides: { '2026-12': { amount: 32000, dueDate: stamp(2026, 11, 30) } } })],
   onetime: [
     item('onetime', 'party', 'Party food', 6000, [2026, 11, 24], 'cat-food', 'cash', { recurrence: ONCE, ...from(['tenant-rent', null]) }),
     item('onetime', 'village', 'Taxi to the village', 4000, [2026, 11, 31], 'cat-transport', 'cash', { recurrence: ONCE, ...from(['tenant-rent', null]) }),

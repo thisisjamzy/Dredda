@@ -1,8 +1,13 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { PlannedScreen } from '@/src/screens/Planned';
+import { PaymentsScreen } from '@/src/screens/Payments';
 
 export const metadata: Metadata = { title: 'Payments calendar' };
 
 export default function PaymentsCalendarPage() {
-  return <PlannedScreen title="Payments calendar" />;
+  return (
+    <Suspense>
+      <PaymentsScreen />
+    </Suspense>
+  );
 }

@@ -662,3 +662,9 @@
     width: 160px;
   }
 }
+
+.figureLink {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

@@ -68,6 +68,31 @@
   color: var(--color-action-on-primary);
 }
 
+button.day {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.day:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.today {
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+}
+
+.day.chosen {
+  background: var(--color-accent-subtle);
+  color: var(--color-text-primary);
+  outline: var(--border-thick) solid var(--color-accent);
+}
+
 .dot {
   display: block;
   width: 4px;
@@ -78,6 +103,10 @@
 
 .due {
   background: var(--color-accent);
+}
+
+.overdue {
+  background: var(--color-text-primary);
 }
 
 .paid {

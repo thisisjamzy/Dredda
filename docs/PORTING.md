@@ -113,7 +113,7 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - **Data.** A month is Dreda's `useMonthBudget` and `monthTotals`, unchanged. `src/entities/Money/model/budget.ts` turns the result into the page's card, figures, chart, money to move, coming up, baskets and lessons (tested in `test/moneyBudget.test.ts` with the design's sample month). What people change goes through `src/entities/Money/api/budgetWrites.ts`, on Dreda's own writes (`src/core/shared/firestore/{overspend,moves,bucketBudget}.ts` and `budget/planPatch.ts`, ported with only the imports changed).
 - **Days of quiet items.** Dreda gives no due day to income that comes bit by bit, or to savings set aside. `quietDates` reads their days from the same rule (`itemOccurrenceDetail`), so weekly shop sales show in Coming up and a saving says the day it is planned for. `src/core` is not changed.
 - **A past month's chart** shows what was spent and saved, not what was planned, so it agrees with Left over.
-- **Money to move** gives the day the wallet first runs short. The design's sample says 30 December for MTN Mobile Money; the payments reach past its 45 000 on 20 December, so the page says that.
+- **Money to move** gives the day the wallet first runs short.
 - **Unplanned spending** (`/budget/unplanned?month=`) lists expenses in no basket item. Something bought three times or more this month, whose category a monthly basket already holds, is offered for that basket. The button opens New basket item filled in, so nothing is saved until the person confirms. "Not now" lasts until the page is opened again.
 - **Moves between baskets** are Dreda's `allocations`, and every one can be undone.
   - "Plan it" moves money from Not planned yet into a basket item: this month's, or next month's for a one-time basket such as a trip.
@@ -149,3 +149,20 @@ Decisions:
 - Closing or deleting a debt, or paying the last of it, removes its dated repayments that are not paid yet, with their budget lines. Undo after closing or paying puts them back.
 
 Left for later: reminders ("Remind me"), and choosing what an expected loan will pay for.
+
+## Payments calendar (design page Payments calendar)
+
+Routes `/payments` (with `?month=yyyy-MM`) and `/payments/ready`. `src/entities/Money/model/payments.ts` puts Dreda's month budget and debt schedule together, and `api/paymentWrites.ts` calls Dreda's writes. Tested in `test/moneyPayments.test.ts` (the sums, not the writes).
+
+Also ported: `firestore/movePayment.ts`. It now gives back the id of the copy it makes, so Undo can take it away.
+
+- **What is listed.** Basket items with a due day, and repayments of what you owe. The budget lines Dreda keeps for scheduled repayments (basket `debt-repayments`) are left out, because the debts themselves give them. Money owed to you is not listed.
+- **Still to pay** leaves out what is overdue, which has its own row, as in the design (81 000 and 5 000).
+- **Paid** is every basket expense paid in the month and the repayments made in it. The design says 172 000; the sample also has the school fees loan repaid on 15 December, so the page says 193 200.
+- **A repeating payment missed in a month that is over** is "Not paid", not overdue, as in Dreda. A missed debt repayment stays overdue and shows in this month.
+- **Ready to pay** goes through payments by date and takes each from its own wallet while the wallet can cover it. Money to move or save is left out: it is recorded on Money to move.
+- **Paying several** saves one entry at a time. If one fails it stops there, says so, and Undo takes back only those recorded.
+- **Close for this month** is Dreda's `closedFor` on the item. **Postpone** uses `movePlan`: within the month it is that month's own date; into another month, this month is skipped and a one-off copy is made in the other. An item due several times a month cannot be postponed.
+- **The plus button** adds a one-time expense to the One-time basket, stored with `itemKind: 'payment'` so it shows on its day.
+
+Left for later: expected returns from investments (not designed yet).

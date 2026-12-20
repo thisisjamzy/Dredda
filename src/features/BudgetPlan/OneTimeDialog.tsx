@@ -17,10 +17,12 @@ type Props = {
   categories: Choice[];
   wallets: Choice[];
   onDone: Done;
+  /** Added from the Payments calendar: something to pay on its day, so it shows there. */
+  payment?: boolean;
 };
 
 /** Something for this month only, kept in the One-time basket. */
-export function OneTimeDialog({ onClose, month, now, basket, categories, wallets, onDone }: Props) {
+export function OneTimeDialog({ onClose, month, now, basket, categories, wallets, onDone, payment = false }: Props) {
   const word = monthWord(month);
   const [item, setItem] = useState(() => ({ ...emptyItem(wallets[0]?.id ?? null), due: month === monthKeyOfDate(now) ? dayKeyOf(now) : `${month}-01` }));
   const [tried, setTried] = useState(false);
@@ -32,7 +34,7 @@ export function OneTimeDialog({ onClose, month, now, basket, categories, wallets
 
   const save = async () => {
     if (problems.name || problems.amount || wrongMonth) return setTried(true);
-    const { ok } = await run((uid, ctx) => addOneTime(uid, basket, itemInputOf(item, { kind: 'expense', startMonth: '', neededBy: '' }), month, ctx));
+    const { ok } = await run((uid, ctx) => addOneTime(uid, basket, { ...itemInputOf(item, { kind: 'expense', startMonth: '', neededBy: '' }), ...(payment ? { itemKind: 'payment' as const } : {}) }, month, ctx));
     if (!ok) return;
     onDone(`${item.name.trim()} added for ${word}`);
     onClose();

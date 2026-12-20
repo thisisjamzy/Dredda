@@ -34,7 +34,7 @@ test('Coming up includes income that comes bit by bit, on its next day', () => {
 test('money to move: savings by their own day, and the wallet that is short', () => {
   assert.deepEqual(
     view('2026-12').moves.map((m) => [m.toName, m.amount, day(m.by)]),
-    [['MTN Mobile Money', 26000, '20/12'], ['Rainy day', 25000, '28/12']],
+    [['Rainy day', 25000, '28/12'], ['MTN Mobile Money', 26000, '30/12']],
   );
 });
 

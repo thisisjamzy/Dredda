@@ -153,8 +153,8 @@ test('money to move: what is left, what went, and what was paid another way', ()
   const dec = month('2026-12');
   const v = movesView(dec);
   assert.deepEqual([v.stillToMove, v.moved, v.pairs.length], [51000, 45000, 3]);
-  assert.deepEqual(v.pairs.map((p) => [p.toName, p.moved, p.total, p.left]), [['MTN Mobile Money', 0, 26000, 26000], ['Rainy day', 25000, 50000, 25000], ['Cash bag', 20000, 20000, 0]]);
-  assert.deepEqual(v.pairs[1].items, [{ bucketId: 'roof', itemId: 'roof-end', left: 25000 }]);
+  assert.deepEqual(v.pairs.map((p) => [p.toName, p.moved, p.total, p.left]), [['Rainy day', 25000, 50000, 25000], ['MTN Mobile Money', 0, 26000, 26000], ['Cash bag', 20000, 20000, 0]]);
+  assert.deepEqual(v.pairs[0].items, [{ bucketId: 'roof', itemId: 'roof-end', left: 25000 }]);
   const settled = movesView({ ...dec, resolutions: [{ id: 'r', fromId: 'everyday', toId: 'mtn', amount: 26000 }] });
   assert.equal(settled.stillToMove, 25000);
   assert.equal(settled.pairs.find((p) => p.toId === 'mtn')!.left, 0);
