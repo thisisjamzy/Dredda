@@ -10,6 +10,7 @@ import { ConfirmDialog, PressButton, PressLink } from '@/src/shared/ui';
 import { PreferencesSection } from './PreferencesSection';
 import { ProfileSection } from './ProfileSection';
 import { ArchivedSection } from './ArchivedSection';
+import { ImportSection } from './ImportSection';
 import { ChecksSection, UnaccountedSection } from './ChecksSection';
 import { ReconcileSection } from './ReconcileSection';
 import { PARENT, PHONE_GROUPS, SECTIONS, sectionOf, type SettingsSection } from './sections';
@@ -80,6 +81,7 @@ function Section({ id }: { id: SettingsSection }) {
   if (id === 'checks') return <ChecksSection />;
   if (id === 'unaccounted') return <UnaccountedSection />;
   if (id === 'archived') return <ArchivedSection />;
+  if (id === 'import') return <ImportSection />;
   return <p className={styles.soon}>This section is being built.</p>;
 }
 

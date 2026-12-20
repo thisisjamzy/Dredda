@@ -1,11 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { motion } from 'motion/react';
-import { Check } from 'lucide-react';
 import { amount, Amount, checkPlan, countRows, gapWords, reconcileWallets, typedAmount, useDone, useWallets, useWalletWriter, Words, marked, type GapChoice } from '@/src/entities/Money';
-import { spring } from '@/src/shared/motion/tokens';
 import { Button, ButtonLink, PressLink, RadioCards, TextField } from '@/src/shared/ui';
+import { StepBar } from './StepBar';
 import styles from './Settings.module.css';
 
 type Step = 'count' | 'check' | 'done';
@@ -14,22 +12,6 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 'check', label: 'Check' },
   { id: 'done', label: 'Done' },
 ];
-
-/** The three steps along the top: done ones ticked, the one open named. */
-function Steps({ step }: { step: Step }) {
-  const at = STEPS.findIndex((s) => s.id === step);
-  return (
-    <ol className={styles.steps} aria-label="Steps">
-      {STEPS.map((s, i) => (
-        <li key={s.id} className={i <= at ? styles.stepOn : undefined} aria-current={i === at ? 'step' : undefined}>
-          <span className={styles.stepDot}>{i < at ? <Check size={14} aria-label="Done" /> : i + 1}</span>
-          {i === at && <span>{s.label}</span>}
-          <motion.span className={styles.stepBar} initial={false} animate={{ scaleX: i <= at ? 1 : 0 }} transition={spring} aria-hidden />
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 /** Reconcile wallets (design page Settings, section 2): count, check, done. */
 export function ReconcileSection() {
@@ -60,7 +42,7 @@ export function ReconcileSection() {
 
   return (
     <div className={styles.form}>
-      <Steps step={step} />
+      <StepBar steps={STEPS} step={step} />
       {step === 'count' && (
         <>
           <ul className={styles.countList}>

@@ -164,6 +164,8 @@ export interface CreateTransactionInput {
   linkedDebtId?: string | null;
   // Dredda's own: see FirestoreTransaction.linkedInvestmentId.
   investment?: { id: string; part: InvestmentPart; due: string | null } | null;
+  // Dredda's own: see FirestoreTransaction.importId.
+  importId?: string | null;
   // PRD-AUDIT-RECONCILIATION.md, set only by createBackfillSpread (a
   // recurring transaction spread across a range of past months) and
   // recordTransactionExplainingUnjustifiedBalance/recordIncomeExplainingUnjustifiedBalance
@@ -282,6 +284,7 @@ export function writeTransactionContribution(
     ...(input.type === 'Income' && input.incomeSubtype ? { incomeSubtype: input.incomeSubtype } : {}),
     ...(input.linkedDebtId && !input.isDebtRepayment ? { linkedDebtId: input.linkedDebtId } : {}),
     ...(input.investment ? { linkedInvestmentId: input.investment.id, investmentPart: input.investment.part, investmentDue: input.investment.due } : {}),
+    ...(input.importId ? { importId: input.importId } : {}),
     ...(input.forMonth ? { forMonth: input.forMonth } : {}),
     ...(input.type === 'Income' && input.incomeLineId && input.incomeSubtype !== 'debt_financing' ? { incomeLineId: input.incomeLineId } : {}),
     bucketItem: storedLink(input.bucketItem),

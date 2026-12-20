@@ -1,0 +1,70 @@
+// Import data: what is already in Dredda for the file's days, adding the
+// rows, and undoing an import. Every row goes through Dreda's own create
+// (aggregation.ts, unguarded as Dreda's import does: a statement can hold
+// two identical rows on purpose), one at a time, sharing one
+// backfillBatchId so Dreda's deleteBackfillBatch undoes the lot.
+
+import { getDocs, query, where, Timestamp } from 'firebase/firestore';
+import { createTransactionWithAggregationWrite, deleteBackfillBatch } from '@/src/core/shared/firestore/aggregation';
+import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
+import { transactionsRef } from '@/src/core/shared/firestore/refs';
+import type { FirestoreTransaction } from '@/src/core/shared/firestore/types';
+import { zonedDay } from '@/src/core/shared/import/cells';
+import { DEFAULT_TIME_ZONE, withTransactionTime } from '@/src/core/viewmodels/transactionTime';
+import type { ExistingEntry, ImportRow } from '../model/csvImport';
+import { SAMPLE_EXISTING } from './sampleImport';
+
+/** Every expense and income from the first to the last day in the file (a day either side, for time zones). */
+export async function existingEntries(uid: string | null, days: string[], timeZone: string = DEFAULT_TIME_ZONE): Promise<ExistingEntry[]> {
+  if (!uid) return SAMPLE_EXISTING;
+  if (days.length === 0) return [];
+  const sorted = [...days].sort();
+  const from = new Date(`${sorted[0]}T00:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - 1);
+  const to = new Date(`${sorted[sorted.length - 1]}T00:00:00Z`);
+  to.setUTCDate(to.getUTCDate() + 2);
+  const snap = await getDocs(query(transactionsRef(uid), where('date', '>=', Timestamp.fromDate(from)), where('date', '<', Timestamp.fromDate(to))));
+  return snap.docs.map((d) => {
+    const t = d.data() as FirestoreTransaction;
+    return { importId: t.importId ?? null, day: zonedDay((t.occurredAt ?? t.date).toDate(), timeZone), amount: t.amount, accountId: t.accountId };
+  });
+}
+
+/** Adds the rows in date order; returns the batch, so it can be undone. Stops at the first row that fails. */
+export async function importRows(uid: string, rows: ImportRow[], ctx: CurrencyContext, timeZone: string = DEFAULT_TIME_ZONE, onProgress?: (done: number) => void): Promise<string> {
+  const batchId = crypto.randomUUID();
+  let done = 0;
+  for (const r of rows) {
+    const when = withTransactionTime(r.day, r.minutes, new Date(), timeZone);
+    try {
+      await createTransactionWithAggregationWrite(
+        {
+          id: crypto.randomUUID(),
+          date: when.date,
+          occurredAt: when.occurredAt,
+          timeSource: r.minutes === null ? 'recorded' : 'user',
+          type: r.direction === 'Inflow' ? 'Income' : 'Expense',
+          description: r.note && r.note !== r.name ? `${r.name}, ${r.note}` : r.name,
+          accountId: r.walletId,
+          categoryId: r.categoryId,
+          amount: r.amount,
+          direction: r.direction,
+          createdBy: uid,
+          isHistoricBackfill: true,
+          backfillBatchId: batchId,
+          importId: r.importId,
+        },
+        ctx,
+      );
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'it could not be saved.';
+      throw Object.assign(new Error(`Stopped at line ${r.line}: ${reason} ${done} of ${rows.length} rows were added. Undo this import, fix the file and try again.`), { batchId });
+    }
+    done += 1;
+    onProgress?.(done);
+  }
+  return batchId;
+}
+
+/** Deletes every row of the import, putting each wallet back (Dreda's deleteBackfillBatch). */
+export const undoImport = (uid: string, batchId: string, ctx: CurrencyContext) => deleteBackfillBatch(uid, batchId, ctx);

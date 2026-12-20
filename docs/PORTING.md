@@ -200,3 +200,10 @@ Left for later: expected returns from investments (not designed yet).
 - The forms and record pages of Debts and Investments share `entities/Money/ui/MoneyFields.tsx` and `widgets/MoneyRecord`.
 
 Not built yet: reminders (until Dredda sends them), and investments on Payments calendar, Home, Analytics and Forecast. Money put in counts as money out, as money lent does.
+
+## Settings: reconcile, balance checks, archived baskets, import (20 December 2026)
+
+- Reconcile and revert use Dreda's `unaccountedBalance.ts` (`performReconciliation`, `previewRevertReconciliation`, `revertReconciliation`), copied into `src/core/shared/firestore/` with one change: the transfer kind type comes from `FirestoreTransfer['kind']`, as Dredda has no `viewmodels/categories`.
+- Archived baskets use Dreda's `restoreBucket` and `deleteBucket` unchanged: a basket with linked payments or budget moves cannot be deleted, so the dialog says so (the design shows deleting it anyway).
+- Import data is Dredda's own (Dreda's importer reads a whole workbook of every record type). Dates and times are read with Dreda's `core/shared/import/cells.ts`. Each row goes through Dreda's `createTransactionWithAggregationWrite`, marked `isHistoricBackfill` with one `backfillBatchId` per import, so Undo is Dreda's `deleteBackfillBatch`.
+- New field, Dredda's own: `importId` on transactions (the row's ID in the imported file), so the same row is never added twice. Optional; Dreda ignores it.

@@ -216,6 +216,9 @@ export interface FirestoreTransaction {
   linkedInvestmentId?: string | null;
   investmentPart?: InvestmentPart | null;
   investmentDue?: string | null;
+  // Dredda's own (Import data, not in Dreda): the row's ID in the imported
+  // file, so the same row is never added twice. Dreda ignores it.
+  importId?: string | null;
   // PRD-AUDIT-RECONCILIATION.md section 1.2, true for every occurrence a
   // backfill spread generated (src/shared/firestore/aggregation.ts's
   // createBackfillSpread); backfillBatchId is shared by every occurrence
