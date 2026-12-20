@@ -1,0 +1,421 @@
+/* New entry: white surfaces on an ivory page, no borders (design note,
+   Forms section 0). */
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- The banner ---- */
+
+.bannerWrap {
+  position: relative;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bannerIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-canvas);
+  color: var(--color-accent);
+}
+
+.bannerText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.bannerType {
+  font-weight: var(--weight-semibold);
+}
+
+.bannerSummary {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bannerAction {
+  flex-shrink: 0;
+  color: var(--color-accent);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* The details open under the banner, over the amount. */
+.detailsPanel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  z-index: var(--z-menu);
+  max-height: min(40rem, calc(100dvh - 12rem));
+  overflow-y: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-3);
+  transform-origin: top center;
+}
+
+.details {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.detailsLabel {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.types {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.type {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-ivory);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.typeOn {
+  color: var(--color-on-accent);
+}
+
+/* The chosen type's red slides between types (MOTION.md, segmented controls). */
+.typeHighlight {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+
+.typeContent {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+
+.rows {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rowWrap {
+  border-radius: var(--radius-md);
+  background: var(--color-bg-ivory);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label arrow'
+    'value arrow';
+  align-items: center;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-ivory);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowFixed {
+  background: transparent;
+  cursor: default;
+}
+
+.rowLabel {
+  grid-area: label;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.rowValue {
+  grid-area: value;
+  overflow: hidden;
+  font-size: var(--text-body-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowFixed .rowValue {
+  color: var(--color-text-muted);
+}
+
+.rowArrow {
+  grid-area: arrow;
+  display: grid;
+  color: var(--color-accent);
+}
+
+.rowBody {
+  overflow: hidden;
+}
+
+.rowInner {
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.choiceOn {
+  font-weight: var(--weight-semibold);
+}
+
+.choiceText {
+  display: grid;
+  min-width: 0;
+}
+
+.choiceNote {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+}
+
+.rowInner > .choiceNote {
+  padding: var(--space-2) var(--space-1) 0;
+}
+
+.tick {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.when {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+}
+
+.timeRow {
+  max-width: 12rem;
+}
+
+/* ---- The amount ---- */
+
+.amountCard {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-6) var(--space-4) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+}
+
+.amountRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+.amount {
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-entry-amount);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-entry-amount);
+  letter-spacing: var(--tracking-h1);
+  font-variant-numeric: tabular-nums;
+}
+
+.amountEmpty {
+  color: var(--color-text-muted);
+}
+
+.amountInput {
+  field-sizing: content;
+  min-width: 1ch;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: center;
+  outline: none;
+  caret-color: var(--color-accent);
+}
+
+.amountInput::placeholder {
+  color: var(--color-text-muted);
+}
+
+.currency {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.amountHint {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.note {
+  width: 100%;
+  margin-top: var(--space-3);
+  padding: var(--space-3) 0 0;
+  border: 0;
+  border-top: var(--border-thin) dashed var(--color-border);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  text-align: center;
+  outline: none;
+}
+
+.note::placeholder {
+  color: var(--color-text-muted);
+}
+
+.pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.key {
+  display: grid;
+  place-items: center;
+  height: var(--control-lg);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.problem {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-primary);
+  text-align: center;
+}
+
+.save {
+  margin-top: var(--space-2);
+}
+
+/* ---- Saved ---- */
+
+.saved {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.savedIcon {
+  display: grid;
+  place-items: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.savedTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+}
+
+.savedLead {
+  color: var(--color-text-muted);
+}
+
+.savedActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .key {
+    height: calc(var(--control-lg) + var(--space-3));
+  }
+
+  .amountCard {
+    padding-top: var(--space-8);
+  }
+}

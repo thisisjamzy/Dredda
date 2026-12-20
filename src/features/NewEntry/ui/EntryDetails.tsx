@@ -1,0 +1,265 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, HandCoins, Vault, type LucideIcon } from 'lucide-react';
+import {
+  amount as group,
+  basketsFor,
+  ENTRY_TYPES,
+  fcfa,
+  itemOf,
+  itemsIn,
+  minutesOf,
+  typedAmount,
+  whenLabel,
+  withBasket,
+  withItem,
+  withType,
+  type EntryDraft,
+  type EntryLookups,
+  type EntryType,
+  type EntryWallet,
+} from '@/src/entities/Money';
+import { spring } from '@/src/shared/motion/tokens';
+import { Button, PressButton, RangeCalendar, TextField } from '@/src/shared/ui';
+import styles from '../NewEntry.module.css';
+
+export const TYPE_ICON: Record<EntryType, LucideIcon> = { expense: ArrowUpRight, income: ArrowDownLeft, savings: Vault, transfer: ArrowLeftRight, debt: HandCoins };
+
+type RowId = 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'when';
+
+type Props = {
+  draft: EntryDraft;
+  look: EntryLookups;
+  now: Date;
+  onChange: (next: EntryDraft) => void;
+  onDone: () => void;
+  /** What still stops it being saved, once Save has been pressed. */
+  problem: string | null;
+};
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const clockOf = (m: number) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+const dayToDate = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+const dayOfDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+/** A choice in a row's list, with an optional second line and a tick when chosen. */
+function Choice({ label, note, chosen, onPick }: { label: string; note?: string; chosen: boolean; onPick: () => void }) {
+  return (
+    <li>
+      <PressButton className={`${styles.choice} ${chosen ? styles.choiceOn : ''}`} role="menuitemradio" aria-checked={chosen} onClick={onPick}>
+        <span className={styles.choiceText}>
+          <span>{label}</span>
+          {note && <span className={styles.choiceNote}>{note}</span>}
+        </span>
+        {chosen && <Check size={18} aria-hidden className={styles.tick} />}
+      </PressButton>
+    </li>
+  );
+}
+
+/** A field of the entry: its label and value; tapping opens its choices right under it. */
+function Row({ id, label, value, open, onToggle, fixed, children }: { id: RowId; label: string; value: string; open: boolean; onToggle: (id: RowId) => void; fixed?: boolean; children?: ReactNode }) {
+  if (fixed)
+    return (
+      <div className={`${styles.row} ${styles.rowFixed}`}>
+        <span className={styles.rowLabel}>{label}</span>
+        <span className={styles.rowValue}>{value}</span>
+      </div>
+    );
+  return (
+    <div className={styles.rowWrap}>
+      <PressButton className={`${styles.row} ${open ? styles.rowOpen : ''}`} aria-expanded={open} onClick={() => onToggle(id)}>
+        <span className={styles.rowLabel}>{label}</span>
+        <span className={styles.rowValue}>{value}</span>
+        <motion.span className={styles.rowArrow} animate={{ rotate: open ? 90 : 0 }} transition={spring} aria-hidden>
+          <ArrowUpRight size={18} />
+        </motion.span>
+      </PressButton>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div className={styles.rowBody} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring}>
+            <div className={styles.rowInner}>{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/** "What kind of entry" and every field it needs (design: Forms, "Expense details"). */
+export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Props) {
+  const [open, setOpen] = useState<RowId | null>(null);
+  const toggle = (id: RowId) => setOpen((o) => (o === id ? null : id));
+  const pick = (next: EntryDraft, then: RowId | null = null) => {
+    onChange(next);
+    setOpen(then);
+  };
+  const d = draft;
+  const usable = look.wallets.filter((w) => !w.frozen);
+  const walletName = (id: string | null) => look.wallets.find((w) => w.id === id)?.name ?? 'Choose a wallet';
+  const walletList = (key: 'fromId' | 'toId', list: EntryWallet[], then: RowId | null) => (
+    <ul role="menu" className={styles.choices}>
+      {list.map((w) => (
+        <Choice key={w.id} label={w.name} note={`${fcfa(w.balance)}${w.savings ? ', savings' : ''}`} chosen={d[key] === w.id} onPick={() => pick({ ...d, [key]: w.id }, then)} />
+      ))}
+    </ul>
+  );
+
+  const baskets = basketsFor(d.type, look.items);
+  const items = itemsIn(d.type, d.bucketId, look.items);
+  const item = itemOf(d, look.items);
+  const categories = look.categories.filter((c) => c.type === (d.type === 'income' ? 'Income' : 'Expense'));
+  const categoryName = look.categories.find((c) => c.id === d.categoryId)?.name;
+  const savingsWallets = usable.filter((w) => w.savings && w.id !== d.fromId);
+  const debt = look.debts.find((x) => x.id === d.debtId);
+
+  return (
+    <div className={styles.details}>
+      <p className={styles.detailsLabel} id="kind-label">
+        What kind of entry
+      </p>
+      <div className={styles.types} role="radiogroup" aria-labelledby="kind-label">
+        {ENTRY_TYPES.map((t) => {
+          const Icon = TYPE_ICON[t.value];
+          const on = d.type === t.value;
+          return (
+            <PressButton key={t.value} role="radio" aria-checked={on} className={`${styles.type} ${on ? styles.typeOn : ''}`} onClick={() => pick(withType(d, t.value))}>
+              {on && <motion.span layoutId="entry-type" className={styles.typeHighlight} transition={spring} aria-hidden />}
+              <span className={styles.typeContent}>
+                <Icon size={18} aria-hidden />
+                {t.label}
+              </span>
+            </PressButton>
+          );
+        })}
+      </div>
+
+      <div className={styles.rows}>
+        {(d.type === 'expense' || d.type === 'income') && (
+          <>
+            <Row id="basket" label="Basket" value={d.notPlanned ? 'Not planned' : (baskets.find((b) => b.id === d.bucketId)?.name ?? 'Choose a basket')} open={open === 'basket'} onToggle={toggle}>
+              <ul role="menu" className={styles.choices}>
+                {baskets.map((b) => (
+                  <Choice key={b.id} label={b.name} note={b.left > 0 ? `${fcfa(b.left)} left` : 'Nothing left this month'} chosen={!d.notPlanned && d.bucketId === b.id} onPick={() => pick(withBasket(d, b.id), 'item')} />
+                ))}
+                <Choice label="Not planned" note={d.type === 'expense' ? 'Counts as unplanned spending' : 'Money you did not plan for'} chosen={d.notPlanned} onPick={() => pick(withBasket(d, null), 'category')} />
+              </ul>
+              {baskets.length === 0 && <p className={styles.choiceNote}>No baskets this month. Make one on the Baskets page, or choose Not planned.</p>}
+            </Row>
+            {!d.notPlanned && d.bucketId && (
+              <Row id="item" label="Item" value={item?.name ?? 'Choose an item'} open={open === 'item'} onToggle={toggle}>
+                <ul role="menu" className={styles.choices}>
+                  {items.map((i) => (
+                    <Choice key={i.key} label={i.name} note={i.left > 0 ? `${fcfa(i.left)} ${d.type === 'income' ? 'to come' : 'left'}` : d.type === 'income' ? 'All in' : 'Paid'} chosen={d.itemId === i.itemId} onPick={() => pick(withItem(d, i))} />
+                  ))}
+                </ul>
+              </Row>
+            )}
+            <Row id={d.type === 'income' ? 'to' : 'from'} label={d.type === 'income' ? 'Into wallet' : 'From wallet'} value={walletName(d.type === 'income' ? d.toId : d.fromId)} open={open === (d.type === 'income' ? 'to' : 'from')} onToggle={toggle}>
+              {walletList(d.type === 'income' ? 'toId' : 'fromId', usable, null)}
+            </Row>
+            {d.notPlanned ? (
+              <Row id="category" label="Category" value={categoryName ?? 'Choose a category'} open={open === 'category'} onToggle={toggle}>
+                <ul role="menu" className={styles.choices}>
+                  {categories.map((c) => (
+                    <Choice key={c.id} label={c.name} chosen={d.categoryId === c.id} onPick={() => pick({ ...d, categoryId: c.id })} />
+                  ))}
+                </ul>
+                {categories.length === 0 && <p className={styles.choiceNote}>No categories yet. Add them in Settings.</p>}
+              </Row>
+            ) : (
+              <Row id="category" label="Category" value={item ? `${item.categoryName || 'None'}, set by the item` : 'Set by the item'} open={false} onToggle={toggle} fixed />
+            )}
+          </>
+        )}
+
+        {d.type === 'savings' && (
+          <>
+            <Row id="goal" label="Savings basket" value={look.goals.find((g) => g.id === d.goalId)?.name ?? 'None'} open={open === 'goal'} onToggle={toggle}>
+              <ul role="menu" className={styles.choices}>
+                {look.goals.map((g) => (
+                  <Choice key={g.id} label={g.name} chosen={d.goalId === g.id} onPick={() => pick({ ...d, goalId: g.id }, 'from')} />
+                ))}
+                <Choice label="None" note="Just savings, for no goal in particular" chosen={!d.goalId} onPick={() => pick({ ...d, goalId: null }, 'from')} />
+              </ul>
+            </Row>
+            <Row id="from" label="From wallet" value={walletName(d.fromId)} open={open === 'from'} onToggle={toggle}>
+              {walletList('fromId', usable.filter((w) => !w.savings), 'to')}
+            </Row>
+            <Row id="to" label="Into wallet" value={walletName(d.toId)} open={open === 'to'} onToggle={toggle}>
+              {savingsWallets.length > 0 ? walletList('toId', savingsWallets, null) : <p className={styles.choiceNote}>No savings wallet yet. Block a wallet as savings, or add a Savings Account, on the Wallets page.</p>}
+            </Row>
+          </>
+        )}
+
+        {d.type === 'transfer' && (
+          <>
+            <Row id="from" label="From" value={walletName(d.fromId)} open={open === 'from'} onToggle={toggle}>
+              {walletList('fromId', usable, 'to')}
+            </Row>
+            <Row id="to" label="To" value={walletName(d.toId)} open={open === 'to'} onToggle={toggle}>
+              {walletList(
+                'toId',
+                usable.filter((w) => w.id !== d.fromId),
+                null,
+              )}
+            </Row>
+            <Row id="charge" label="Charge" value={Number(d.charge) > 0 ? `${group(Number(d.charge))} FCFA, recorded as a cost` : 'None'} open={open === 'charge'} onToggle={toggle}>
+              <TextField label="What the move cost" inputMode="decimal" value={d.charge} placeholder="0" suffix="FCFA" hint="Taken from the first wallet, on top of the amount." onChange={(e) => onChange({ ...d, charge: typedAmount(e.target.value) })} />
+            </Row>
+          </>
+        )}
+
+        {d.type === 'debt' && (
+          <>
+            <Row id="debt" label="Debt" value={debt ? `${debt.name}${debt.lender ? `, ${debt.lender}` : ''}` : 'Choose the debt'} open={open === 'debt'} onToggle={toggle}>
+              <ul role="menu" className={styles.choices}>
+                {look.debts.map((x) => (
+                  <Choice key={x.id} label={x.name} note={`${x.lender ? `${x.lender}, ` : ''}${fcfa(x.balance)} left`} chosen={d.debtId === x.id} onPick={() => pick({ ...d, debtId: x.id }, 'from')} />
+                ))}
+              </ul>
+              {look.debts.length === 0 && <p className={styles.choiceNote}>You have no debts to pay back.</p>}
+            </Row>
+            <Row id="debt" label="What happened" value="You paid some back" open={false} onToggle={toggle} fixed />
+            <Row id="from" label="From wallet" value={walletName(d.fromId)} open={open === 'from'} onToggle={toggle}>
+              {walletList('fromId', usable, null)}
+            </Row>
+          </>
+        )}
+
+        <Row id="when" label="Date and time" value={whenLabel(d.day, d.time, now)} open={open === 'when'} onToggle={toggle}>
+          <div className={styles.when}>
+            <RangeCalendar from={dayToDate(d.day)} to={dayToDate(d.day)} max={now} onPick={(day) => onChange({ ...d, day: dayOfDate(day) })} />
+            <div className={styles.timeRow}>
+              <TextField
+                label="Time"
+                inputMode="numeric"
+                placeholder={clockOf(now.getHours() * 60 + now.getMinutes())}
+                defaultValue={d.time === null ? '' : clockOf(d.time)}
+                hint="Leave it empty for the time you save."
+                onChange={(e) => {
+                  const m = minutesOf(e.target.value);
+                  if (m !== null || e.target.value === '') onChange({ ...d, time: m });
+                }}
+              />
+            </div>
+          </div>
+        </Row>
+      </div>
+
+      {problem && (
+        <p className={styles.problem} role="status">
+          {problem}
+        </p>
+      )}
+      <Button variant="accent" onClick={onDone}>
+        Done
+      </Button>
+    </div>
+  );
+}

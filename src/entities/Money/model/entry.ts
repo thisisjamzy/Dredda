@@ -1,0 +1,293 @@
+// New entry (design page Forms, section 0, "New entry, on one page"): the
+// form's state and rules, pure so they can be tested. The writes are in
+// api/entryWrites.ts and follow Dreda's logic/addTransaction handleConfirm.
+
+import { fcfa } from './format';
+
+export type EntryType = 'expense' | 'income' | 'savings' | 'transfer' | 'debt';
+
+export const ENTRY_TYPES: { value: EntryType; label: string }[] = [
+  { value: 'expense', label: 'Expense' },
+  { value: 'income', label: 'Income' },
+  { value: 'savings', label: 'Savings' },
+  { value: 'transfer', label: 'Transfer' },
+  { value: 'debt', label: 'Debt' },
+];
+
+/** What the banner calls it. */
+export const ENTRY_TITLE: Record<EntryType, string> = {
+  expense: 'Expense',
+  income: 'Income',
+  savings: 'Savings',
+  transfer: 'Transfer',
+  debt: 'Debt repayment',
+};
+
+export const SAVE_LABEL: Record<EntryType, string> = {
+  expense: 'Save expense',
+  income: 'Save income',
+  savings: 'Save to savings',
+  transfer: 'Save transfer',
+  debt: 'Save repayment',
+};
+
+/** What a saved entry is called in "Expense saved". */
+export const SAVED_TITLE: Record<EntryType, string> = {
+  expense: 'Expense saved',
+  income: 'Income saved',
+  savings: 'Savings saved',
+  transfer: 'Transfer saved',
+  debt: 'Repayment saved',
+};
+
+/** The basket item type each entry type pays. */
+const ITEM_TYPE: Partial<Record<EntryType, 'Expense' | 'Income' | 'Savings'>> = { expense: 'Expense', income: 'Income' };
+
+export interface EntryWallet {
+  id: string;
+  name: string;
+  balance: number;
+  /** Blocked or a Savings Account: counts as savings. */
+  savings: boolean;
+  /** Dreda's frozen: no entries in or out until it is unfrozen. */
+  frozen: boolean;
+}
+
+export interface EntryItem {
+  /** itemId@month */
+  key: string;
+  itemId: string;
+  bucketId: string;
+  bucketName: string;
+  name: string;
+  type: 'Expense' | 'Income' | 'Savings' | 'Transfer';
+  categoryId: string | null;
+  categoryName: string;
+  /** What is still to pay (or to come in) this month. */
+  left: number;
+  accountId: string | null;
+}
+
+export interface EntryCategory {
+  id: string;
+  name: string;
+  type: 'Expense' | 'Income' | 'Savings';
+}
+
+export interface EntryGoal {
+  id: string;
+  name: string;
+}
+
+export interface EntryDebt {
+  id: string;
+  name: string;
+  lender: string;
+  balance: number;
+}
+
+export interface EntryLookups {
+  wallets: EntryWallet[];
+  items: EntryItem[];
+  categories: EntryCategory[];
+  goals: EntryGoal[];
+  debts: EntryDebt[];
+}
+
+export interface EntryDraft {
+  type: EntryType;
+  /** Digits as typed, at most one decimal point. */
+  amount: string;
+  note: string;
+  /** Expense and income: the basket item it pays, or "not planned" with a category. */
+  bucketId: string | null;
+  itemId: string | null;
+  notPlanned: boolean;
+  categoryId: string | null;
+  fromId: string | null;
+  toId: string | null;
+  /** Transfers: what the move cost, as typed. */
+  charge: string;
+  goalId: string | null;
+  debtId: string | null;
+  /** yyyy-MM-dd */
+  day: string;
+  /** Minutes after midnight, or null for "the time it is saved". */
+  time: number | null;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+export const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const monthOfDay = (day: string) => day.slice(0, 7);
+const dateOfDay = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+export function emptyEntry(now: Date, type: EntryType = 'expense'): EntryDraft {
+  return { type, amount: '', note: '', bucketId: null, itemId: null, notPlanned: false, categoryId: null, fromId: null, toId: null, charge: '', goalId: null, debtId: null, day: dayOf(now), time: null };
+}
+
+// ---- The amount ----
+
+const MAX_DIGITS = 12;
+export type PadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '000' | 'back';
+
+/** The number pad: no leading zeros, at most 12 digits. */
+export function pressKey(amount: string, key: PadKey): string {
+  if (key === 'back') return amount.slice(0, -1);
+  const next = amount === '0' || amount === '' ? key.replace(/^0+/, '') : amount + key;
+  return next.replace(/\D/g, '').length > MAX_DIGITS ? amount : next;
+}
+
+/** What was typed on a keyboard: digits and one decimal point, two places. */
+export function typedAmount(text: string): string {
+  const clean = text.replace(/[^\d.]/g, '');
+  const [whole, ...rest] = clean.split('.');
+  const digits = whole.replace(/^0+(?=\d)/, '').slice(0, MAX_DIGITS);
+  return rest.length ? `${digits || '0'}.${rest.join('').slice(0, 2)}` : digits;
+}
+
+export const amountOfEntry = (text: string) => {
+  const n = Number(text);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+};
+
+// ---- Choices ----
+
+/** The baskets with items an entry of this type can pay, in the order they come. */
+export function basketsFor(type: EntryType, items: EntryItem[]): { id: string; name: string; left: number; count: number }[] {
+  const want = ITEM_TYPE[type];
+  if (!want) return [];
+  const out = new Map<string, { id: string; name: string; left: number; count: number }>();
+  for (const i of items) {
+    if (i.type !== want) continue;
+    const b = out.get(i.bucketId) ?? { id: i.bucketId, name: i.bucketName, left: 0, count: 0 };
+    b.left += Math.max(0, i.left);
+    b.count += 1;
+    out.set(i.bucketId, b);
+  }
+  return [...out.values()];
+}
+
+export function itemsIn(type: EntryType, bucketId: string | null, items: EntryItem[]): EntryItem[] {
+  const want = ITEM_TYPE[type];
+  return bucketId && want ? items.filter((i) => i.bucketId === bucketId && i.type === want) : [];
+}
+
+export const itemOf = (d: EntryDraft, items: EntryItem[]) => (d.itemId ? items.find((i) => i.itemId === d.itemId && i.bucketId === d.bucketId) ?? null : null);
+
+/** Changing the type keeps the amount, note, date and time, and the wallet it uses. */
+export function withType(d: EntryDraft, type: EntryType): EntryDraft {
+  if (type === d.type) return d;
+  const wallet = d.type === 'income' ? d.toId : d.fromId;
+  const next: EntryDraft = { ...emptyEntry(new Date(), type), amount: d.amount, note: d.note, day: d.day, time: d.time };
+  return type === 'income' ? { ...next, toId: wallet } : { ...next, fromId: wallet };
+}
+
+export function withBasket(d: EntryDraft, bucketId: string | null): EntryDraft {
+  if (bucketId === null) return { ...d, bucketId: null, itemId: null, notPlanned: true };
+  return { ...d, bucketId, itemId: d.bucketId === bucketId ? d.itemId : null, notPlanned: false, categoryId: d.bucketId === bucketId ? d.categoryId : null };
+}
+
+/** Choosing an item sets its category, and its wallet when none is chosen yet. */
+export function withItem(d: EntryDraft, item: EntryItem): EntryDraft {
+  const walletKey = d.type === 'income' ? 'toId' : 'fromId';
+  return { ...d, bucketId: item.bucketId, itemId: item.itemId, notPlanned: false, categoryId: item.categoryId, [walletKey]: d[walletKey] ?? item.accountId, amount: d.amount || (item.left > 0 ? String(Math.round(item.left)) : '') };
+}
+
+// ---- Reading it back ----
+
+const nameIn = <T extends { id: string; name: string }>(list: T[], id: string | null) => (id ? list.find((x) => x.id === id)?.name ?? null : null);
+
+/** The banner's second line, such as "Electricity, in Monthly bills". */
+export function summaryOf(d: EntryDraft, look: EntryLookups): string {
+  const wallet = (id: string | null) => nameIn(look.wallets, id);
+  if (d.type === 'expense' || d.type === 'income') {
+    const item = itemOf(d, look.items);
+    if (item) return `${item.name}, in ${item.bucketName}`;
+    if (d.notPlanned) return `${nameIn(look.categories, d.categoryId) ?? 'No category yet'}, not planned`;
+    return 'Choose what it is for';
+  }
+  if (d.type === 'savings') {
+    const goal = nameIn(look.goals, d.goalId);
+    if (goal) return `${goal}, a savings basket`;
+    return wallet(d.toId) ? `Into ${wallet(d.toId)}` : 'Choose where it goes';
+  }
+  if (d.type === 'transfer') return wallet(d.fromId) && wallet(d.toId) ? `${wallet(d.fromId)} to ${wallet(d.toId)}` : 'Choose the wallets';
+  const debt = look.debts.find((x) => x.id === d.debtId);
+  return debt ? `${debt.name}${debt.lender ? `, to ${debt.lender}` : ''}` : 'Choose the debt';
+}
+
+/** "Today, 09:12", "Yesterday, 18:40" or "Mon 14 Dec, 12:05"; no time set reads the clock now. */
+export function whenLabel(day: string, time: number | null, now: Date): string {
+  const minutes = time ?? now.getHours() * 60 + now.getMinutes();
+  const clock = `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+  const date = dateOfDay(day);
+  const diff = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - date.getTime()) / 86400000);
+  const name =
+    diff === 0
+      ? 'Today'
+      : diff === 1
+        ? 'Yesterday'
+        : diff === -1
+          ? 'Tomorrow'
+          : `${date.toLocaleString('en-GB', { weekday: 'short' })} ${date.getDate()} ${date.toLocaleString('en-GB', { month: 'short' })}${date.getFullYear() !== now.getFullYear() ? ` ${date.getFullYear()}` : ''}`;
+  return `${name}, ${clock}`;
+}
+
+/** "09:12" to 552; anything else null. */
+export function minutesOf(text: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h < 24 && min < 60 ? h * 60 + min : null;
+}
+
+/** The first thing stopping it being saved, in plain words, or null. */
+export function entryProblem(d: EntryDraft, look: EntryLookups): string | null {
+  const amount = amountOfEntry(d.amount);
+  if (amount <= 0) return 'Type the amount.';
+  const wallet = (id: string | null) => look.wallets.find((w) => w.id === id);
+  if (d.type === 'expense' || d.type === 'income') {
+    if (!d.itemId && !d.notPlanned) return d.type === 'expense' ? 'Choose the basket it is paid from, or Not planned.' : 'Choose what it is for, or Not planned.';
+    if (d.notPlanned && !d.categoryId) return 'Choose a category.';
+  }
+  if (d.type === 'debt' && !d.debtId) return 'Choose the debt.';
+  if (d.type === 'savings' && !d.toId) return 'Choose the wallet it goes into.';
+  if (d.type === 'transfer' && !d.toId) return 'Choose the wallet it goes to.';
+  const fromKey = d.type === 'income' ? 'toId' : 'fromId';
+  if (!d[fromKey]) return d.type === 'income' ? 'Choose the wallet it went into.' : 'Choose the wallet it is paid from.';
+  if ((d.type === 'transfer' || d.type === 'savings') && d.fromId === d.toId) return 'Choose two different wallets.';
+  if (d.type !== 'income') {
+    const from = wallet(d.fromId);
+    const charge = d.type === 'transfer' ? amountOfEntry(d.charge) : 0;
+    if (from && amount + charge > from.balance + 0.5) return `${from.name} has only ${fcfa(from.balance)}.`;
+  }
+  return null;
+}
+
+/** The figure "MTN Mobile Money now has 33 000 FCFA" uses after saving. */
+export function balanceAfter(d: EntryDraft, look: EntryLookups): { walletId: string; balance: number } | null {
+  const amount = amountOfEntry(d.amount);
+  const id = d.type === 'income' ? d.toId : d.fromId;
+  const w = look.wallets.find((x) => x.id === id);
+  if (!w) return null;
+  const charge = d.type === 'transfer' ? amountOfEntry(d.charge) : 0;
+  return { walletId: w.id, balance: d.type === 'income' ? w.balance + amount : w.balance - amount - charge };
+}
+
+/** A link such as /new?type=transfer&from=everyday&to=mtn&amount=26000, or ?wallet=mtn. */
+export function entryFromLink(params: { get: (k: string) => string | null }, now: Date): EntryDraft {
+  const type = ENTRY_TYPES.find((t) => t.value === params.get('type'))?.value ?? 'expense';
+  const d = emptyEntry(now, type);
+  const wallet = params.get('wallet');
+  const amount = typedAmount(params.get('amount') ?? '');
+  return {
+    ...d,
+    amount,
+    fromId: params.get('from') ?? (type !== 'income' ? wallet : null),
+    toId: params.get('to') ?? (type === 'income' ? wallet : null),
+  };
+}

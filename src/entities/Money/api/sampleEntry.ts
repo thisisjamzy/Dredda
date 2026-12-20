@@ -1,0 +1,47 @@
+// The design's sample choices for New entry (?preview, development only).
+
+import type { EntryItem, EntryLookups } from '../model/entry';
+import { SAMPLE_WALLET_VIEWS } from './sampleWallets';
+import { countsAsSavings } from '../model/wallets';
+
+const item = (itemId: string, bucketId: string, bucketName: string, name: string, type: EntryItem['type'], categoryName: string, left: number, accountId: string | null): EntryItem => ({
+  key: `${itemId}@2026-12`,
+  itemId,
+  bucketId,
+  bucketName,
+  name,
+  type,
+  categoryId: `cat-${categoryName.toLowerCase()}`,
+  categoryName,
+  left,
+  accountId,
+});
+
+export const SAMPLE_ENTRY_LOOKUPS: EntryLookups = {
+  wallets: SAMPLE_WALLET_VIEWS.map((w) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen })),
+  items: [
+    item('elec', 'bills', 'Monthly bills', 'Electricity', 'Expense', 'Bills', 12000, 'mtn'),
+    item('net', 'bills', 'Monthly bills', 'Internet', 'Expense', 'Bills', 15000, 'mtn'),
+    item('tv', 'bills', 'Monthly bills', 'TV subscription', 'Expense', 'Bills', 12000, 'mtn'),
+    item('rent', 'bills', 'Monthly bills', 'Rent', 'Expense', 'Bills', 0, 'everyday'),
+    item('groceries', 'food', 'Food', 'Groceries', 'Expense', 'Food', 23000, 'everyday'),
+    item('market', 'food', 'Food', 'Market', 'Expense', 'Food', 18000, 'cash'),
+    item('fees', 'school', 'School', 'School fees', 'Expense', 'School', 32000, 'mtn'),
+    item('taxi', 'transport', 'Transport', 'Taxi fares', 'Expense', 'Transport', 8000, 'cash'),
+    item('monday', 'shop', 'Shop sales', "Monday's takings", 'Income', 'Business', 45000, 'mtn'),
+    item('customers', 'shop', 'Shop sales', 'Customer payments', 'Income', 'Business', 60000, 'everyday'),
+  ],
+  categories: [
+    { id: 'cat-eating', name: 'Eating out', type: 'Expense' },
+    { id: 'cat-phone', name: 'Phone and internet', type: 'Expense' },
+    { id: 'cat-gifts', name: 'Gifts', type: 'Expense' },
+    { id: 'cat-health', name: 'Health', type: 'Expense' },
+    { id: 'cat-business', name: 'Business', type: 'Income' },
+    { id: 'cat-gift-in', name: 'Gifts received', type: 'Income' },
+  ],
+  goals: [
+    { id: 'roof', name: 'Roof repair' },
+    { id: 'school-next', name: 'Next school year' },
+  ],
+  debts: [{ id: 'machine', name: 'Sewing machine', lender: 'Aunty Grace', balance: 40000 }],
+};

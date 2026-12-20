@@ -18,3 +18,6 @@ export * from './api/walletWrites';
 export { TypeChoice, UseChoice, ToneChoice, BlockChoice } from './ui/WalletForm';
 export { useWalletWriter } from './api/useWalletWriter';
 export { handOverDelete, takeDelete } from './model/lastDelete';
+export * from './model/entry';
+export { saveEntry } from './api/entryWrites';
+export { useEntryOptions } from './api/useEntryOptions';

@@ -76,3 +76,15 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - "Move money here" and "Move money" open `/new?type=transfer&from=&to=&amount=`. The move itself comes with New entry.
 - "Check again" and "Check it" open `/settings/balance-check`, which is not built yet. In Dreda a balance check sets the wallet to what was counted; Dredda only reads the latest check here.
 - Left for later: spending or moving from a blocked wallet (design frames 99493 and 99998, with New entry), what a wallet is made of and Reinvest returns (with Investments).
+
+## New entry (20 December 2026)
+
+- One page for every entry (design: Forms, section 0). It saves the way Dreda's `logic/addTransaction/useLogic.ts` `handleConfirm` does, using the core write functions already ported:
+  - a basket item: `recordBucketLineItemPayment`, fully paid only when the amount clears what is still due this month (income never closes);
+  - not planned: `createTransactionWithAggregation` with the chosen category (Dreda's `recordHistoricEntry` without unaccounted money);
+  - a transfer: `createTransferWithAggregation`, kind "Wallet to wallet", with its charge;
+  - savings: a transfer "Wallet to savings" into a savings wallet, with the savings basket's `goalId` and `forMonth` when one is chosen (Dreda's "moved" savings; its "frozen in place" mode is not offered);
+  - a debt repayment: `recordRepayment`, from a wallet, refusing more than the wallet holds.
+- Every entry is written with `withTransactionTime` (the chosen day, and the time typed or the time it is saved), in the user's settings time zone.
+- A link fills the form: `/new?type=transfer&from=&to=&amount=` (Wallets' "Move money") and `/new?wallet=` (a wallet's add button).
+- Left for later: templates (the header's copy button and "Save as a template"), paid from income, money a balance check found unaccounted, borrowing more or being paid back on a debt, investment returns, and recording from a planned debt or income line. Also left for later: the warning for spending or moving from a blocked wallet (Wallets frames 99493 and 99998). For now a blocked wallet can still be chosen to pay an expense, a transfer or a repayment; only savings leaves blocked wallets out of "From wallet". Every type that takes money out checks the wallet holds enough.

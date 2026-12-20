@@ -37,6 +37,16 @@
   --text-label-3: 10px;
   --leading-label-3: 14px;
   --tracking-label-3: 0.3px;
+  /* The amount on New entry (design: Forms, 40 on phones, 56 from tablets). */
+  --text-entry-amount: 40px;
+  --leading-entry-amount: 44px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --text-entry-amount: 56px;
+    --leading-entry-amount: 60px;
+  }
 }
 
 @media (min-width: 1024px) {

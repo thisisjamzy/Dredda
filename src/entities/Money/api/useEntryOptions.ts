@@ -1,0 +1,67 @@
+'use client';
+
+import { useMemo } from 'react';
+import { query, where } from 'firebase/firestore';
+import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
+import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
+import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
+import { useCategories, useSettings } from '@/src/core/shared/firestore/queries';
+import { debtsRef, savingsGoalsRef } from '@/src/core/shared/firestore/refs';
+import { toDisplay } from '@/src/core/shared/firestore/currency';
+import type { RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
+import type { FirestoreDebt, FirestoreGoal } from '@/src/core/shared/firestore/types';
+import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
+import { usePreview } from '@/src/shared/lib/usePreview';
+import { monthOfDay, type EntryLookups } from '../model/entry';
+import { countsAsSavings } from '../model/wallets';
+import { SAMPLE_ENTRY_LOOKUPS } from './sampleEntry';
+import { walletViewOf, type DreddaAccount } from './useWallets';
+
+/** Every choice New entry offers, for the month of the entry's date. */
+export function useEntryOptions(day: string) {
+  const preview = usePreview();
+  const { user } = useFirebaseUser();
+  const uid = preview ? undefined : user?.uid;
+  const cur = useMonthBudget(preview ? null : monthOfDay(day));
+  const { data: categories } = useCategories();
+  const { data: settings } = useSettings();
+  const { data: goals } = useFirestoreCollection<FirestoreGoal>(useMemo(() => (uid ? query(savingsGoalsRef(uid)) : null), [uid]));
+  const { data: debts } = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid), where('archived', '==', false)) : null), [uid]));
+
+  return useMemo((): { loading: boolean; look: EntryLookups; debtFor: (id: string) => RepaymentDebt | null; timeZone: string } => {
+    if (preview) return { loading: false, look: SAMPLE_ENTRY_LOOKUPS, debtFor: () => null, timeZone: DEFAULT_TIME_ZONE };
+    const ctx = cur.ctx;
+    const accounts = (cur.accounts as DreddaAccount[]).filter((a) => !a.archived && !a.isSystemWallet);
+    const views = accounts.map((a) => walletViewOf(a, ctx));
+    // Debts you owe that are still open: the ones a repayment can pay.
+    const owed = debts.filter((d) => (d.direction ?? 'owe') === 'owe' && (d.status ?? 'active') === 'active' && d.currentBalance > 0.5);
+    return {
+      loading: cur.loading,
+      timeZone: settings?.timezone || DEFAULT_TIME_ZONE,
+      look: {
+        wallets: views.map((w) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen })),
+        items: cur.budget.items
+          .filter((i) => !i.archived && !i.closed && i.type !== 'Transfer')
+          .map((i) => ({
+            key: i.key,
+            itemId: i.itemId,
+            bucketId: i.bucketId,
+            bucketName: i.bucketName,
+            name: i.name,
+            type: i.type,
+            categoryId: i.categoryId,
+            categoryName: i.categoryName,
+            left: Math.max(0, i.available - i.actual),
+            accountId: i.accountId,
+          })),
+        categories: categories.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
+        goals: goals.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name })),
+        debts: owed.map((d) => ({ id: d.id, name: d.name, lender: d.lender ?? '', balance: toDisplay(ctx, d.currentBalance, d.currency) })),
+      },
+      debtFor: (id) => {
+        const d = debts.find((x) => x.id === id);
+        return d ? { id: d.id, name: d.name, debtType: d.debtType, principalAmount: d.principalAmount, paymentPlan: d.paymentPlan } : null;
+      },
+    };
+  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget.items, categories, goals, debts, settings]);
+}
