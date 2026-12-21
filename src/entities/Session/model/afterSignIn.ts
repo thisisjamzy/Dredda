@@ -36,7 +36,9 @@ export async function requestEmailCode(user: User): Promise<{ way: 'code'; wait:
   } catch {
     return { way: 'link' };
   }
-  if (res.status === 503 || res.status === 404) return { way: 'link' };
+  // 503: this server sends no codes. 404 or any 5xx: the code route is
+  // missing or broken, so the link is the way that still works.
+  if (res.status === 503 || res.status === 404 || res.status >= 500) return { way: 'link' };
   const body = (await res.json().catch(() => ({}))) as { wait?: number; error?: string };
   if (res.ok) return { way: 'code', wait: 0 };
   if (res.status === 429) return { way: 'code', wait: body.wait ?? 0 };
