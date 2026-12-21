@@ -59,3 +59,54 @@ test('a row that cannot be read says why, and the same ID twice in a file is add
   const fallback = readRows(f, guessFields(f.headers), { ...ctx, fallbackWalletId: 'mtn' });
   assert.equal(fallback.rows.find((r) => r.importId === 'A3')!.walletId, 'mtn');
 });
+
+const twoCurrencies = {
+  ...ctx,
+  wallets: [
+    { id: 'mtn', name: 'MTN Mobile Money', currency: 'XAF' },
+    { id: 'everyday', name: 'Everyday', currency: 'XAF' },
+    { id: 'usd', name: 'Dollar account', currency: 'USD' },
+  ],
+};
+
+test('a row with a To wallet is a transfer: amount sent, amount received and fee', () => {
+  const f = csvFile('t.csv', 'ID,Date,Name,Money out,Money in,Wallet,To wallet,Amount received,Fee,Category,Note\nT1,02/12/2026 10:00,To MoMo,50000,,Everyday,MTN Mobile Money,,100,,\nT2,03/12/2026,Dollars,61000,,Everyday,Dollar account,100,,,\nT3,04/12/2026,Airtime,2000,,MTN Mobile Money,,,,Phone,\n')!;
+  const fields = guessFields(f.headers);
+  assert.deepEqual(fields, ['id', 'date', 'name', 'out', 'in', 'wallet', 'to', 'received', 'fee', 'category', 'note']);
+  const { rows, problems } = readRows(f, fields, twoCurrencies);
+  assert.deepEqual(problems, []);
+  const [momo, dollars, airtime] = rows;
+  assert.deepEqual([momo.walletId, momo.amount, momo.transfer], ['everyday', 50000, { toWalletId: 'mtn', received: 50000, fee: 100, toCurrency: null }]);
+  assert.equal(momo.categoryId, null);
+  assert.deepEqual(dollars.transfer, { toWalletId: 'usd', received: 100, fee: 0, toCurrency: 'USD' });
+  assert.equal(airtime.transfer, undefined);
+  assert.equal(airtime.categoryId, 'cat-phone');
+});
+
+test('a transfer that breaks the rules says why', () => {
+  const f = csvFile('t.csv', 'Date,Amount,Wallet,To,Amount received,Fee\n01/12/2026,500,Everyday,Everyday,,\n01/12/2026,500,Everyday,Savings,,\n01/12/2026,61000,Everyday,Dollar account,,\n01/12/2026,500,Everyday,MTN Mobile Money,450,\n01/12/2026,500,Everyday,MTN Mobile Money,,lots\n')!;
+  const { rows, problems } = readRows(f, guessFields(f.headers), twoCurrencies);
+  assert.equal(rows.length, 0);
+  assert.deepEqual(problems.map((p) => p.message), [
+    'A transfer needs two different wallets.',
+    'There is no wallet called "Savings".',
+    'Everyday is in XAF and Dollar account in USD: give the amount received too.',
+    'Both wallets are in the same currency, so the amount received must be the amount sent.',
+    'The fee "lots" cannot be read.',
+  ]);
+  assert.equal(matchProblem(['date', 'amount', 'wallet', 'fee'], false), 'Choose the To wallet column too, or set the transfer columns to Not used.');
+});
+
+test('the Transfers sheet of Export data reads back as transfers, and repeats only match transfers', () => {
+  const f = csvFile('transfers.csv', 'ID,Date,Name,Amount,From,To,Charge,Note\ntr-1,05/12/2026 09:00,Moved to MTN Mobile Money,20000,Everyday,MTN Mobile Money,150,\n')!;
+  const fields = guessFields(f.headers);
+  assert.deepEqual(fields, ['id', 'date', 'name', 'amount', 'wallet', 'to', 'fee', 'note']);
+  const { rows } = readRows(f, fields, twoCurrencies);
+  assert.deepEqual(rows[0].transfer, { toWalletId: 'mtn', received: 20000, fee: 150, toCurrency: null });
+  // Already in Dredda by its own ID.
+  assert.equal(checkRows(rows, [{ importId: null, docId: 'tr-1', day: '2026-12-05', amount: 20000, accountId: 'everyday', transfer: true }]).already.length, 1);
+  // An expense of the same day, wallet and amount is not a repeat of a transfer.
+  const noId = rows.map((r) => ({ ...r, importId: null }));
+  assert.equal(checkRows(noId, [{ importId: null, day: '2026-12-05', amount: 20000, accountId: 'everyday' }]).fresh.length, 1);
+  assert.equal(checkRows(noId, [{ importId: null, day: '2026-12-05', amount: 20000, accountId: 'everyday', transfer: true }]).repeats.length, 1);
+});

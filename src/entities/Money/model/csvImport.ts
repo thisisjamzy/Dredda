@@ -59,7 +59,7 @@ export const fileLine = (f: CsvFile) => `${f.rows.length} ${f.rows.length === 1 
 
 // ---- Matching columns ----
 
-export type ImportField = 'id' | 'date' | 'time' | 'name' | 'out' | 'in' | 'amount' | 'wallet' | 'category' | 'note' | 'skip';
+export type ImportField = 'id' | 'date' | 'time' | 'name' | 'out' | 'in' | 'amount' | 'wallet' | 'to' | 'received' | 'fee' | 'category' | 'note' | 'skip';
 
 export const IMPORT_FIELDS: { id: ImportField; label: string }[] = [
   { id: 'id', label: 'ID' },
@@ -70,6 +70,9 @@ export const IMPORT_FIELDS: { id: ImportField; label: string }[] = [
   { id: 'in', label: 'Money in' },
   { id: 'amount', label: 'Amount, minus is money out' },
   { id: 'wallet', label: 'Wallet' },
+  { id: 'to', label: 'To wallet, for transfers' },
+  { id: 'received', label: 'Amount received, for transfers' },
+  { id: 'fee', label: 'Fee, for transfers' },
   { id: 'category', label: 'Category' },
   { id: 'note', label: 'Note' },
   { id: 'skip', label: 'Not used' },
@@ -79,10 +82,15 @@ const GUESSES: [ImportField, RegExp][] = [
   ['id', /^(txn|transaction|trans|ref|reference)?\s*(id|ref|reference|no|number|#)$|^id$/],
   ['time', /^time$|^heure$/],
   ['date', /date|^when$|^day$|^jour$/],
+  // A transfer's own columns come first: "To wallet" is not the wallet,
+  // "Amount received" is not money in, and a fee is not the amount.
+  ['to', /^to$|^to (wallet|account)|^destination|^vers$/],
+  ['received', /amount received|received amount|montant re[çc]u/],
+  ['fee', /fee|charge|frais/],
   ['out', /debit|withdraw|money out|paid out|^out$|spent|expense|sortie/],
   ['in', /credit|deposit|money in|paid in|^in$|received|income|entr[ée]e/],
   ['amount', /amount|montant|value|sum/],
-  ['wallet', /account|wallet|compte|portefeuille/],
+  ['wallet', /account|wallet|compte|portefeuille|^from$/],
   ['category', /categor/],
   ['note', /note|memo|comment/],
   ['name', /detail|description|name|narration|libell|payee|merchant|particulars/],
@@ -106,6 +114,7 @@ export function matchProblem(fields: ImportField[], hasWallet: boolean): string 
   if (!has('date')) return 'Choose the column with the date.';
   if (!has('amount') && !has('out') && !has('in')) return 'Choose the column with the amount, or the money out and money in columns.';
   if (!has('wallet') && !hasWallet) return 'Choose the wallet every row goes into.';
+  if ((has('received') || has('fee')) && !has('to')) return 'Choose the To wallet column too, or set the transfer columns to Not used.';
   const twice = fields.filter((f, i) => f !== 'skip' && fields.indexOf(f) !== i);
   if (twice.length) return `Two columns are matched to ${IMPORT_FIELDS.find((x) => x.id === twice[0])!.label}. Keep one.`;
   return null;
@@ -151,6 +160,18 @@ export interface ImportRow {
   direction: 'Inflow' | 'Outflow';
   walletId: string;
   categoryId: string | null;
+  /** A row with a To wallet: money moved from walletId to another wallet of the user's own. */
+  transfer?: ImportTransfer | null;
+}
+
+export interface ImportTransfer {
+  toWalletId: string;
+  /** In the To wallet's currency; differs from amount only when the currencies differ. */
+  received: number;
+  /** Paid on top by the From wallet, counted as spending. */
+  fee: number;
+  /** The To wallet's currency, when it is not the From wallet's. */
+  toCurrency: string | null;
 }
 
 export interface RowProblem {
@@ -159,7 +180,7 @@ export interface RowProblem {
 }
 
 export interface ReadContext {
-  wallets: { id: string; name: string }[];
+  wallets: { id: string; name: string; currency?: string }[];
   categories: { id: string; name: string; type: string }[];
   /** Rows with no wallet column, or a wallet Dredda does not know, go here. */
   fallbackWalletId: string | null;
@@ -173,8 +194,31 @@ export function readRows(file: CsvFile, fields: ImportField[], c: ReadContext): 
   const at = (r: string[], f: ImportField) => (col(f) >= 0 ? (r[col(f)] ?? '').trim() : '');
   const order = detectOrder(file.rows.map((r) => at(r, 'date'))).order;
   const wallets = new Map(c.wallets.map((w) => [key(w.name), w.id]));
+  const currencyOf = (id: string) => c.wallets.find((w) => w.id === id)?.currency ?? null;
+  const nameOf = (id: string) => c.wallets.find((w) => w.id === id)?.name ?? 'a wallet';
   const rows: ImportRow[] = [];
   const problems: RowProblem[] = [];
+  // The brief's transfer: two different wallets, the amount sent and, when
+  // the currencies differ, the amount received; nothing converted silently.
+  const readTransfer = (r: string[], fromId: string, toName: string): ImportTransfer | string => {
+    const toWalletId = wallets.get(key(toName));
+    if (!toWalletId) return `There is no wallet called "${toName}".`;
+    if (toWalletId === fromId) return 'A transfer needs two different wallets.';
+    const sent = Math.abs(parseAmount(at(r, 'out') || at(r, 'in') || at(r, 'amount')) ?? 0);
+    const feeText = at(r, 'fee');
+    const fee = feeText ? parseAmount(feeText) : 0;
+    if (fee === null) return `The fee "${feeText}" cannot be read.`;
+    const receivedText = at(r, 'received');
+    const received = receivedText ? parseAmount(receivedText) : null;
+    if (receivedText && !received) return `The amount received "${receivedText}" cannot be read.`;
+    const from = currencyOf(fromId);
+    const to = currencyOf(toWalletId);
+    const differ = Boolean(from && to && from !== to);
+    if (differ && received === null) return `${nameOf(fromId)} is in ${from} and ${nameOf(toWalletId)} in ${to}: give the amount received too.`;
+    if (!differ && received !== null && Math.abs(Math.abs(received) - sent) > 0.005) return 'Both wallets are in the same currency, so the amount received must be the amount sent.';
+    const r2 = (n: number) => Math.round(Math.abs(n) * 100) / 100;
+    return { toWalletId, received: r2(differ ? received! : sent), fee: r2(fee), toCurrency: differ ? to : null };
+  };
   file.rows.forEach((r, i) => {
     const line = i + 2;
     const date = parseDateCell(at(r, 'date'), order, c.today);
@@ -195,6 +239,24 @@ export function readRows(file: CsvFile, fields: ImportField[], c: ReadContext): 
     const walletName = at(r, 'wallet');
     const walletId = (walletName && wallets.get(key(walletName))) || c.fallbackWalletId;
     if (!walletId) return problems.push({ line, message: walletName ? `There is no wallet called "${walletName}".` : 'There is no wallet.' });
+    const toName = at(r, 'to');
+    if (toName) {
+      const moved = readTransfer(r, walletId, toName);
+      if (typeof moved === 'string') return problems.push({ line, message: moved });
+      return rows.push({
+        line,
+        importId: at(r, 'id') || null,
+        day: date.date,
+        minutes,
+        name: at(r, 'name') || at(r, 'note') || `Moved to ${nameOf(moved.toWalletId)}`,
+        note: at(r, 'note'),
+        amount: Math.round(Math.abs(signed) * 100) / 100,
+        direction: 'Outflow',
+        walletId,
+        categoryId: null,
+        transfer: moved,
+      });
+    }
     const direction = signed < 0 ? 'Outflow' : 'Inflow';
     const catName = at(r, 'category');
     const category = catName ? c.categories.find((x) => key(x.name) === key(catName) && x.type === (direction === 'Outflow' ? 'Expense' : 'Income')) : undefined;
@@ -223,6 +285,8 @@ export interface ExistingEntry {
   day: string;
   amount: number;
   accountId: string;
+  /** A transfer, its From wallet in accountId: only a transfer row can repeat it. */
+  transfer?: boolean;
 }
 
 export interface CheckedRows {
@@ -233,7 +297,7 @@ export interface CheckedRows {
   repeats: ImportRow[];
 }
 
-const same = (r: ImportRow, e: ExistingEntry) => e.day === r.day && e.accountId === r.walletId && Math.abs(e.amount - r.amount) < 0.005;
+const same = (r: ImportRow, e: ExistingEntry) => e.day === r.day && e.accountId === r.walletId && Boolean(e.transfer) === Boolean(r.transfer) && Math.abs(e.amount - r.amount) < 0.005;
 
 export function checkRows(rows: ImportRow[], existing: ExistingEntry[]): CheckedRows {
   const ids = new Set(existing.flatMap((e) => [e.importId, e.docId]).filter(Boolean));
@@ -285,4 +349,4 @@ export function skippedWords(already: number, repeats: number, problems: number)
   return `${total} ${total === 1 ? 'row was' : 'rows were'} skipped: ${list}.`;
 }
 
-export const IMPORT_TEMPLATE = 'ID,Date,Name,Money out,Money in,Wallet,Category,Note\nMP261214.1205,14/12/2026 12:05,Airtime,2000,,MTN Mobile Money,Phone,\nMP261201.0900,01/12/2026 09:00,Salary,,350000,Everyday,Salary,December\n';
+export const IMPORT_TEMPLATE = 'ID,Date,Name,Money out,Money in,Wallet,To wallet,Amount received,Fee,Category,Note\nMP261214.1205,14/12/2026 12:05,Airtime,2000,,MTN Mobile Money,,,,Phone,\nMP261201.0900,01/12/2026 09:00,Salary,,350000,Everyday,,,,Salary,December\nMP261202.1000,02/12/2026 10:00,To MoMo,50000,,Everyday,MTN Mobile Money,,100,,\n';

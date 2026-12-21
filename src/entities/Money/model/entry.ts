@@ -55,6 +55,8 @@ export interface EntryWallet {
   frozen: boolean;
   /** Money blocked inside it, which bills cannot use. For the preview. */
   locked?: number;
+  /** Its one currency (Import data asks for both amounts when two differ). */
+  currency?: string;
 }
 
 export interface EntryItem {
