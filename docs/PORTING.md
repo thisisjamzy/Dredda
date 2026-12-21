@@ -233,3 +233,8 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - `returnsOf` (model/payments.ts) lists, for a month, the returns each open investment expects (from `investmentView(...).due`, so missed and answered days are respected) and the returns received in it. A late one is carried into the current month, like a missed debt repayment.
 - Returns are money coming in, so they never count in Still to pay, Ready to pay or the payment sections. They have their own list, "Coming in from investments", share the calendar's dots (late is black), and show on a chosen day. Record opens New entry with `?type=income&investment=`, which answers the oldest open return; the money put in coming back opens the investment.
 - Hidden while the payments are filtered, as the filters are for payments.
+
+## Investment returns on Home and Analytics
+
+- Home: the phone shows the next return still to come in under the next bill; tablet and desktop list the next 3 under Upcoming payments, apart from Total due. Both read `returnsOf` for this month.
+- Analytics: "What did my investments bring in?" shows only when there are investments. The figure is returns received in the period, compared like the other cards. The bars set received against expected, where expected is what came in plus what is still owed for that stretch (returns marked as missed are left out). The sentence says how much of what was put in has come back, and how many returns are late. The wallet filter applies to the return's wallet.

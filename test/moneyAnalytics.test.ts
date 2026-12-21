@@ -108,3 +108,14 @@ test('axis steps are round and reach past the top', () => {
   assert.deepEqual(axisTicks(15000), [0, 5000, 10000, 15000]);
   assert.deepEqual([axisLabel(200000), axisLabel(1500), axisLabel(500), axisLabel(2500000)], ['200k', '1.5k', '500', '2.5M']);
 });
+
+test('returns card: only with investments; received against expected, late ones named', async () => {
+  const { SAMPLE_INVESTMENTS } = await import('../src/entities/Money/api/sampleInvestments');
+  assert.equal(cards('month').has('returns'), false);
+  const withInv: AnalyticsInput = { ...input, investments: SAMPLE_INVESTMENTS };
+  const c = cards('month', ANALYTICS_DEFAULTS, withInv).get('returns')!;
+  assert.ok(c);
+  assert.equal(c.chart.kind, 'bars');
+  if (c.chart.kind === 'bars') for (const x of c.chart.slots) assert.ok(x.values[1] + 0.5 >= x.values[0], 'expected is never below received');
+  assert.match(c.sentence, /has come back/);
+});

@@ -1,4 +1,4 @@
-// Analytics (design page Analytics): nine questions, each answered with one
+// Analytics (design page Analytics): nine questions (ten with investments), each answered with one
 // figure, how it changed, one chart and one sentence. Everything is worked
 // out from entries, transfers, debts, balance checks and the month budgets.
 // A part-finished period is compared with the same days of the one before.
@@ -13,6 +13,7 @@ import { balanceOf, replayDebt } from '@/src/core/viewmodels/debtInterest';
 import { shortMonth } from '@/src/shared/lib/dates';
 import { monthWord } from './baskets';
 import { debtView, isDebt, type DebtSource } from './debts';
+import { investmentView, type InvestmentSource } from './investments';
 import { marked as m, shortDay } from './format';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -70,6 +71,8 @@ export interface AnalyticsInput {
   plannedLeft: number;
   /** The savings basket with a goal that has the most saved. */
   goal: { id: string; name: string; target: number; saved: number; monthly: number } | null;
+  /** Investments and their entries; their returns get a card of their own. */
+  investments?: InvestmentSource[];
 }
 
 // ---------------------------------------------------------------------------
@@ -239,7 +242,7 @@ export type AnalyticsChart =
   | { kind: 'progress'; value: number; total: number; byNow: number; label: string };
 
 export interface AnalyticsCard {
-  id: 'spent' | 'kept' | 'where' | 'planned' | 'income' | 'savings' | 'debt' | 'untracked' | 'charges';
+  id: 'spent' | 'kept' | 'where' | 'planned' | 'income' | 'savings' | 'debt' | 'returns' | 'untracked' | 'charges';
   title: string;
   figure: number;
   unit: string;
@@ -569,6 +572,37 @@ function debtCard(input: AnalyticsInput, s: AnalyticsScope, p: AnalyticsPeriod):
   };
 }
 
+/** Returns received, against what was expected: what came in plus what is
+ *  still owed for that stretch (a return marked as missed is not expected). */
+function returnsCard(input: AnalyticsInput, s: AnalyticsScope, p: AnalyticsPeriod): AnalyticsCard | null {
+  const all = input.investments ?? [];
+  if (!all.length) return null;
+  const inScope = (walletId: string | null) => !s.walletIds || s.walletIds.has(walletId ?? '');
+  const got = all.flatMap((x) => x.entries.filter((e) => e.part === 'return' && inScope(e.walletId)));
+  const views = all.map((x) => investmentView(x, input.now));
+  const owed = views.flatMap((v) => v.due.filter((e) => !e.capital && e.date <= input.now && inScope(e.walletId)));
+  const gotIn = (r: Range) => sum(got.filter((e) => within(e.date, r)), (e) => e.amount);
+  const owedIn = (r: Range) => sum(owed.filter((e) => within(e.date, r)), (e) => e.amount);
+  const now = gotIn(p.soFar);
+  const open = views.filter((v) => v.open);
+  const putIn = sum(open, (v) => v.putIn);
+  const back = sum(open, (v) => v.returned);
+  const share = putIn > 0 ? Math.min(100, Math.round((back / putIn) * 100)) : 0;
+  const late = open.reduce((n, v) => n + v.overdue.filter((e) => !e.capital).length, 0);
+  const slots = fromFirst(slotsOf(p).map((x) => ({ label: x.label, long: x.long, current: x.current, values: [gotIn(x), r2(gotIn(x) + owedIn(x))] })), p);
+  const recovered = open.length ? `${share}% of the ${m(putIn)} put into ${open.length === 1 ? open[0].name : `${open.length} investments`} has come back.` : 'Every investment is closed.';
+  return {
+    id: 'returns',
+    title: 'What did my investments bring in?',
+    figure: now,
+    unit: 'in returns',
+    change: moreOrLess(now, gotIn(p.previousSoFar), p, 'more', got.some((e) => within(e.date, p.previous))),
+    chart: { kind: 'bars', names: ['Received', 'Expected'], tones: ['red', 'grey'], slots },
+    sentence: [recovered, late ? `${late === 1 ? 'One return is' : `${late} returns are`} late.` : ''].filter(Boolean).join(' '),
+    link: { href: '/investments', label: 'Open investments' },
+  };
+}
+
 /** Leaves out the empty months before the first one with something in it, but keeps four. */
 function fromFirst<T extends { values: number[] }>(slots: T[], p: AnalyticsPeriod): T[] {
   if (p.kind === 'year') return slots;
@@ -634,7 +668,7 @@ export const hasEnoughData = (input: Pick<AnalyticsInput, 'txs' | 'now'>) => inp
 export function analyticsCards(input: AnalyticsInput, s: AnalyticsScope, p: AnalyticsPeriod): AnalyticsCard[] {
   // A basket or category says nothing about savings, debt, checks or charges, so those questions are left out rather than answered wrongly.
   if (s.spendingOnly) return [spentCard(input, s, p), whereCard(s, p), plannedCard(s, p)];
-  return [spentCard(input, s, p), keptCard(input, s, p), whereCard(s, p), plannedCard(s, p), incomeCard(input, s, p), savingsCard(input, s, p), debtCard(input, s, p), untrackedCard(input, s, p), chargesCard(input, s, p)];
+  return [spentCard(input, s, p), keptCard(input, s, p), whereCard(s, p), plannedCard(s, p), incomeCard(input, s, p), savingsCard(input, s, p), debtCard(input, s, p), returnsCard(input, s, p), untrackedCard(input, s, p), chargesCard(input, s, p)].filter((c): c is AnalyticsCard => c !== null);
 }
 
 /** Round steps for an axis: at most four above zero. */

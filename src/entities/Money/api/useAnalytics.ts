@@ -12,6 +12,7 @@ import { sampleAnalytics } from './sampleAnalytics';
 import { useBaskets } from './useBaskets';
 import { useDebts } from './useDebts';
 import { useFinance } from './useFinance';
+import { useInvestments } from './useInvestments';
 
 export interface AnalyticsData {
   loading: boolean;
@@ -25,11 +26,12 @@ export function useAnalytics(): AnalyticsData {
   const money = useFinance(useMemo(() => new Date(now.getFullYear() - 1, 0, 1), [now]));
   const { plans, loading: plansLoading } = useBaskets();
   const { debts, loading: debtsLoading, failed: debtsFailed } = useDebts();
+  const inv = useInvestments();
 
   return useMemo((): AnalyticsData => {
-    if (preview) return { loading: false, failed: false, input: sampleAnalytics() };
-    const failed = money.failed || debtsFailed;
-    const loading = !failed && (money.loading || plansLoading || debtsLoading);
+    if (preview) return { loading: false, failed: false, input: { ...sampleAnalytics(), investments: inv.investments } };
+    const failed = money.failed || debtsFailed || inv.failed;
+    const loading = !failed && (money.loading || plansLoading || debtsLoading || inv.loading);
     const month = monthKeyOf(now);
     const income = (key: string): AnalyticsIncome[] =>
       money
@@ -55,7 +57,8 @@ export function useAnalytics(): AnalyticsData {
         income,
         plannedLeft: loading || failed ? 0 : plannedSpendingLeft(money.budgetOf(month).items),
         goal: goal ?? null,
+        investments: inv.investments,
       },
     };
-  }, [preview, now, money, plans, plansLoading, debts, debtsLoading, debtsFailed]);
+  }, [preview, now, money, plans, plansLoading, debts, debtsLoading, debtsFailed, inv]);
 }

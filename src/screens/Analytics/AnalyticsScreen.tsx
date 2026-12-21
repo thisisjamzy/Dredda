@@ -17,7 +17,7 @@ import styles from './Analytics.module.css';
 
 const ICONS: Record<string, LucideIcon> = { wallet: Wallet, basket: ShoppingBasket, category: Tag, plan: Check };
 
-/** Analytics (design page Analytics): nine questions about a period, compared with the one before. */
+/** Analytics (design page Analytics): nine questions about a period (ten with investments), compared with the one before. */
 export function AnalyticsScreen() {
   const params = useSearchParams();
   const router = useRouter();
