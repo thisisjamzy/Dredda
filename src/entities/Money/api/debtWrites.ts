@@ -16,7 +16,9 @@ import {
   updateDebtPlan,
 } from '@/src/core/shared/firestore/debtWrites';
 import { deleteScheduledRepayment, planLikeOf, recordScheduledLine, REPAYMENTS_BASKET_ID, saveScheduledRepayment } from '@/src/core/shared/firestore/debtSchedule';
-import { createPlannedDebt, deletePlannedDebt, markPlannedDebtNotHappened, recordPlannedDebtIncome } from '@/src/core/shared/firestore/plannedDebt';
+import { createPlannedDebt, deletePlannedDebt, linkPlannedItems, markPlannedDebtNotHappened, recordPlannedDebtIncome, unlinkPlannedItem } from '@/src/core/shared/firestore/plannedDebt';
+import { debtFundingKey } from '@/src/core/shared/budget/funding';
+import type { LoanPick } from '../model/loanPurpose';
 import { debtRef } from '@/src/core/shared/firestore/refs';
 import type { FirestoreDebt, FirestoreScheduledRepayment } from '@/src/core/shared/firestore/types';
 import type { PlanInterval } from '@/src/core/viewmodels/debt';
@@ -226,6 +228,8 @@ export interface ExpectedDraft {
   walletId: string | null;
   confirmed: boolean;
   notes: string;
+  /** Items of the baskets it will pay for, in its month. */
+  picks?: LoanPick[];
 }
 
 export async function addExpectedLoan(uid: string, d: ExpectedDraft, ctx: CurrencyContext): Promise<string> {
@@ -239,12 +243,22 @@ export async function addExpectedLoan(uid: string, d: ExpectedDraft, ctx: Curren
     confidence: d.confirmed ? 'confirmed' : 'likely',
     currency: ctx.base,
     plannedRepayments: [],
-    purpose: { kind: 'later' },
+    purpose: d.picks?.length ? { kind: 'link', items: d.picks.map((p) => ({ bucketId: p.bucketId, itemId: p.itemId })) } : { kind: 'later' },
   });
   return debtId;
 }
 
+/** Changes what an expected loan pays for in its month: Dreda's link and unlink, item by item. */
+export async function setLoanPurpose(uid: string, debtId: string, month: string, change: { add: LoanPick[]; remove: LoanPick[] }): Promise<void> {
+  const lineId = debtFundingKey(debtId);
+  if (change.add.length) await linkPlannedItems(uid, lineId, month, change.add);
+  for (const pick of change.remove) await unlinkPlannedItem(uid, lineId, month, pick);
+}
+
+export { debtFundingKey };
+
 /** "It came in": records the money in the wallet and the loan becomes a debt. */
 export const loanCameIn = recordPlannedDebtIncome;
 export const loanNotComing = (uid: string, id: string) => markPlannedDebtNotHappened(uid, id);
-export const removeExpectedLoan = (uid: string, id: string, ctx: CurrencyContext) => deletePlannedDebt(uid, id, [], ctx);
+/** Removes it, unlinking the items it paid for in its month. */
+export const removeExpectedLoan = (uid: string, id: string, ctx: CurrencyContext, funded: LoanPick[] = []) => deletePlannedDebt(uid, id, funded, ctx);

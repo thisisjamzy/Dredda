@@ -150,7 +150,9 @@ Decisions:
 - A plan is a fixed amount each time. "20 000 a month, plus interest" has no field to live in, so the sample loan uses dated repayments.
 - Closing or deleting a debt, or paying the last of it, removes its dated repayments that are not paid yet, with their budget lines. Undo after closing or paying puts them back.
 
-Left for later: reminders ("Remind me"), and choosing what an expected loan will pay for.
+Left for later: reminders ("Remind me").
+
+**What an expected loan pays for** (design frame 251578): the form lists the baskets with something still to pay or save in the loan's month, each with a tick. Dreda links items, not baskets, so a ticked basket links its open expense and savings items for that month with Dreda's own `createPlannedDebt` purpose `link`, then `linkPlannedItems` and `unlinkPlannedItem` when it is changed from the loan ("What it pays for"). Each card says how much of it the loan covers, sharing the loan out in the order listed (`model/loanPurpose.ts`). Removing the loan unlinks them. A loan Dreda planned with an older income line is not shown as linked.
 
 ## Payments calendar (design page Payments calendar)
 

@@ -41,6 +41,7 @@ export * from './api/debtWrites';
 export { Actions, Sums, type Done } from './ui/FormParts';
 export { useDone } from './ui/useDone';
 export * from './model/payments';
+export * from './model/loanPurpose';
 export { usePayments, type PaymentsData } from './api/usePayments';
 export * from './api/paymentWrites';
 export * from './model/analytics';
