@@ -59,7 +59,7 @@ export const sha256Hex: Sha256 = async (bytes) => {
 
 export type PackageRead = { ok: true; pkg: TransferPackage } | { ok: false; problem: string };
 
-const NOT_DREDA = 'This is not a file from Dreda. In Dreda, open Settings, Export data, Move to Dredda, and use the zip it makes.';
+const NOT_DREDA = 'This is not a file from Dreda. In Dreda, open Settings, Data, choose Download under Move to Dredda, and use the zip it makes.';
 
 export async function readTransferPackage(bytes: Uint8Array, io: { sha256?: Sha256; inflate?: Inflate } = {}): Promise<PackageRead> {
   const sha256 = io.sha256 ?? sha256Hex;

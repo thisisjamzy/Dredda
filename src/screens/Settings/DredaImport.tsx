@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Check, Download, FileArchive, Info, Upload, X } from 'lucide-react';
 import {
   bringIn,
@@ -14,6 +14,7 @@ import {
   proofCsv,
   proveImport,
   readDreddaHolds,
+  readImportRecord,
   readTransferPackage,
   rebuildStats,
   undoDredaImport,
@@ -26,6 +27,7 @@ import {
   type Proof,
   type TransferPackage,
 } from '@/src/entities/Money';
+import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
 import { Button, Checkbox, IconButton, PressButton } from '@/src/shared/ui';
 import { StepBar } from './StepBar';
@@ -68,6 +70,10 @@ interface Ran {
 /** Bring your Dreda data: file, check, bring in, done (with the proof and Undo). */
 export function DredaImport() {
   const { run, busy, error, preview } = useWalletWriter();
+  const { user } = useFirebaseUser();
+  const uid = preview ? null : (user?.uid ?? null);
+  // An earlier import not yet kept or undone: one that stopped half way, or a page closed before choosing.
+  const [earlier, setEarlier] = useState<ImportRecord | null>(null);
   const [step, setStep] = useState<Step>('file');
   const [name, setName] = useState<string | null>(null);
   const [pkg, setPkg] = useState<TransferPackage | null>(null);
@@ -82,11 +88,23 @@ export function DredaImport() {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
+  useEffect(() => {
+    if (!uid) return;
+    let on = true;
+    readImportRecord(uid).then(
+      (r) => on && setEarlier(r?.undoable ? r : null),
+      () => {}, // Offline: the Check step reads it again.
+    );
+    return () => {
+      on = false;
+    };
+  }, [uid]);
+
   const open = async (f: File | undefined) => {
     if (!f) return;
     setProblem(null);
     setPkg(null);
-    if (!/\.zip$/i.test(f.name)) return setProblem('Choose the zip Dreda made. In Dreda, open Settings, Export data, Move to Dredda.');
+    if (!/\.zip$/i.test(f.name)) return setProblem('Choose the zip Dreda made. In Dreda, open Settings, Data, and choose Download under Move to Dredda.');
     setReading(true);
     const result = await readTransferPackage(new Uint8Array(await f.arrayBuffer()));
     setReading(false);
@@ -139,7 +157,12 @@ export function DredaImport() {
       await finishImport(uid, proof, false);
       return { proof, record: (await readDreddaHolds(uid)).record };
     });
-    if (!ok || !value) return setStep('check');
+    if (!ok || !value) {
+      // What was written stays marked with the batch: the File step offers to undo it.
+      const left = uid ? await readImportRecord(uid).catch(() => null) : null;
+      setEarlier(left?.undoable ? left : null);
+      return setStep(left?.undoable ? 'file' : 'check');
+    }
     setRan({ batchId, proof: value.proof, record: value.record, kept: false, undone: false });
     setStep('done');
   };
@@ -159,6 +182,15 @@ export function DredaImport() {
     });
     if (ok) setRan({ ...ran, undone: true });
   };
+  const undoEarlier = async () => {
+    if (!earlier) return;
+    const { ok } = await run((id) => undoDredaImport(id, earlier));
+    if (ok) setEarlier(null);
+  };
+  const keepEarlier = async () => {
+    const { ok } = await run((id) => keepImport(id));
+    if (ok) setEarlier(null);
+  };
   const again = () => {
     setStep('file');
     setPkg(null);
@@ -177,7 +209,9 @@ export function DredaImport() {
     <div className={styles.form}>
       <StepBar steps={STEPS} step={step} />
 
-      {step === 'file' && (
+      {step === 'file' && earlier && <EarlierImport record={earlier} busy={busy} error={error} onKeep={() => void keepEarlier()} onUndo={() => void undoEarlier()} />}
+
+      {step === 'file' && !earlier && (
         <>
           <div
             className={`${styles.drop} ${dragging ? styles.dropOn : ''}`}
@@ -212,7 +246,7 @@ export function DredaImport() {
               {problem ?? error}
             </p>
           )}
-          <p className={styles.caption}>In Dreda, open Settings, Export data, Move to Dredda. It makes one zip with every money record you have. Use it as it is: Dredda checks nothing in it was changed.</p>
+          <p className={styles.caption}>In Dreda, open Settings, Data, and choose Download under Move to Dredda. It makes one zip with every money record you have. Use it as it is: Dredda checks nothing in it was changed.</p>
           <Button variant="accent" block={false} className={styles.save} disabled={!pkg} loading={reading} onClick={() => void toCheck()}>
             Check the file
           </Button>
@@ -344,6 +378,55 @@ export function DredaImport() {
 
       {step === 'done' && ran && pkg && <DoneStep ran={ran} pkg={pkg} busy={busy} error={error} read={read} onRead={setRead} onKeep={() => void keep()} onUndo={() => void undo()} onAgain={again} />}
     </div>
+  );
+}
+
+/** An earlier import still open: finish with it before bringing in another file. */
+function EarlierImport({ record, busy, error, onKeep, onUndo }: { record: ImportRecord; busy: boolean; error: string | null; onKeep: () => void; onUndo: () => void }) {
+  const [read, setRead] = useState(false);
+  const half = record.status !== 'done';
+  const differences = record.differences ?? [];
+  return (
+    <section aria-labelledby="dreda-earlier" className={styles.form}>
+      <h3 id="dreda-earlier" className={styles.h3}>
+        {half ? 'Your last import did not finish' : 'Keep your last import?'}
+      </h3>
+      <p className={styles.muted}>
+        {half
+          ? 'Some of your Dreda records may be here and some not. Undo takes out what came in and puts everything back as it was, then you can bring the file in again.'
+          : 'Your Dreda data is in Dredda. Keep it, or undo it to take every record out again. You need to choose before bringing in another file.'}
+      </p>
+      {!half && differences.length > 0 && (
+        <>
+          <ul className={styles.proofList}>
+            {differences.map((d, i) => (
+              <li key={i}>
+                <span>{d.label}</span>
+                <span className={styles.caption}>
+                  Dreda {d.expected}, Dredda {d.got}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Checkbox checked={read} onChange={setRead} hideLabel={false} label="I have read the differences and want to keep them" />
+        </>
+      )}
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+      <div className={styles.buttons}>
+        <Button variant={half ? 'accent' : 'secondary'} block={false} loading={busy} onClick={onUndo}>
+          Undo
+        </Button>
+        {!half && (
+          <Button variant="accent" block={false} disabled={differences.length > 0 && !read} loading={busy} onClick={onKeep}>
+            Keep this import
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }
 
