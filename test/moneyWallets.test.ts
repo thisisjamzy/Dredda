@@ -22,13 +22,19 @@ test('wallet names are unique, ignoring case and spaces', () => {
 });
 
 test('cards take their colour from the type unless one was chosen', () => {
-  assert.equal(toneOf('Current Account'), 'brand');
-  assert.equal(toneOf('Mobile Money'), 'dark');
+  assert.equal(toneOf('Current Account'), 'red');
+  assert.equal(toneOf('Mobile Money'), 'black');
   assert.equal(toneOf('Cash'), 'gunmetal');
-  assert.equal(toneOf('Prepaid Card'), 'grey');
-  assert.equal(toneOf('Savings Account'), 'light');
-  assert.equal(toneOf('Cash', 'brand'), 'brand');
+  assert.equal(toneOf('Prepaid Card'), 'slate');
+  assert.equal(toneOf('Savings Account'), 'offwhite');
+  assert.equal(toneOf('Cash', 'ocean'), 'ocean');
   assert.equal(toneOf('Cash', 'purple'), 'gunmetal');
+  // The five names written before there were twelve.
+  assert.equal(toneOf('Cash', 'brand'), 'red');
+  assert.equal(toneOf('Cash', 'dark'), 'black');
+  assert.equal(toneOf('Cash', 'gunmetal'), 'gunmetal');
+  assert.equal(toneOf('Cash', 'grey'), 'slate');
+  assert.equal(toneOf('Cash', 'light'), 'offwhite');
   assert.equal(patternOf({ type: 'Savings Account', blocked: false }), 'growth');
   assert.equal(patternOf({ type: 'Mobile Money', blocked: true }), 'growth');
   assert.equal(patternOf({ type: 'Mobile Money', blocked: false }), 'coin');

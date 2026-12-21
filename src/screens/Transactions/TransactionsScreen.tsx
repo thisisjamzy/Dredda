@@ -250,6 +250,7 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
             days={days}
             grouped={grouped}
             withDate={!grouped}
+            carded
             now={now}
             choosing={choosing}
             chosen={chosen}

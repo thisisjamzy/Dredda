@@ -1,0 +1,214 @@
+/* One entry. Phones and tablets: three lines either side. Computers: table columns. */
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--control-md) minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon title figure'
+    'icon second time'
+    'icon wallet chip';
+  column-gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding-block: var(--space-3);
+  color: var(--color-text-primary);
+  text-align: left;
+  text-decoration: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* The line between rows starts where the text starts. */
+li + li > .row::before,
+li + li > * > .row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--control-md) + var(--space-3));
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.icon {
+  grid-area: icon;
+  align-self: start;
+}
+
+.title {
+  grid-area: title;
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.second {
+  grid-area: second;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.secondWide {
+  display: none;
+}
+
+.basket,
+.budget {
+  display: none;
+}
+
+.wallet {
+  grid-area: wallet;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-accent);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.figure {
+  grid-area: figure;
+  justify-self: end;
+  font-weight: var(--weight-semibold);
+}
+
+.time {
+  grid-area: time;
+  justify-self: end;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.chipCell {
+  grid-area: chip;
+  justify-self: end;
+}
+
+.chip {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+  color: var(--color-text-primary);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-body-sm);
+  white-space: nowrap;
+}
+
+.chipOff {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.head {
+  display: none;
+}
+
+@media (hover: hover) {
+  .row:hover .title {
+    text-decoration: underline;
+    text-underline-offset: var(--space-1);
+  }
+}
+
+/* Computers: the same parts as table columns. */
+@media (min-width: 1024px) {
+  .row,
+  .head {
+    grid-template-columns: var(--control-md) minmax(0, 1.5fr) minmax(0, 1.2fr) 6.5rem minmax(0, 1fr) 8rem;
+    column-gap: var(--space-4);
+  }
+
+  .row {
+    grid-template-areas:
+      'icon title basket budget wallet figure'
+      'icon second basket budget wallet time';
+  }
+
+  li + li > .row::before,
+  li + li > * > .row::before {
+    left: calc(var(--control-md) + var(--space-4));
+  }
+
+  .icon {
+    align-self: center;
+  }
+
+  .second {
+    font-size: var(--text-body-sm);
+  }
+
+  .secondNarrow {
+    display: none;
+  }
+
+  .secondWide {
+    display: inline;
+  }
+
+  .basket {
+    grid-area: basket;
+    display: grid;
+    min-width: 0;
+    font-size: var(--text-body-sm);
+  }
+
+  .basket > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .category {
+    color: var(--color-text-muted);
+  }
+
+  .budget {
+    grid-area: budget;
+    display: block;
+  }
+
+  .wallet {
+    font-size: var(--text-body-sm);
+    font-weight: var(--weight-regular);
+  }
+
+  .figure {
+    font-size: var(--text-body);
+  }
+
+  .chipCell {
+    display: none;
+  }
+
+  .head {
+    display: grid;
+    padding-bottom: var(--space-3);
+    border-bottom: var(--border-thin) solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+  }
+
+  .head > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .headName {
+    grid-column: 1 / 3;
+  }
+
+  .right {
+    text-align: right;
+  }
+}

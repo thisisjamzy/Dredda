@@ -256,3 +256,11 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - Saving uses Dreda's own edits: `updateTransactionWithAggregation` (takes back the old wallet, month, category and basket link, applies the new) and `updateTransferWithAggregation`. The time follows Dreda's `editedTransactionTime`: changing only the day keeps the stored clock time.
 - A transaction can switch between expense and income, a transfer between transfer and savings. Borrowed money, investments and Debt are not offered.
 - Entries tied to a debt, an investment or a balance check are not edited here: the page says where they are changed and links there (`editElsewhere`).
+
+## A0. Global look (build brief, 21 December 2026)
+
+- **Off-white.** `--color-bg-ivory` is now `#F7F7F5`. The Transactions page sits on it, with each day's rows in a white card (`--radius-2xl`, 20 px, and `--shadow-1`). Home and a wallet's history stay white with no card.
+- **One row everywhere.** `entities/Money/ui/EntryRow` draws every entry; `model/entryRow.ts` decides what it says: the second line (description, else category), the wallet in red ("MTN Mobile Money → Everyday" for a transfer), a signed amount (none on a transfer), and the chip (the basket, "Not planned", or "Unexpected" for income with no basket item). On computers the same parts become table columns. Rows carry a new `inBasket` and `toWallet`; nothing new is stored. Dates on rows drop the year when it is this year.
+- The design shows day headings under "Date, newest first". The list keeps the earlier rule (day headings only for a date sort the person chose), so the default list is one card.
+- **Navigation drawer.** A page row is never less than 40 px (`--nav-row-least`). On a very short window the list scrolls rather than squash the rows.
+- **Wallet colours.** Twelve tones as `--wallet-<name>` tokens. `cardTone` now takes `red, wine, black, gunmetal, slate, silver, offwhite, forest, ocean, plum, ochre, clay`; the five older values are read as red, black, gunmetal, slate and off-white (`toneOf`), and only the new names are written. Black text on silver, off-white and ochre. The picker shows two rows of six beside the card, and one row of twelve where it has the width. Home's wallet cards now use the chosen colour too.

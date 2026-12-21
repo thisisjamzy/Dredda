@@ -10,6 +10,8 @@ export * from './model/ledgerFields';
 export { useLedger, useLedgerLookups, PAGE_SIZE, type LedgerWallet } from './api/useLedger';
 export { useLedgerEntry, type LedgerEntry } from './api/useLedgerEntry';
 export { EntryIcon } from './ui/EntryIcon';
+export { EntryRow, EntryRowHead, entryRowClass } from './ui/EntryRow';
+export * from './model/entryRow';
 export * from './model/wallets';
 export * from './model/walletDetail';
 export { useWallets, walletViewOf, type DreddaAccount } from './api/useWallets';

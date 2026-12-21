@@ -17,7 +17,7 @@
   /* One page in the navigation: 40 high, spread out to fill a tall screen. */
   --nav-row: 42px;
   --nav-row-most: 64px;
-  --nav-row-least: 30px;
+  --nav-row-least: 40px;
   --menu-width: 280px;
   --install-panel-width: 336px;
   /* Dialogs and the side panel, from the Transactions frames. */

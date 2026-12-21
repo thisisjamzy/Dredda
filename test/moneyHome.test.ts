@@ -71,7 +71,7 @@ test('where it went groups spending by basket', () => {
 });
 
 test('wallet card colours follow the wallet type', () => {
-  assert.deepEqual(wallets.map((w) => walletTone(w.type)), ['brand', 'dark', 'gunmetal', 'light']);
+  assert.deepEqual(wallets.map((w) => walletTone(w.type)), ['red', 'black', 'gunmetal', 'offwhite']);
 });
 
 test('money is written with thin spaces', () => {

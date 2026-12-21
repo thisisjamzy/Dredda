@@ -1,14 +1,9 @@
 import Link from 'next/link';
-import { Amount, EntryIcon, shortMonth, type RecentRow } from '@/src/entities/Money';
+import { EntryRow, EntryRowHead, entryRowClass, shortMonth, type RecentRow } from '@/src/entities/Money';
+import { clockTime } from '@/src/shared/lib/dates';
 import styles from './HomeSections.module.css';
 
-const day = (d: Date) => `${d.getDate()} ${shortMonth(d)} ${d.getFullYear()}`;
-const time = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-
-function Pill({ plan }: { plan: RecentRow['plan'] }) {
-  if (!plan) return null;
-  return <span className={`${styles.pill} ${plan === 'Unplanned' ? styles.pillUnplanned : ''}`}>{plan}</span>;
-}
+const day = (d: Date) => `${d.getDate()} ${shortMonth(d)}`;
 
 /** The latest entries. Web: a table. Tablet and phone: a list. */
 export function RecentTransactions({ rows }: { rows: RecentRow[] }) {
@@ -29,72 +24,18 @@ export function RecentTransactions({ rows }: { rows: RecentRow[] }) {
       {rows.length === 0 ? (
         <p className={styles.empty}>Nothing recorded yet. Entries you add show up here.</p>
       ) : (
-        <>
-          <table className={styles.txTable}>
-            <thead>
-              <tr>
-                <th scope="col">Basket item</th>
-                <th scope="col">Basket and category</th>
-                <th scope="col">In the budget?</th>
-                <th scope="col">Wallet</th>
-                <th scope="col" className={styles.right}>
-                  Amount and date
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <Link href={r.href} className={styles.txMain}>
-                      <EntryIcon row={r} />
-                      <span>
-                        <span className={styles.figureName}>{r.title}</span>
-                        <span className={styles.figureNote}>{r.note}</span>
-                      </span>
-                    </Link>
-                  </td>
-                  <td>
-                    <span className={styles.cellMain}>{r.basket}</span>
-                    <span className={styles.figureNote}>{r.category}</span>
-                  </td>
-                  <td>
-                    <Pill plan={r.plan} />
-                  </td>
-                  <td className={styles.muted}>{r.wallet}</td>
-                  <td className={styles.right}>
-                    <Amount value={Math.abs(r.amount)} signed={r.amount > 0} className={styles.txAmount} />
-                    <span className={styles.figureNote}>
-                      {day(r.date)}, {time(r.date)}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <ul className={styles.txList}>
+        <div className={styles.recent}>
+          <EntryRowHead amount="Amount and date" />
+          <ul>
             {rows.map((r) => (
               <li key={r.id}>
-                <Link href={r.href} className={styles.txItem}>
-                  <EntryIcon row={r} />
-                  <span className={styles.txText}>
-                    <span className={styles.figureName}>{r.title}</span>
-                    {r.note && <span className={styles.figureNote}>{r.note}</span>}
-                    <span className={styles.txMeta}>
-                      {[r.basket, r.category].filter(Boolean).join(', ')} <Pill plan={r.plan} />
-                    </span>
-                  </span>
-                  <span className={styles.txRight}>
-                    <Amount value={Math.abs(r.amount)} signed={r.amount > 0} className={styles.txAmount} />
-                    <span className={styles.figureNote}>{day(r.date)}</span>
-                    <span className={styles.figureNote}>{time(r.date)}</span>
-                  </span>
+                <Link href={r.href} className={entryRowClass}>
+                  <EntryRow row={r} time={`${day(r.date)}, ${clockTime(r.date)}`} />
                 </Link>
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
     </section>
   );

@@ -4,7 +4,7 @@
 // Pure; tested in test/moneyWallets.test.ts.
 
 import type { FieldDef, ListQuery } from '@/src/core/shared/listQuery/engine';
-import { walletTone, type WalletTone } from './home';
+import { WALLET_TONES, walletTone, type WalletTone } from './home';
 
 /** The types a new wallet can be, in the order the form shows them. */
 export const WALLET_TYPES = ['Current Account', 'Mobile Money', 'Cash', 'Savings Account', 'Prepaid Card'] as const;
@@ -13,16 +13,26 @@ export type WalletType = (typeof WALLET_TYPES)[number];
 /** What a wallet is for. Kept as `use` on the wallet; Dreda ignores it. */
 export const WALLET_USES = ['Everyday spending', 'Bills', 'Savings', 'Business', 'Family', 'Other'] as const;
 
-/** The five card colours, in the order the colour picker shows them. */
-export const CARD_TONES: readonly WalletTone[] = ['brand', 'dark', 'gunmetal', 'grey', 'light'];
+/** The twelve card colours, in the order the colour picker shows them. */
+export const CARD_TONES: readonly WalletTone[] = WALLET_TONES;
 
 export const CARD_TONE_NAMES: Record<WalletTone, string> = {
-  brand: 'Red',
-  dark: 'Black',
-  gunmetal: 'Dark grey',
-  grey: 'Grey',
-  light: 'Off-white',
+  red: 'Red',
+  wine: 'Wine',
+  black: 'Black',
+  gunmetal: 'Gunmetal',
+  slate: 'Slate',
+  silver: 'Silver',
+  offwhite: 'Off-white',
+  forest: 'Forest',
+  ocean: 'Ocean',
+  plum: 'Plum',
+  ochre: 'Ochre',
+  clay: 'Clay',
 };
+
+/** The five colours Dredda wrote before there were twelve, read as their new names. */
+const OLD_TONES: Record<string, WalletTone> = { brand: 'red', dark: 'black', gunmetal: 'gunmetal', grey: 'slate', light: 'offwhite' };
 
 /** One wallet as the Wallets pages use it (display currency). */
 export interface WalletView {
@@ -48,7 +58,8 @@ export const countsAsSavings = (w: Pick<WalletView, 'type' | 'blocked'>) => w.bl
 
 /** The card's colour: the one chosen, else the type's. */
 export function toneOf(type: string, chosen?: string | null): WalletTone {
-  return chosen && (CARD_TONES as readonly string[]).includes(chosen) ? (chosen as WalletTone) : walletTone(type);
+  if (chosen && (CARD_TONES as readonly string[]).includes(chosen)) return chosen as WalletTone;
+  return (chosen && OLD_TONES[chosen]) || walletTone(type);
 }
 
 /** Savings and blocked wallets wear the leaf; every other card the coin. */
@@ -157,7 +168,7 @@ export const WALLET_DEFAULTS: ListQuery = { filters: [], advanced: null, sorts: 
 
 export const WALLETS_LIST_ID = 'wallets-cards';
 
-const TONE_ORDER: WalletTone[] = ['brand', 'dark', 'gunmetal', 'grey', 'light'];
+const TONE_ORDER: readonly WalletTone[] = WALLET_TONES;
 
 export function orderCards<T extends Pick<WalletView, 'tone' | 'balance' | 'type' | 'blocked'>>(wallets: T[]): T[] {
   const rank = (w: T) => (countsAsSavings(w) ? TONE_ORDER.length : TONE_ORDER.indexOf(w.tone));

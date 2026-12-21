@@ -1,5 +1,5 @@
 import { walletCardNumber } from '@/src/core/viewmodels/wallets';
-import { walletTone, type WalletTone } from '../model/home';
+import { isLightTone, walletTone, type WalletTone } from '../model/home';
 import { Amount } from './Amount';
 import styles from './WalletCard.module.css';
 
@@ -26,9 +26,9 @@ const PATTERN: Record<'coin' | 'growth', Record<'onDark' | 'onLight', string>> =
  *  that is only for show (never a real card number). */
 export function WalletCard({ id, name, type, balance, tone, pattern = type === 'Savings Account' ? 'growth' : 'coin', number, size = 'md' }: Props) {
   const look = tone ?? walletTone(type);
-  const light = look === 'light';
+  const light = isLightTone(look);
   return (
-    <div className={`${styles.card} ${styles[look]} ${size === 'lg' ? styles.lg : ''}`}>
+    <div className={`${styles.card} ${styles[look]} ${light ? styles.light : ''} ${size === 'lg' ? styles.lg : ''}`}>
       <div>
         <p className={styles.type}>{type}</p>
         <p className={styles.name}>{name || 'New wallet'}</p>

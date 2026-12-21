@@ -23,3 +23,8 @@ export function dayMonthYear(d: Date): string {
 export function clockTime(d: Date): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/** "15 Dec", with the year only when it is not this year: "18 Nov 2025". */
+export function shortDate(d: Date, now: Date): string {
+  return d.getFullYear() === now.getFullYear() ? `${d.getDate()} ${shortMonth(d)}` : dayMonthYear(d);
+}

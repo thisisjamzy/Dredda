@@ -16,6 +16,10 @@ export interface RecentRow {
   /** Planned or Unplanned for expenses; nothing for the rest. */
   plan: 'Planned' | 'Unplanned' | null;
   wallet: string;
+  /** Transfers: the wallet it went to; empty for the rest. */
+  toWallet: string;
+  /** Linked to a basket item: planned spending, expected income. */
+  inBasket: boolean;
   /** Signed: money in is positive. Display currency. */
   amount: number;
   date: Date;

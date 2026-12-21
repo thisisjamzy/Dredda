@@ -441,61 +441,14 @@
   background: var(--color-accent);
 }
 
-.txTable {
-  display: none;
-}
-
-.txList li + li {
-  border-top: var(--border-thin) solid var(--color-border);
-}
-
-.txItem {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: var(--space-4);
-  padding-block: var(--space-4);
-}
-
 .txText {
   display: grid;
   min-width: 0;
 }
 
-.txMeta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-  font-size: var(--text-caption);
-}
-
-.txMeta .pill {
-  display: none;
-}
-
-.txRight {
+/* The rows themselves are entities/Money/ui/EntryRow. */
+.recent {
   display: grid;
-  justify-items: end;
-  align-content: start;
-}
-
-.txAmount {
-  font-weight: var(--weight-semibold);
-}
-
-.pill {
-  display: inline-block;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-tonal);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-
-.pillUnplanned {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
 }
 
 /* Upcoming payments */
@@ -541,10 +494,6 @@
 
 .right {
   text-align: right;
-}
-
-.cellMain {
-  display: block;
 }
 
 /* Tablet */
@@ -598,10 +547,6 @@
   .planKey {
     display: none;
   }
-
-  .txMeta .pill {
-    display: inline-block;
-  }
 }
 
 /* Web */
@@ -609,57 +554,6 @@
   .quickLink.wideOnly,
   .quick {
     display: none;
-  }
-
-  .txList {
-    display: none;
-  }
-
-  .txTable {
-    display: table;
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  .txTable th {
-    padding-bottom: var(--space-3);
-    border-bottom: var(--border-thin) solid var(--color-border);
-    font-size: var(--text-caption);
-    font-weight: var(--weight-regular);
-    color: var(--color-text-muted);
-    text-align: left;
-  }
-
-  .txTable th.right,
-  .txTable td.right {
-    text-align: right;
-  }
-
-  .txTable td {
-    padding-block: var(--space-4);
-    padding-right: var(--space-4);
-    border-bottom: var(--border-thin) solid var(--color-border);
-    vertical-align: middle;
-    font-size: var(--text-body-sm);
-  }
-
-  .txTable td:last-child {
-    padding-right: 0;
-  }
-
-  .txMain {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-  }
-
-  .txTable .figureName {
-    font-size: var(--text-body);
-  }
-
-  .txTable .txAmount {
-    display: block;
-    font-size: var(--text-body);
   }
 
   .totalDue {

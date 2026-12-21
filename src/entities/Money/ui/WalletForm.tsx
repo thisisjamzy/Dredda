@@ -55,7 +55,7 @@ export function UseChoice({ value, onChange }: { value: string | null; onChange:
   );
 }
 
-/** "Card colour": five swatches. */
+/** "Card colour": twelve swatches. */
 export function ToneChoice({ value, onChange }: { value: WalletTone; onChange: (tone: WalletTone) => void }) {
   return (
     <fieldset className={styles.fieldset}>

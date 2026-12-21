@@ -11,25 +11,61 @@
   box-shadow: var(--shadow-2);
 }
 
-.brand {
-  background: var(--color-card-brand);
+.red {
+  background: var(--wallet-red);
 }
 
-.dark {
-  background: var(--color-card-dark);
+.wine {
+  background: var(--wallet-wine);
+}
+
+.black {
+  background: var(--wallet-black);
 }
 
 .gunmetal {
-  background: var(--color-card-gunmetal);
+  background: var(--wallet-gunmetal);
 }
 
-.grey {
-  background: var(--color-card-grey);
+.slate {
+  background: var(--wallet-slate);
 }
 
+.silver {
+  background: var(--wallet-silver);
+}
+
+.offwhite {
+  background: var(--wallet-offwhite);
+}
+
+.forest {
+  background: var(--wallet-forest);
+}
+
+.ocean {
+  background: var(--wallet-ocean);
+}
+
+.plum {
+  background: var(--wallet-plum);
+}
+
+.ochre {
+  background: var(--wallet-ochre);
+}
+
+.clay {
+  background: var(--wallet-clay);
+}
+
+/* Silver, off-white and ochre carry black text. */
 .light {
-  background: var(--color-card-light);
   color: var(--color-text-primary);
+}
+
+.offwhite {
+  box-shadow: var(--shadow-2), inset 0 0 0 var(--border-thin) var(--color-border-subtle);
 }
 
 /* The wallet's own page and the forms' preview: a little more room. */

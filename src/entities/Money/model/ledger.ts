@@ -15,9 +15,8 @@ export interface LedgerRow extends RecentRow {
   bucketId: string | null;
   itemId: string | null;
   categoryId: string | null;
-  /** Transfers: "MTN Mobile Money to Everyday", and the wallet it went to. */
+  /** Transfers: "MTN Mobile Money to Everyday". */
   route: string;
-  toWallet: string;
   /** Transfers: what the move cost on top, display currency. */
   charge: number;
   /** An expense that can still be added to a basket. */
@@ -94,6 +93,7 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       categoryId: t.categoryId,
       route: '',
       toWallet: '',
+      inBasket: Boolean(t.bucketItem),
       charge: 0,
       assignable: kind === 'expense' && !t.bucketItem && !t.fixed && Boolean(t.categoryId),
       investment: t.investment ?? null,
@@ -121,6 +121,7 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       categoryId: null,
       route: `${from} to ${to}`,
       toWallet: to,
+      inBasket: false,
       charge: names.display(t.charges ?? 0, t.fromAccountId),
       assignable: false,
     };

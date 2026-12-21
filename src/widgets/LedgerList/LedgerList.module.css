@@ -1,10 +1,11 @@
-/* Phones and tablets: rows. Computers: a table. */
+/* The list around the rows (entities/Money/ui/EntryRow): day headings,
+ * choosing, and on the Transactions page a white card for each day. */
 
 .list {
   display: grid;
 }
 
-.head {
+.headRow {
   display: none;
 }
 
@@ -37,183 +38,41 @@
   gap: var(--space-3);
 }
 
-.choosing .row {
-  grid-template-columns: auto 1fr;
+.choosing .row,
+.choosing .headRow {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 .check {
   padding-block: var(--space-3);
 }
 
-.rowButton {
-  display: grid;
-  grid-template-columns: var(--control-md) minmax(0, 1fr) auto;
-  grid-template-areas:
-    'icon name amount'
-    'icon basket amount'
-    'icon wallet amount';
-  column-gap: var(--space-4);
-  align-items: start;
-  width: 100%;
-  padding-block: var(--space-3);
-  text-align: left;
-  -webkit-touch-callout: none;
-  user-select: none;
+.checkSpace {
+  width: var(--checkbox-size);
 }
 
-.rowButton > :first-child {
-  grid-area: icon;
-}
-
-/* The line between rows of one day starts where the text starts. */
-.rows > .row + .row .name,
-.rows > .row + .row .amount {
-  position: relative;
-}
-
-.rows > .row + .row .rowButton {
-  background-image: linear-gradient(var(--color-border-subtle), var(--color-border-subtle));
-  background-repeat: no-repeat;
-  background-size: calc(100% - var(--control-md) - var(--space-4)) var(--border-thin);
-  background-position: right top;
-}
-
-.name {
-  grid-area: name;
-  display: grid;
-  min-width: 0;
-}
-
-.title {
-  font-weight: var(--weight-semibold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.note {
-  display: none;
+/* A wallet's history: what was left, in plain grey where other lists name the wallet. */
+.left {
   color: var(--color-text-muted);
-  font-size: var(--text-body-sm);
 }
 
-.basket {
-  grid-area: basket;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
+/* Transactions: off-white page, each day in a white card with soft corners. */
+.carded .dayHead {
+  padding-inline: 0;
 }
 
-.basketText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.carded .rows {
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-2xl);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
 }
 
-.inlinePill {
-  display: none;
-}
-
-.budget {
-  display: none;
-}
-
-.wallet {
-  grid-area: wallet;
-  color: var(--color-accent);
-  font-size: var(--text-caption);
-}
-
-.amount {
-  grid-area: amount;
-  display: grid;
-  justify-items: end;
-}
-
-.figure {
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-}
-
-.time {
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-}
-
-.pill {
-  display: inline-block;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-tonal);
-  color: var(--color-text-primary);
-  font-size: var(--text-caption);
-  line-height: var(--leading-body);
-  white-space: nowrap;
-}
-
-.pillOff {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-}
-
-.rowChosen .rowButton {
-  opacity: 1;
-}
-
-@media (hover: hover) {
-  .rowButton:hover .title {
-    text-decoration: underline;
-    text-underline-offset: var(--space-1);
-  }
-}
-
-/* Tablet: the plan shows as a pill after the basket. */
-@media (min-width: 640px) {
-  .basket {
-    font-size: var(--text-body-sm);
-  }
-
-  .inlinePill {
-    display: inline;
-  }
-}
-
-/* Computers: a table with column heads, each day on a pale bar. */
+/* Computers: the column heads, and each day on a pale bar where there is no card. */
 @media (min-width: 1024px) {
-  .head,
-  .rowButton {
-    grid-template-columns: var(--control-md) minmax(0, 1fr) minmax(0, 16rem) 10rem minmax(0, 13rem) 8rem;
-    grid-template-areas: 'icon name basket budget wallet amount';
-    align-items: center;
-  }
-
-  .head {
+  .headRow {
     display: grid;
-    column-gap: var(--space-4);
-    padding-bottom: var(--space-3);
-    border-bottom: var(--border-thin) solid var(--color-border);
-    color: var(--color-text-muted);
-    font-size: var(--text-caption);
-  }
-
-  .head > span:first-child,
-  .head > .checkSpace + span {
-    grid-column: icon / name;
-  }
-
-  .choosing .head {
-    grid-template-columns: var(--checkbox-size) var(--control-md) minmax(0, 1fr) minmax(0, 16rem) 10rem minmax(0, 13rem) 8rem;
-  }
-
-  .choosing .head > .checkSpace + span {
-    grid-column: 2 / 4;
-  }
-
-  .right {
-    text-align: right;
+    gap: var(--space-3);
   }
 
   .dayHead {
@@ -223,60 +82,18 @@
     background: var(--color-bg-surface);
   }
 
-  .note {
-    display: block;
+  .carded .dayHead {
+    margin-top: 0;
+    padding: var(--space-4);
+    background: none;
   }
 
-  .basket {
-    display: grid;
-    gap: 0;
-    color: var(--color-text-primary);
-  }
-
-  .basketText {
-    display: grid;
-  }
-
-  .sep {
-    display: none;
-  }
-
-  .category {
-    color: var(--color-text-muted);
-  }
-
-  .inlinePill {
-    display: none;
-  }
-
-  .budget {
-    grid-area: budget;
-    display: block;
-  }
-
-  .wallet {
-    color: var(--color-text-primary);
-    font-size: var(--text-body-sm);
+  .carded .headRow {
+    padding-inline: var(--space-4);
   }
 
   /* The column head says it on wide screens. */
   .leftWord {
     display: none;
-  }
-
-  .figure {
-    font-size: var(--text-body);
-  }
-}
-
-/* Small laptops, beside the navigation: there is less room than the screen says. */
-@media (min-width: 1024px) and (max-width: 1439px) {
-  .head,
-  .rowButton {
-    grid-template-columns: var(--control-md) minmax(0, 1fr) 11rem 6rem 9rem 8rem;
-  }
-
-  .choosing .head {
-    grid-template-columns: var(--checkbox-size) var(--control-md) minmax(0, 1fr) 11rem 6rem 9rem 8rem;
   }
 }

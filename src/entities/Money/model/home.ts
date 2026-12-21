@@ -4,12 +4,19 @@
 
 import { upcomingLines } from '@/src/core/viewmodels/home';
 
-export type WalletTone = 'brand' | 'dark' | 'gunmetal' | 'grey' | 'light';
+/** The twelve card colours (build brief A0), kept as `cardTone` on the wallet. */
+export const WALLET_TONES = ['red', 'wine', 'black', 'gunmetal', 'slate', 'silver', 'offwhite', 'forest', 'ocean', 'plum', 'ochre', 'clay'] as const;
+export type WalletTone = (typeof WALLET_TONES)[number];
+
+/** The pale colours carry black text; the rest white. */
+export const isLightTone = (tone: WalletTone) => tone === 'silver' || tone === 'offwhite' || tone === 'ochre';
 
 export interface HomeWallet {
   id: string;
   name: string;
   type: string;
+  /** The colour chosen for the card; else the type's. */
+  tone?: WalletTone;
   /** Display currency. */
   balance: number;
   locked: number;
@@ -39,17 +46,17 @@ export const spendableOf = (w: HomeWallet) => (w.frozen || w.notSpendable || isS
 
 /** Card colours, in the order the design shows them. */
 export function walletTone(type: string): WalletTone {
-  if (type === 'Current Account' || type === 'Debit Card') return 'brand';
-  if (type === 'Mobile Money' || type === 'E-wallet') return 'dark';
-  if (type === SAVINGS) return 'light';
-  if (/card/i.test(type)) return 'grey';
+  if (type === 'Current Account' || type === 'Debit Card') return 'red';
+  if (type === 'Mobile Money' || type === 'E-wallet') return 'black';
+  if (type === SAVINGS) return 'offwhite';
+  if (/card/i.test(type)) return 'slate';
   return 'gunmetal';
 }
 
-const TONE_ORDER: WalletTone[] = ['brand', 'dark', 'gunmetal', 'grey', 'light'];
+const TONE_ORDER: readonly WalletTone[] = WALLET_TONES;
 
 export function orderWallets<T extends HomeWallet>(wallets: T[]): T[] {
-  return [...wallets].sort((a, b) => TONE_ORDER.indexOf(walletTone(a.type)) - TONE_ORDER.indexOf(walletTone(b.type)) || b.balance - a.balance);
+  return [...wallets].sort((a, b) => TONE_ORDER.indexOf(a.tone ?? walletTone(a.type)) - TONE_ORDER.indexOf(b.tone ?? walletTone(b.type)) || b.balance - a.balance);
 }
 
 /** Money missing after the balance checks, or 0. A check that found more

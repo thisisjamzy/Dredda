@@ -29,12 +29,12 @@ export const SAMPLE_ITEMS: HomeItem[] = [
   item('taxi', 'transport', 'Transport', 'Taxi fares', null, 30000, 22000, 'cash'),
 ];
 export const SAMPLE_RECENT: RecentRow[] = [
-  { id: 'r1', kind: 'expense', title: 'Groceries', note: 'Tomatoes, rice and oil', basket: 'Food', category: 'Home cooking', plan: 'Planned', wallet: 'Cash bag', amount: -6500, date: d(15, 9, 12), href: '/transactions' },
-  { id: 'r2', kind: 'expense', title: 'Taxi fares', note: 'Ride to work', basket: 'Transport', category: 'Commute', plan: 'Planned', wallet: 'Cash bag', amount: -1000, date: d(15, 7, 45), href: '/transactions' },
-  { id: 'r3', kind: 'income', title: 'Shop sales', note: "Monday's takings", basket: 'Income', category: 'Business', plan: null, wallet: 'MTN Mobile Money', amount: 45000, date: d(14, 18, 20), href: '/transactions' },
-  { id: 'r4', kind: 'expense', title: 'Airtime', note: 'Extra data for a call', basket: 'Monthly bills', category: 'Phone', plan: 'Unplanned', wallet: 'MTN Mobile Money', amount: -2000, date: d(14, 12, 5), href: '/transactions' },
-  { id: 'r5', kind: 'transfer', title: 'Moved to Everyday', note: 'For the week ahead', basket: 'Transfer', category: 'Between wallets', plan: null, wallet: 'MTN Mobile Money', amount: -50000, date: d(13, 16, 40), href: '/transactions' },
-  { id: 'r6', kind: 'expense', title: 'Eating out', note: 'Lunch with family', basket: 'Food', category: 'Restaurants', plan: 'Unplanned', wallet: 'MTN Mobile Money', amount: -8000, date: d(13, 13, 15), href: '/transactions' },
+  { id: 'r1', kind: 'expense', title: 'Groceries', note: 'Tomatoes, rice and oil', basket: 'Food', category: 'Home cooking', plan: 'Planned', wallet: 'Cash bag', toWallet: '', inBasket: true, amount: -6500, date: d(15, 9, 12), href: '/transactions' },
+  { id: 'r2', kind: 'expense', title: 'Taxi fares', note: 'Ride to work', basket: 'Transport', category: 'Commute', plan: 'Planned', wallet: 'Cash bag', toWallet: '', inBasket: true, amount: -1000, date: d(15, 7, 45), href: '/transactions' },
+  { id: 'r3', kind: 'income', title: 'Shop sales', note: "Monday's takings", basket: 'Shop sales', category: 'Business', plan: null, wallet: 'MTN Mobile Money', toWallet: '', inBasket: true, amount: 45000, date: d(14, 18, 20), href: '/transactions' },
+  { id: 'r4', kind: 'expense', title: 'Airtime', note: 'Extra data for a call', basket: 'Monthly bills', category: 'Phone', plan: 'Unplanned', wallet: 'MTN Mobile Money', toWallet: '', inBasket: false, amount: -2000, date: d(14, 12, 5), href: '/transactions' },
+  { id: 'r5', kind: 'transfer', title: 'Moved to Everyday', note: 'For the week ahead', basket: 'Transfer', category: 'Between wallets', plan: null, wallet: 'MTN Mobile Money', toWallet: 'Everyday', inBasket: false, amount: -50000, date: d(13, 16, 40), href: '/transactions' },
+  { id: 'r6', kind: 'expense', title: 'Eating out', note: 'Lunch with family', basket: 'Food', category: 'Restaurants', plan: 'Unplanned', wallet: 'MTN Mobile Money', toWallet: '', inBasket: false, amount: -8000, date: d(13, 13, 15), href: '/transactions' },
 ];
 
 export function sampleHome() {

@@ -38,7 +38,7 @@
   --color-bg-page: var(--white);
   --color-bg-surface: var(--mist-50);
   --color-bg-canvas: var(--mist-100);
-  --color-bg-ivory: #faf9f6;
+  --color-bg-ivory: #f7f7f5;
   --color-bg-gap: var(--mist-100);
 
   /* Text. */
@@ -89,6 +89,21 @@
   --color-card-gunmetal: var(--gunmetal-500);
   --color-card-grey: var(--gunmetal-400);
   --color-card-light: var(--mist-100);
+
+  /* Wallet colours (Components, frame 476608): the card's own colour, the
+   * same in light and dark. Black text on silver, offwhite and ochre. */
+  --wallet-red: #e9041e;
+  --wallet-wine: #9e0214;
+  --wallet-black: #000000;
+  --wallet-gunmetal: #373a3f;
+  --wallet-slate: #6c7078;
+  --wallet-silver: #bec5c2;
+  --wallet-offwhite: #f2f2ef;
+  --wallet-forest: #1f5c45;
+  --wallet-ocean: #1b4d7a;
+  --wallet-plum: #4b2c5e;
+  --wallet-ochre: #c8902e;
+  --wallet-clay: #8c4a32;
   --color-on-card: var(--white);
 
   /* Charts: the design file's chart variables (chart/1 to chart/5). */

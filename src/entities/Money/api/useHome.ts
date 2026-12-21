@@ -12,6 +12,7 @@ import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { monthKeyOf, type ItemMonth } from '@/src/core/shared/budget/monthBudget';
 import { balanceOf, billsOf, moneyToMove, orderWallets, unaccountedOf, paymentsLeft, whereItWent, type HomeItem, type HomeWallet } from '../model/home';
 import { recentRows } from '../model/recent';
+import { toneOf } from '../model/wallets';
 import { returnsOf } from '../model/payments';
 import { useInvestments } from './useInvestments';
 import { usePreview } from '@/src/shared/lib/usePreview';
@@ -66,6 +67,7 @@ export function useHome() {
           id: a.id,
           name: a.name,
           type: a.type,
+          tone: toneOf(a.type, (a as { cardTone?: string | null }).cardTone),
           currency: a.currency,
           balance: toDisplay(ctx, a.currentBalance, a.currency),
           locked: toDisplay(ctx, a.lockedAmount ?? 0, a.currency),

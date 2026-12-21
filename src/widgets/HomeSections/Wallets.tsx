@@ -25,7 +25,7 @@ export function Wallets({ wallets }: { wallets: HomeWallet[] }) {
           {wallets.slice(0, 4).map((w) => (
             <li key={w.id}>
               <PressLink href={`/wallets/${w.id}`} className={styles.walletLink} aria-label={`${w.name}, open the wallet`}>
-                <WalletCard id={w.id} name={w.name} type={w.type} balance={w.balance} />
+                <WalletCard id={w.id} name={w.name} type={w.type} balance={w.balance} tone={w.tone} />
               </PressLink>
             </li>
           ))}

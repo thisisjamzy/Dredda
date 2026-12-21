@@ -56,5 +56,6 @@
   .figures {
     border: var(--border-thin) solid var(--color-border);
     border-radius: var(--radius-xl);
+    background: var(--color-bg-page);
   }
 }

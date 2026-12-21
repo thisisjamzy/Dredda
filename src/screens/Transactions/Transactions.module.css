@@ -1,6 +1,16 @@
 .page {
+  position: relative;
   display: grid;
   gap: var(--space-6);
+}
+
+/* Off-white behind the white day cards (build brief A0). */
+.page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-bg-ivory);
 }
 
 .page > * {
