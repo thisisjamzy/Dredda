@@ -98,11 +98,27 @@ export interface Sort {
   dir: 'asc' | 'desc';
 }
 
+/** Dredda's own (build brief C1): filters joined by "and" or "or", with one
+ *  level of groups. Dreda keeps reading `filters`; when a tree is there,
+ *  Dredda uses it instead of `filters` and `advanced`. */
+export type Join = 'and' | 'or';
+export interface FilterGroup {
+  id: string;
+  join: Join;
+  items: Rule[];
+}
+export interface FilterTree {
+  join: Join;
+  items: (Rule | FilterGroup)[];
+}
+export const isFilterGroup = (x: Rule | FilterGroup): x is FilterGroup => Array.isArray((x as FilterGroup).items);
+
 export interface ListQuery {
   filters: Rule[];
   advanced: Group | null;
   sorts: Sort[];
   search: string;
+  filterTree?: FilterTree | null;
 }
 
 export const EMPTY_QUERY: ListQuery = { filters: [], advanced: null, sorts: [], search: '' };
@@ -386,12 +402,32 @@ export function sortItems<T>(items: T[], sorts: Sort[], fields: FieldDef<T>[]): 
 // ---------------------------------------------------------------------------
 // The whole query
 
+/** Whether an item passes a filter tree. Rules with nothing chosen, or on a
+ *  field that is gone, are left out; so is a group with none left. */
+export function evaluateTree<T>(item: T, tree: FilterTree, fields: FieldDef<T>[], now: Date): boolean {
+  const live = (r: Rule) => hasValue(r) && !isMissing(r, fields);
+  const results = tree.items
+    .map((x) => {
+      if (!isFilterGroup(x)) return live(x) ? evaluateRule(item, x, fields, now) : null;
+      const inner = x.items.filter(live).map((r) => evaluateRule(item, r, fields, now));
+      if (!inner.length) return null;
+      return x.join === 'and' ? inner.every(Boolean) : inner.some(Boolean);
+    })
+    .filter((r): r is boolean => r !== null);
+  if (!results.length) return true;
+  return tree.join === 'and' ? results.every(Boolean) : results.some(Boolean);
+}
+
 export function applyQuery<T>(items: T[], query: ListQuery, fields: FieldDef<T>[], now: Date): T[] {
   const q = query.search.trim().toLowerCase();
   const searchable = fields.filter((f) => f.searchable);
   const kept = items.filter((item) => {
-    if (!query.filters.every((rule) => evaluateRule(item, rule, fields, now))) return false;
-    if (query.advanced && !evaluateGroup(item, query.advanced, fields, now)) return false;
+    if (query.filterTree) {
+      if (!evaluateTree(item, query.filterTree, fields, now)) return false;
+    } else {
+      if (!query.filters.every((rule) => evaluateRule(item, rule, fields, now))) return false;
+      if (query.advanced && !evaluateGroup(item, query.advanced, fields, now)) return false;
+    }
     if (q && !searchable.some((f) => String(f.get(item) ?? '').toLowerCase().includes(q))) return false;
     return true;
   });
@@ -406,6 +442,7 @@ export function countRules(group: Group | null): number {
 
 /** Filter count for the toolbar badge (an advanced filter counts once). */
 export function filterCount(query: ListQuery): number {
+  if (query.filterTree) return query.filterTree.items.length;
   return query.filters.length + (query.advanced && countRules(query.advanced) > 0 ? 1 : 0);
 }
 
@@ -422,6 +459,14 @@ export function serialize(query: ListQuery): string {
   return JSON.stringify(query);
 }
 
+/** A saved filter tree, or null when it is missing or not the right shape. */
+function treeOf(v: unknown): FilterTree | null {
+  const t = v as FilterTree | null | undefined;
+  if (!t || (t.join !== 'and' && t.join !== 'or') || !Array.isArray(t.items)) return null;
+  const items = t.items.filter((x) => x && typeof x === 'object' && (isFilterGroup(x) ? (x.join === 'and' || x.join === 'or') && x.items.every((r) => r && r.kind === 'rule') : x.kind === 'rule'));
+  return { join: t.join, items };
+}
+
 export function deserialize(json: string | null | undefined): ListQuery | null {
   if (!json) return null;
   try {
@@ -432,6 +477,7 @@ export function deserialize(json: string | null | undefined): ListQuery | null {
       advanced: parsed.advanced && parsed.advanced.kind === 'group' ? parsed.advanced : null,
       sorts: Array.isArray(parsed.sorts) ? parsed.sorts : [],
       search: typeof parsed.search === 'string' ? parsed.search : '',
+      ...(parsed.filterTree ? { filterTree: treeOf(parsed.filterTree) } : {}),
     };
   } catch {
     return null;

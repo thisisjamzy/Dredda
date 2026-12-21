@@ -67,6 +67,7 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
   const ledger = useLedger(dateWindow(list.query, now), names.names);
   const query = useMemo(() => narrowKinds(list.query), [list.query]);
   const shown = useQueried(ledger.rows, fields, query);
+  const showing = `Showing ${shown.length} of ${ledger.rows.length} ${ledger.rows.length === 1 ? 'transaction' : 'transactions'}`;
 
   const itemRule = list.query.filters.find((r) => r.field === 'item' && Array.isArray(r.value) && r.value.length === 1);
   const itemName = override && itemRule ? names.lookups.items.find((i) => i.id === (itemRule.value as string[])[0])?.name : undefined;
@@ -176,7 +177,7 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
               <span className={styles.wide}>
                 <SearchControl list={list} />
               </span>
-              <AddFilter list={list} look={look} as="icon" />
+              <AddFilter list={list} look={look} as="icon" showing={showing} />
               <SortControl list={list} as="icon" />
               <span className={styles.phone}>
                 <SearchControl list={list} />
@@ -206,8 +207,8 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
         )}
         <div className={styles.chips}>
           <SortControl list={list} />
-          <FilterChips list={list} look={look} />
-          <AddFilter list={list} look={look} />
+          <FilterChips list={list} look={look} showing={showing} />
+          <AddFilter list={list} look={look} showing={showing} />
         </div>
       </header>
 

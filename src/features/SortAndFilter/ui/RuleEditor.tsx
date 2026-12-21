@@ -61,12 +61,12 @@ export function RuleEditor<T>({ list, rule, look, onDone }: { list: ListControl<
           </AnchoredMenu>
         </div>
       </div>
-      {!valueless(rule.op) && <Value field={field} rule={rule} look={look} set={set} />}
+      {!valueless(rule.op) && <RuleValue field={field} rule={rule} look={look} set={set} />}
     </div>
   );
 }
 
-function Value<T>({ field, rule, look, set }: { field: FieldDef<T>; rule: Rule; look: FieldLook; set: (v: unknown) => void }) {
+export function RuleValue<T>({ field, rule, look, set }: { field: FieldDef<T>; rule: Rule; look: FieldLook; set: (v: unknown) => void }) {
   if (field.type === 'select') {
     const chosen = new Set((rule.value as string[] | null) ?? []);
     return (
