@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { CalendarClock, Check, CircleAlert, FolderOpen, Lock, MoreHorizontal } from 'lucide-react';
-import { amount, lateWords, payLink, type PlannedPayment } from '@/src/entities/Money';
+import { amount, lateWords, payLink, returnLateWords, returnLink, type MonthReturn, type PlannedPayment } from '@/src/entities/Money';
 import { AnchoredMenu, IconButton, PressLink } from '@/src/shared/ui';
 import { MenuRow } from '@/src/widgets/PageHeader';
 import styles from './Payments.module.css';
@@ -82,6 +82,43 @@ export function PaymentRow({ payment: p, now, walletName, short, canPay, onClose
               <MenuRow icon={FolderOpen} title={p.debtId ? 'Open debt' : 'Open basket item'} href={opens} />
             </AnchoredMenu>
           </span>
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** One investment return: money coming in. Record opens the filled in income;
+ *  the money put in coming back is recorded on the investment. */
+export function ReturnRow({ item: r, now, walletName, canRecord }: { item: MonthReturn; now: Date; walletName: string; canRecord: boolean }) {
+  const title = r.capital ? `${r.name}, money back` : r.name;
+  return (
+    <li className={styles.row}>
+      <DateTile date={r.date} dark={!r.paid && r.overdue} />
+      <div className={styles.rowBody}>
+        <span className={styles.rowText}>
+          <span className={styles.strong}>{title}</span>
+          <span className={styles.muted}>{[r.capital ? 'Investment' : 'Investment return', walletName && `into ${walletName}`].filter(Boolean).join(', ')}</span>
+          {r.paid ? (
+            <span className={styles.note}>
+              <Check size={14} aria-hidden />
+              Received
+            </span>
+          ) : (
+            r.overdue && <Note>{returnLateWords(r, now)}</Note>
+          )}
+        </span>
+        <span className={styles.rowEnd}>
+          <span className={styles.amount}>+{amount(r.amount)}</span>
+          {!r.paid && canRecord ? (
+            <PressLink href={returnLink(r)} className={styles.returnLink} aria-label={`Record ${title}`}>
+              Record
+            </PressLink>
+          ) : (
+            <PressLink href={`/investments/${encodeURIComponent(r.investmentId)}`} className={`${styles.returnLink} ${styles.returnOpen}`} aria-label={`Open ${r.name}`}>
+              Open
+            </PressLink>
+          )}
         </span>
       </div>
     </li>

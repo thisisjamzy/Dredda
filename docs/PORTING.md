@@ -227,3 +227,9 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - Change PIN asks for the current PIN, then the new one twice, and saves it where Dreda keeps it (`users/{uid}/private/pin`, a bcrypt hash). A wrong current PIN counts towards the 5 tries.
 - Locked after time away is new in Dredda (Dreda had no auto lock). The time (1, 5, 15, 30 or 60 minutes, 5 by default) is kept on each device in localStorage, like the PIN tries, so nothing is added to Firestore. `useLockAfterAway` in SessionGate notes when the app goes to the background and, on return after that time, ends the unlock and opens Enter PIN, which goes back to the same page.
 - Change password sends Firebase's reset link, as Profile does.
+
+## Investment returns on the Payments calendar
+
+- `returnsOf` (model/payments.ts) lists, for a month, the returns each open investment expects (from `investmentView(...).due`, so missed and answered days are respected) and the returns received in it. A late one is carried into the current month, like a missed debt repayment.
+- Returns are money coming in, so they never count in Still to pay, Ready to pay or the payment sections. They have their own list, "Coming in from investments", share the calendar's dots (late is black), and show on a chosen day. Record opens New entry with `?type=income&investment=`, which answers the oldest open return; the money put in coming back opens the investment.
+- Hidden while the payments are filtered, as the filters are for payments.

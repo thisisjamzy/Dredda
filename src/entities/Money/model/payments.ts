@@ -8,6 +8,7 @@ import { addMonths, monthKeyOf, type ItemMonth, type MonthBudget } from '@/src/c
 import type { FieldDef, ListQuery } from '@/src/core/shared/listQuery/engine';
 import { monthWord } from './baskets';
 import { debtView, type DebtSource } from './debts';
+import { investmentView, type InvestmentSource } from './investments';
 import { amount as say, shortDay } from './format';
 import { spendableOf, type HomeWallet } from './home';
 
@@ -176,9 +177,11 @@ export function paymentSections(list: PlannedPayment[], month: string, now: Date
 }
 
 export type PaymentMark = 'due' | 'overdue' | 'paid';
+/** Anything with a day on the calendar: a payment or a return. */
+type Marked = Pick<PlannedPayment, 'date' | 'paid' | 'overdue'>;
 
 /** Calendar dots: black where something is overdue, red where one is due, grey once all are paid. */
-export function paymentMarks(list: PlannedPayment[], month: string): Map<number, PaymentMark> {
+export function paymentMarks(list: Marked[], month: string): Map<number, PaymentMark> {
   const rank = { paid: 0, due: 1, overdue: 2 };
   const marks = new Map<number, PaymentMark>();
   for (const p of list) {
@@ -192,7 +195,7 @@ export function paymentMarks(list: PlannedPayment[], month: string): Map<number,
 }
 
 /** What was due or paid on one day of the month. */
-export const onDay = (list: PlannedPayment[], month: string, day: number) => list.filter((p) => p.date && monthKeyOf(p.date) === month && p.date.getDate() === day);
+export const onDay = <T extends Marked>(list: T[], month: string, day: number): T[] => list.filter((p) => p.date && monthKeyOf(p.date) === month && p.date.getDate() === day);
 
 /** "Overdue by 3 days" */
 export function lateWords(p: PlannedPayment, now: Date): string {
@@ -310,3 +313,47 @@ export function payLink(p: PlannedPayment): string {
   if (p.walletId) q.set('wallet', p.walletId);
   return `/new?${q.toString()}`;
 }
+
+/** A return expected from an investment in the month, or one received in it.
+ *  Money coming in, so it stays out of what is still to pay. */
+export interface MonthReturn {
+  key: string;
+  investmentId: string;
+  name: string;
+  date: Date;
+  amount: number;
+  walletId: string | null;
+  /** Received; named like a payment's so the calendar marks both alike. */
+  paid: boolean;
+  overdue: boolean;
+  /** The money put in coming back, not a return on it. */
+  capital: boolean;
+}
+
+/** Returns due in the month (a late one is carried into the current month,
+ *  like a missed debt repayment) and those received in it, soonest first. */
+export function returnsOf(sources: InvestmentSource[], month: string, now: Date): MonthReturn[] {
+  const carried = month === monthKeyOf(now);
+  const out: MonthReturn[] = [];
+  for (const s of sources) {
+    for (const e of s.entries) {
+      if (e.part !== 'return' || monthKeyOf(e.date) !== month) continue;
+      out.push({ key: `got-${e.id}`, investmentId: s.id, name: s.name, date: e.date, amount: e.amount, walletId: e.walletId, paid: true, overdue: false, capital: false });
+    }
+    if (s.closed) continue;
+    for (const r of investmentView(s, now).due) {
+      if (monthKeyOf(r.date) !== month && !(carried && r.overdue)) continue;
+      out.push({ key: `return-${s.id}-${r.key}`, investmentId: s.id, name: s.name, date: r.date, amount: r.amount, walletId: r.walletId, paid: false, overdue: r.overdue, capital: r.capital });
+    }
+  }
+  return out.sort((a, b) => a.date.getTime() - b.date.getTime() || a.name.localeCompare(b.name));
+}
+
+/** "Return late by 3 days" */
+export function returnLateWords(r: MonthReturn, now: Date): string {
+  const days = Math.round((startOfDay(now).getTime() - startOfDay(r.date).getTime()) / 86_400_000);
+  return `Late by ${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+/** Record a return: New entry fills in the oldest one still open. */
+export const returnLink = (r: MonthReturn) => (r.capital ? `/investments/${encodeURIComponent(r.investmentId)}` : `/new?type=income&investment=${encodeURIComponent(r.investmentId)}`);

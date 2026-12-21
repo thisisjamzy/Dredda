@@ -418,3 +418,19 @@
     border-left: var(--border-thin) solid var(--color-border-subtle);
   }
 }
+
+/* An investment return's Record or Open: shown at every size, as returns have no menu. */
+.returnLink {
+  display: inline-grid;
+  place-items: center;
+  min-height: var(--control-sm);
+  color: var(--color-text-link);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.returnOpen {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+}

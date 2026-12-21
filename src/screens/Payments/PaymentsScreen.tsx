@@ -26,6 +26,7 @@ import {
   unpaid,
   useDone,
   usePayments,
+  type MonthReturn,
   type PlannedPayment,
 } from '@/src/entities/Money';
 import { OneTimeDialog } from '@/src/features/BudgetPlan';
@@ -34,7 +35,7 @@ import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFi
 import { BudgetCard, MonthPicker } from '@/src/widgets/BudgetMonth';
 import { PageHead } from '@/src/widgets/PageHeader';
 import { IconButton, MonthCalendar, PressButton } from '@/src/shared/ui';
-import { PaymentRow } from './PaymentRow';
+import { PaymentRow, ReturnRow } from './PaymentRow';
 import styles from './Payments.module.css';
 
 const ICONS: Record<string, LucideIcon> = { wallet: Wallet, group: ShoppingBasket, amount: HandCoins, date: CalendarClock, name: Pencil };
@@ -44,7 +45,7 @@ export function PaymentsScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const data = usePayments(params.get('month'));
-  const { now, month, payments, wallets, walletName, loading, budget } = data;
+  const { now, month, payments, returns, wallets, walletName, loading, budget } = data;
   const current = monthKeyOf(now);
   const word = monthWord(month);
   const fields = useMemo(() => paymentFields(payments, walletName), [payments, walletName]);
@@ -85,6 +86,12 @@ export function PaymentsScreen() {
   );
   const sections = paymentSections(shown, month, now);
   const dayRows = day ? onDay(shown, month, day.getDate()) : [];
+  // Returns are money coming in: listed on their own, never in what is left to pay,
+  // and hidden while the payments are filtered.
+  const comingIn = filtered ? [] : returns;
+  const dayReturns = day ? onDay(comingIn, month, day.getDate()) : [];
+  const returnRow = (r: MonthReturn) => <ReturnRow key={r.key} item={r} now={now} walletName={r.walletId ? walletName(r.walletId) : ''} canRecord={month === current} />;
+  const comingTotal = comingIn.filter((r) => !r.paid).reduce((t, r) => t + r.amount, 0);
   const nothing = unpaid(payments).length === 0;
 
   if (data.failed)
@@ -158,7 +165,7 @@ export function PaymentsScreen() {
             year={Number(month.slice(0, 4))}
             month={Number(month.slice(5)) - 1}
             today={now}
-            marks={paymentMarks(shown, month)}
+            marks={paymentMarks([...shown, ...comingIn], month)}
             chosen={day}
             onDay={(date) => setPicked((p) => (p?.date.getTime() === date.getTime() ? null : { month, date }))}
             onMonth={(d) => go(addMonths(month, d))}
@@ -185,8 +192,11 @@ export function PaymentsScreen() {
                   Show all
                 </PressButton>
               </div>
-              <ul>{dayRows.map(row)}</ul>
-              <p className={styles.muted}>{dayRows.length ? 'Nothing else is due that day.' : 'Nothing is due that day.'} Tap another day, or show all to see the month.</p>
+              <ul>
+                {dayRows.map(row)}
+                {dayReturns.map(returnRow)}
+              </ul>
+              <p className={styles.muted}>{dayRows.length + dayReturns.length ? 'Nothing else is due that day.' : 'Nothing is due that day.'} Tap another day, or show all to see the month.</p>
             </section>
           ) : nothing ? (
             <section className={styles.empty} aria-labelledby="nothing-due">
@@ -210,6 +220,15 @@ export function PaymentsScreen() {
             ))
           ) : (
             <p className={styles.muted}>No payments left match these filters.</p>
+          )}
+          {!loading && !day && comingIn.length > 0 && (
+            <section aria-labelledby="coming-in">
+              <div className={styles.strip}>
+                <h2 id="coming-in">Coming in from investments</h2>
+                {comingTotal > 0.5 && <span className={styles.stripTotal}>+{amount(comingTotal)} FCFA</span>}
+              </div>
+              <ul>{comingIn.map(returnRow)}</ul>
+            </section>
           )}
         </div>
       </div>
