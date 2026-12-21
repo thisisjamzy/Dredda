@@ -27,8 +27,7 @@ import {
   useDone,
   usePayments,
   type MonthReturn,
-  type PlannedPayment,
-} from '@/src/entities/Money';
+  type PlannedPayment, unit } from '@/src/entities/Money';
 import { OneTimeDialog } from '@/src/features/BudgetPlan';
 import { ClosePaymentDialog, PostponeDialog } from '@/src/features/Payments';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
@@ -213,7 +212,7 @@ export function PaymentsScreen() {
               <section key={s.key} aria-labelledby={`due-${s.key}`}>
                 <div className={styles.strip}>
                   <h2 id={`due-${s.key}`}>{s.title}</h2>
-                  <span className={styles.stripTotal}>{amount(s.total)} FCFA</span>
+                  <span className={styles.stripTotal}>{amount(s.total)} {unit()}</span>
                 </div>
                 <ul>{s.rows.map(row)}</ul>
               </section>
@@ -225,7 +224,7 @@ export function PaymentsScreen() {
             <section aria-labelledby="coming-in">
               <div className={styles.strip}>
                 <h2 id="coming-in">Coming in from investments</h2>
-                {comingTotal > 0.5 && <span className={styles.stripTotal}>+{amount(comingTotal)} FCFA</span>}
+                {comingTotal > 0.5 && <span className={styles.stripTotal}>+{amount(comingTotal)} {unit()}</span>}
               </div>
               <ul>{comingIn.map(returnRow)}</ul>
             </section>

@@ -11,7 +11,7 @@ import { limit, orderBy, query, Timestamp, where, type CollectionReference, type
 import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { bucketsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
-import { toDisplay } from '@/src/core/shared/firestore/currency';
+import { toDisplay, toDisplayAt } from '@/src/core/shared/firestore/currency';
 import { countsInFigures, type FirestoreBucket, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
@@ -72,7 +72,7 @@ export function useLedgerLookups() {
       category: (id) => (id ? (category.get(id) ?? '') : ''),
       basket: (id) => basket.get(id) ?? 'A basket',
       item: (b, i) => itemsByBucket[b]?.find((x) => x.id === i)?.name ?? null,
-      display: (n, walletId) => toDisplay(ctx, n, account.get(walletId)?.currency ?? ctx.base),
+      display: (n, walletId, at) => toDisplayAt(ctx, n, account.get(walletId)?.currency ?? ctx.base, at),
     };
     const wallets = accounts
       .filter((a) => !a.archived)

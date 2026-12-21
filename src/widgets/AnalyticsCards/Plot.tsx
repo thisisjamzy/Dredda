@@ -2,7 +2,7 @@
 
 import { useState, type PointerEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { amount, axisLabel, axisTicks, useHiddenAmounts, type AnalyticsChart } from '@/src/entities/Money';
+import { amount, axisLabel, axisTicks, useHiddenAmounts, type AnalyticsChart, unit } from '@/src/entities/Money';
 import { spring } from '@/src/shared/motion/tokens';
 import styles from './AnalyticsCards.module.css';
 
@@ -118,7 +118,7 @@ function Bars({ chart, label }: { chart: Extract<AnalyticsChart, { kind: 'bars' 
                 <th scope="row">{s.long}</th>
                 {s.values.map((v, k) => (
                   <td key={k}>
-                    {names[k]} {amount(v)} FCFA
+                    {names[k]} {amount(v)} {unit()}
                   </td>
                 ))}
               </tr>
@@ -175,8 +175,8 @@ function Lines({ chart, label }: { chart: Extract<AnalyticsChart, { kind: 'lines
             {labels.map((l) => (
               <tr key={l.day}>
                 <th scope="row">Day {l.day}</th>
-                <td>{now[l.day - 1] === undefined ? 'Not reached yet' : `${names[0]} ${amount(now[l.day - 1])} FCFA`}</td>
-                <td>{before[l.day - 1] === undefined ? '' : `${names[1]} ${amount(before[l.day - 1])} FCFA`}</td>
+                <td>{now[l.day - 1] === undefined ? 'Not reached yet' : `${names[0]} ${amount(now[l.day - 1])} ${unit()}`}</td>
+                <td>{before[l.day - 1] === undefined ? '' : `${names[1]} ${amount(before[l.day - 1])} ${unit()}`}</td>
               </tr>
             ))}
           </tbody>
@@ -223,7 +223,7 @@ function Trend({ chart, label }: { chart: Extract<AnalyticsChart, { kind: 'trend
           {points.map((p) => (
             <tr key={p.long}>
               <th scope="row">{p.long}</th>
-              <td>{amount(p.value)} FCFA</td>
+              <td>{amount(p.value)} {unit()}</td>
             </tr>
           ))}
         </tbody>

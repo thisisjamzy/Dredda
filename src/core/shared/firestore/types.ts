@@ -248,6 +248,11 @@ export interface FirestoreTransaction {
   // Dredda's own (build brief B2): a not planned expense that was an
   // emergency. Only ever true, and only with no bucketItem. Dreda ignores it.
   emergency?: boolean;
+  // Dredda's own (build brief D4): the rate kept when it was saved in a
+  // currency other than the home one, and where it came from.
+  rateToBase?: number;
+  rateSource?: 'market' | 'exchange';
+  exchangeId?: string | null;
   // PRD-BUDGETS-V2.md section 4.3: which basket item this transaction pays
   // for. The single source of truth for "spent against item X in month M"
   // (src/shared/budget/monthBudget.ts); nothing on the item itself is
@@ -358,6 +363,13 @@ export interface FirestoreTransfer {
   // the user ties to an income (brief "income links", 7 Dec 2026).
   fundingLineId?: string | null;
   fundingSource?: FundingSource | null;
+  // Dredda's own (build brief D4): an exchange credits the destination with
+  // toAmount in toCurrency; transfers without them move `amount` both sides.
+  toAmount?: number;
+  toCurrency?: string;
+  rateToBase?: number;
+  rateSource?: 'market' | 'exchange';
+  exchangeId?: string | null;
 }
 
 /** See FirestoreTransaction.bucketItem. `bucketId` is the buckets/{id} doc id
@@ -1873,4 +1885,25 @@ export interface FirestoreMoveResolution {
   /** other_wallet: the wallet the money really came from. */
   viaWalletId?: string | null;
   at: Timestamp;
+}
+
+/** Dredda's own (build brief D4): users/{uid}/exchanges/{id}. */
+export interface FirestoreExchange {
+  id: string;
+  date: Timestamp;
+  fromAccountId: string;
+  fromAmount: number;
+  fromCurrency: string;
+  toAccountId: string;
+  toAmount: number;
+  toCurrency: string;
+  rateToBase: number;
+  transferId: string;
+}
+
+/** Dredda's own (build brief D4): users/{uid}/rateHistory/{yyyy-MM-dd}. */
+export interface FirestoreRateDay {
+  id: string;
+  rates: Record<string, number>;
+  source: 'market';
 }

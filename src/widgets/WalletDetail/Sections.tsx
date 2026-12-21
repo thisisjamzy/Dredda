@@ -18,8 +18,7 @@ import {
   type FlowPeriod,
   type HowYouUse,
   type PaysFor,
-  type PlannedSplit,
-} from '@/src/entities/Money';
+  type PlannedSplit, unit } from '@/src/entities/Money';
 import { spring, staggerStep } from '@/src/shared/motion/tokens';
 import { ButtonLink, Select } from '@/src/shared/ui';
 import styles from './WalletDetail.module.css';
@@ -190,7 +189,7 @@ export function UseFigures({ use }: { use: HowYouUse }) {
           <dd>
             <Amount value={use.average} />
           </dd>
-          <dd className={styles.figNote}>FCFA each time</dd>
+          <dd className={styles.figNote}>{unit()} each time</dd>
         </div>
         <div>
           <dt>Unplanned each month</dt>

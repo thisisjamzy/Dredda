@@ -11,6 +11,7 @@ import { getDoc } from 'firebase/firestore';
 import { assignTransactionToItem, createTransactionWithAggregation, deleteBucketLineItem, createTransferWithAggregation, recordBucketLineItemPayment, recordRepayment, updateTransactionWithAggregation, updateTransferWithAggregation, type RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
 import { transactionRef, transferRef } from '@/src/core/shared/firestore/refs';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
+import { rateFor } from '@/src/entities/Currency';
 import { DEFAULT_TIME_ZONE, editedTransactionTime, transactionClock, withTransactionTime } from '@/src/core/viewmodels/transactionTime';
 import { firstPaymentAfter } from '../model/debts';
 import { addDebt } from './debtWrites';
@@ -89,6 +90,7 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
         direction: d.type === 'income' ? 'Inflow' : 'Outflow',
         createdBy: uid,
         emergency: d.type === 'expense' && d.notPlanned && d.emergency,
+        rate: await rateFor(uid, walletId, when.date, ctx),
       },
       ctx,
     );
@@ -107,6 +109,7 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
       charges: d.type === 'transfer' ? amountOfEntry(d.charge) : 0,
       kind: d.type === 'savings' ? 'Wallet to savings' : 'Wallet to wallet',
       createdBy: uid,
+      rate: await rateFor(uid, d.fromId!, when.date, ctx),
       ...(d.type === 'savings' && d.goalId ? { goalId: d.goalId, forMonth: monthOfDay(d.day) } : {}),
     });
     return;

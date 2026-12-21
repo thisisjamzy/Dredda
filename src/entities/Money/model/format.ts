@@ -31,8 +31,17 @@ export function signed(n: number): string {
   return n > 0.5 ? `+${amount(n)}` : amount(n);
 }
 
+/** What follows a shown amount: FCFA, or the display currency's code
+ *  (build brief D4). Set by the app shell before anything is drawn. */
+let unitLabel = 'FCFA';
+export function setDisplayUnit(label: string): void {
+  unitLabel = label || 'FCFA';
+}
+export const unit = () => unitLabel;
+
+/** An amount with its unit: "600 000 FCFA", "1 560 000 NGN". */
 export function fcfa(n: number): string {
-  return `${amount(n)} FCFA`;
+  return `${amount(n)} ${unitLabel}`;
 }
 
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });

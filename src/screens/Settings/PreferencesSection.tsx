@@ -62,9 +62,6 @@ function PreferencesForm({ prefs }: { prefs: PreferencesData }) {
   return (
     <div className={styles.form}>
       <div className={styles.prefRows}>
-        <Row label="Currency" note="Dredda works in FCFA for now.">
-          <Fixed>FCFA</Fixed>
-        </Row>
         <Row label="Your month starts on" note="Budgets run from the 1st to the end of the month.">
           <Fixed>The 1st</Fixed>
         </Row>

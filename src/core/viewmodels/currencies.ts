@@ -28,3 +28,6 @@ const CURRENCY_NAMES: Record<string, string> = {
 export function currencyName(code: string) {
   return CURRENCY_NAMES[code] ?? code;
 }
+
+/** Dredda's own (build brief D4): the codes people can pick from. */
+export const CURRENCY_CODES = Object.keys(CURRENCY_NAMES);

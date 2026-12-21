@@ -1,5 +1,5 @@
 import { ChevronRight, TrendingUp } from 'lucide-react';
-import { Amount, shortDay, type MonthReturn } from '@/src/entities/Money';
+import { Amount, shortDay, type MonthReturn, unit } from '@/src/entities/Money';
 import { PressLink } from '@/src/shared/ui';
 import styles from './HomeSections.module.css';
 
@@ -17,7 +17,7 @@ export function NextReturn({ item, wallet }: { item: MonthReturn | undefined; wa
           {what} {item.overdue ? `late since ${shortDay(item.date)}` : `due ${shortDay(item.date)}`}
         </span>
         <span className={styles.figureNote}>
-          +<Amount value={item.amount} /> FCFA{wallet ? ` into ${wallet}` : ''}
+          +<Amount value={item.amount} /> {unit()}{wallet ? ` into ${wallet}` : ''}
         </span>
       </span>
       <ChevronRight size={20} aria-hidden />

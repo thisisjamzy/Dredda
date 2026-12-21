@@ -1,5 +1,5 @@
 import { ArrowRight, CircleCheck } from 'lucide-react';
-import { Amount, shortDay, type MoneyToMove as Move } from '@/src/entities/Money';
+import { Amount, shortDay, type MoneyToMove as Move, unit } from '@/src/entities/Money';
 import { ButtonLink } from '@/src/shared/ui';
 import styles from './HomeSections.module.css';
 
@@ -30,7 +30,7 @@ export function MoneyToMove({ move, walletName }: Props) {
       </h2>
       <p className={styles.bigAmount}>
         <Amount value={move.amount} />
-        <span className={styles.amountUnit}> FCFA</span>
+        <span className={styles.amountUnit}> {unit()}</span>
       </p>
       <p className={styles.muted}>Move it by {shortDay(move.by)} to cover your bills</p>
       <div className={styles.moveRoute} aria-label={`From ${walletName(move.fromId)} to ${to}`}>

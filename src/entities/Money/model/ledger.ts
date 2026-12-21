@@ -58,8 +58,9 @@ export interface LedgerNames {
   category: (id: string | null) => string;
   basket: (id: string) => string;
   item: (bucketId: string, itemId: string) => string | null;
-  /** Native amount to display currency, by the wallet it moved through. */
-  display: (amount: number, walletId: string) => number;
+  /** Native amount to display currency, by the wallet it moved through, at
+   *  the entry's own day and kept rate when it is given (build brief D4). */
+  display: (amount: number, walletId: string, at?: { date: Date; rateToBase?: number | null }) => number;
 }
 
 function kindOf(t: LedgerTx): EntryKind {
@@ -75,7 +76,7 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
     const category = names.category(t.categoryId);
     // Not on a basket item: what it was (the description), else its category (build brief B2).
     const title = item ?? (t.description.trim() || category || 'Entry');
-    const value = names.display(t.amount, t.accountId);
+    const value = names.display(t.amount, t.accountId, t);
     const inflow = t.direction === 'Inflow';
     return {
       id: t.id,
@@ -116,7 +117,7 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       category: 'Between wallets',
       plan: null,
       wallet: from,
-      amount: -names.display(t.amount, t.fromAccountId),
+      amount: -names.display(t.amount, t.fromAccountId, t),
       date: t.date,
       href: `/transactions/${t.id}?kind=transfer`,
       walletIds: [t.fromAccountId, t.toAccountId],
@@ -126,7 +127,7 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       route: `${from} to ${to}`,
       toWallet: to,
       inBasket: false,
-      charge: names.display(t.charges ?? 0, t.fromAccountId),
+      charge: names.display(t.charges ?? 0, t.fromAccountId, t),
       assignable: false,
     };
   });

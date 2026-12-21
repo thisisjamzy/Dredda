@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ShoppingBasket, Vault, Wallet } from 'lucide-react';
-import { amount, amountOfEntry, fcfa, firstSplit, planMoves, saveMoves, undoMoves, useWalletWriter, type PlanPlace } from '@/src/entities/Money';
+import { amount, amountOfEntry, fcfa, firstSplit, planMoves, saveMoves, undoMoves, unit, useWalletWriter, type PlanPlace } from '@/src/entities/Money';
 import { Button, Dialog, Select } from '@/src/shared/ui';
 import { AmountRow, type Done } from './parts';
 import styles from './BudgetPlan.module.css';
@@ -67,7 +67,7 @@ export function PlanLeftDialog({ onClose, month, total, suggested, others, onDon
         )}
         <p className={styles.foot}>
           <span>{left < -0.5 ? 'More than there is' : 'Still not planned'}</span>
-          <strong className={styles.strong}>{amount(Math.abs(left))} FCFA</strong>
+          <strong className={styles.strong}>{amount(Math.abs(left))} {unit()}</strong>
         </p>
         {error && (
           <p className={styles.problem} role="alert">

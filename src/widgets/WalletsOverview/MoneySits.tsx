@@ -2,7 +2,7 @@
 
 import { Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Amount, useHiddenAmounts, whereMoneySits, type WalletView } from '@/src/entities/Money';
+import { Amount, useHiddenAmounts, whereMoneySits, type WalletView, unit } from '@/src/entities/Money';
 import { spring } from '@/src/shared/motion/tokens';
 import { IconButton } from '@/src/shared/ui';
 import styles from './WalletsOverview.module.css';
@@ -22,7 +22,7 @@ export function MoneySits({ wallets, total }: { wallets: WalletView[]; total: nu
       </div>
       <p className={styles.total}>
         <Amount value={total} />
-        <span className={styles.unit}> FCFA</span>
+        <span className={styles.unit}> {unit()}</span>
       </p>
       <ul className={styles.bars}>
         {bars.map((b) => (

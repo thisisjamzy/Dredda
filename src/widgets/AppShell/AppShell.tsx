@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useHideOnOpen, useNotificationInbox, useNotificationsRunner } from '@/src/entities/Money';
 import { SearchDialog } from '@/src/features/Search';
 import { BottomBar } from './BottomBar';
+import { CurrencyScope } from './CurrencyBanner';
 import { allPages, newEntryHref } from './navigation';
 import { NotificationsContext } from './notifications';
 import { NotificationsPanel } from './NotificationsPanel';
@@ -55,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </a>
         <SideNav />
         <main id="content" className={styles.main}>
-          {children}
+          <CurrencyScope>{children}</CurrencyScope>
         </main>
         <BottomBar />
       </div>

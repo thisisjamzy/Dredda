@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import { motion } from 'motion/react';
-import { amount, dayTitle, EntryRow, EntryRowHead, entryRowClass, KindKey, listedAmount, signed, type LedgerDay, type LedgerRow } from '@/src/entities/Money';
+import { amount, dayTitle, EntryRow, EntryRowHead, entryRowClass, KindKey, listedAmount, signed, type LedgerDay, type LedgerRow, unit } from '@/src/entities/Money';
 import { clockTime, dayMonthYear, shortDate } from '@/src/shared/lib/dates';
 import { useIsPhone } from '@/src/shared/lib/useIsPhone';
 import { staggerStep } from '@/src/shared/motion/tokens';
@@ -64,7 +64,7 @@ function Row({ row, index, now, choosing, chosen, onToggle, onOpen, onLongPress,
       <button
         type="button"
         className={`${entryRowClass} ${styles.rowButton}`}
-        aria-label={`${row.title}, ${amountText} FCFA, ${dayMonthYear(row.date)} at ${time}`}
+        aria-label={`${row.title}, ${amountText} ${unit()}, ${dayMonthYear(row.date)} at ${time}`}
         onPointerDown={start}
         onPointerUp={stop}
         onPointerLeave={stop}
@@ -99,7 +99,7 @@ export function LedgerList({ days, grouped, now, choosing, chosen, onToggle, onO
           {grouped && (
             <h2 className={styles.dayHead}>
               <span>{dayTitle(day.date, now)}</span>
-              <span className={styles.dayNet}>{signed(day.net)} FCFA</span>
+              <span className={styles.dayNet}>{signed(day.net)} {unit()}</span>
             </h2>
           )}
           <ul className={styles.rows}>

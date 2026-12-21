@@ -22,7 +22,7 @@
 import { useMemo } from 'react';
 import { query, where } from 'firebase/firestore';
 import { useFirestoreCollection, useFirestoreDoc } from './hooks';
-import { accountsRef, categoriesRef, settingsRef, exchangeRatesRef, sectionsRef } from './refs';
+import { accountsRef, categoriesRef, settingsRef, exchangeRatesRef, rateHistoryCol, sectionsRef } from './refs';
 import { buildCurrencyContext } from './currency';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import type { FirestoreAccount, FirestoreCategory, FirestoreSettings, FirestoreExchangeRate, FirestoreSection } from './types';
@@ -92,17 +92,29 @@ export function useExchangeRates() {
   return { ...state, loading: authLoading || state.loading };
 }
 
+/** Dredda's own (build brief D4): each day's market rates, by day. */
+export function useRateHistory() {
+  const { user, loading: authLoading } = useFirebaseUser();
+  const uid = user?.uid;
+  const q = useMemo(() => (uid ? query(rateHistoryCol(uid)) : null), [uid]);
+  const state = useFirestoreCollection<{ id: string; rates?: Record<string, number> }>(q);
+  return { ...state, loading: authLoading || state.loading };
+}
+
 export function useCurrencyContext() {
   const { data: settings, loading: settingsLoading } = useSettings();
   const { data: rates, loading: ratesLoading } = useExchangeRates();
+  const { data: days } = useRateHistory();
   const ctx = useMemo(
-    () =>
-      buildCurrencyContext(
+    () => ({
+      ...buildCurrencyContext(
         rates,
         settings?.defaultCurrency || 'XAF',
         settings?.displayCurrency || settings?.defaultCurrency || 'XAF'
       ),
-    [rates, settings]
+      history: Object.fromEntries(days.map((d) => [d.id, d.rates ?? {}])),
+    }),
+    [rates, settings, days]
   );
   return { ctx, loading: settingsLoading || ratesLoading };
 }

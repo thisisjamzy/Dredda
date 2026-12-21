@@ -5,7 +5,7 @@ import { limit, orderBy, query } from 'firebase/firestore';
 import { useFirestoreCollection, useFirestoreDoc } from '@/src/core/shared/firestore/hooks';
 import { transactionsRef, transfersRef, unjustifiedWalletRef } from '@/src/core/shared/firestore/refs';
 import { useCategories } from '@/src/core/shared/firestore/queries';
-import { toDisplay } from '@/src/core/shared/firestore/currency';
+import { toDisplay, toDisplayAt } from '@/src/core/shared/firestore/currency';
 import { countsInFigures, type FirestoreAccount, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
@@ -88,7 +88,7 @@ export function useHome() {
         category: (id) => (id ? (categoryName.get(id) ?? '') : ''),
         basket: (id) => basketName.get(id) ?? 'A basket',
         item: (b, i) => cur.itemsByBucket[b]?.find((x) => x.id === i)?.name ?? null,
-        display: (n, walletId) => toDisplay(ctx, n, walletById.get(walletId)?.currency ?? ctx.base),
+        display: (n, walletId, at) => toDisplayAt(ctx, n, walletById.get(walletId)?.currency ?? ctx.base, at),
       },
       RECENT,
     );

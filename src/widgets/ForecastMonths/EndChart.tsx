@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { amount, axisTicks, marked, useHiddenAmounts, Words, type ForecastEnd, type ForecastMonthView } from '@/src/entities/Money';
+import { amount, axisTicks, marked, useHiddenAmounts, Words, type ForecastEnd, type ForecastMonthView, unit } from '@/src/entities/Money';
 import { useIsPhone } from '@/src/shared/lib/useIsPhone';
 import { spring } from '@/src/shared/motion/tokens';
 import styles from './ForecastMonths.module.css';
@@ -102,9 +102,9 @@ export function EndChart({ months, cushion, tried }: { months: ForecastMonthView
                 <tr key={m.month}>
                   <th scope="row">{m.title}</th>
                   <td>
-                    {amount(m.left)} FCFA{m.below ? ', below your cushion' : ''}
+                    {amount(m.left)} {unit()}{m.below ? ', below your cushion' : ''}
                   </td>
-                  {tried && <td>{amount(tried[i].left)} FCFA if things go on like this</td>}
+                  {tried && <td>{amount(tried[i].left)} {unit()} if things go on like this</td>}
                 </tr>
               ))}
             </tbody>

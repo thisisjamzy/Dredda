@@ -169,6 +169,8 @@ export interface CreateTransactionInput {
   importId?: string | null;
   // Dredda's own: see FirestoreTransaction.emergency.
   emergency?: boolean;
+  // Dredda's own (build brief D4): the rate kept for an entry in another currency.
+  rate?: { rateToBase: number; rateSource: 'market' | 'exchange'; exchangeId: string | null } | null;
   // PRD-AUDIT-RECONCILIATION.md, set only by createBackfillSpread (a
   // recurring transaction spread across a range of past months) and
   // recordTransactionExplainingUnjustifiedBalance/recordIncomeExplainingUnjustifiedBalance
@@ -289,6 +291,7 @@ export function writeTransactionContribution(
     ...(input.investment ? { linkedInvestmentId: input.investment.id, investmentPart: input.investment.part, investmentDue: input.investment.due } : {}),
     ...(input.importId ? { importId: input.importId } : {}),
     ...(input.emergency ? { emergency: true } : {}),
+    ...(input.rate ? { rateToBase: input.rate.rateToBase, rateSource: input.rate.rateSource, exchangeId: input.rate.exchangeId } : {}),
     ...(input.forMonth ? { forMonth: input.forMonth } : {}),
     ...(input.type === 'Income' && input.incomeLineId && input.incomeSubtype !== 'debt_financing' ? { incomeLineId: input.incomeLineId } : {}),
     bucketItem: storedLink(input.bucketItem),
@@ -875,6 +878,12 @@ async function recordIncomeExplainingUnjustifiedBalanceWrite(
 }
 
 export interface CreateTransferInput {
+  // Dredda's own (build brief D4): an exchange credits toAccountId with
+  // toAmount (in toCurrency) instead of `amount`; and the rate kept for a
+  // transfer in another currency.
+  toAmount?: number;
+  toCurrency?: string;
+  rate?: { rateToBase: number; rateSource: 'market' | 'exchange'; exchangeId: string | null } | null;
   // The time it happened (viewmodels/transactionTime.ts withTransactionTime).
   // Left out on create: the save time on its date. Left out on update: the
   // stored clock time, moved to the new date if the date changed.
@@ -970,11 +979,13 @@ export function writeTransferContribution(
     ...(input.forMonth ? { forMonth: input.forMonth } : {}),
     ...(input.goalId ? { goalId: input.goalId } : {}),
     ...(input.debtId ? { debtId: input.debtId } : {}),
+    ...(input.toAmount != null ? { toAmount: input.toAmount, toCurrency: input.toCurrency ?? '' } : {}),
+    ...(input.rate ? { rateToBase: input.rate.rateToBase, rateSource: input.rate.rateSource, exchangeId: input.rate.exchangeId } : {}),
   });
   // fromAccountId pays the transfer amount AND the charges; toAccountId
-  // only ever receives the transfer amount itself.
+  // only ever receives the transfer amount itself (an exchange: toAmount).
   tx.update(accountRef(uid, input.fromAccountId), { currentBalance: increment(-(input.amount + charges)) });
-  tx.update(accountRef(uid, input.toAccountId), { currentBalance: increment(input.amount) });
+  tx.update(accountRef(uid, input.toAccountId), { currentBalance: increment(input.toAmount ?? input.amount) });
 
   tx.set(
     statsMonthlyRef(uid, month),
@@ -1090,12 +1101,16 @@ export async function updateTransferWithAggregation(uid: string, input: UpdateTr
     // updateTransactionWithAggregation's own accountDeltas map.
     const accountDeltas = new Map<string, number>();
     accountDeltas.set(before.fromAccountId, (accountDeltas.get(before.fromAccountId) ?? 0) + before.amount + oldCharges);
-    accountDeltas.set(before.toAccountId, (accountDeltas.get(before.toAccountId) ?? 0) - before.amount);
+    // Dredda's own: an exchange's destination got toAmount, and keeps it
+    // through an edit (build brief D4).
+    const gotBefore = before.toAmount ?? before.amount;
+    const gotAfter = before.toAmount ?? input.amount;
+    accountDeltas.set(before.toAccountId, (accountDeltas.get(before.toAccountId) ?? 0) - gotBefore);
     accountDeltas.set(
       input.fromAccountId,
       (accountDeltas.get(input.fromAccountId) ?? 0) - (input.amount + newCharges)
     );
-    accountDeltas.set(input.toAccountId, (accountDeltas.get(input.toAccountId) ?? 0) + input.amount);
+    accountDeltas.set(input.toAccountId, (accountDeltas.get(input.toAccountId) ?? 0) + gotAfter);
     for (const [accId, delta] of accountDeltas) {
       assertNotBelowLocked(accountSnaps.get(accId)?.data(), delta);
     }
@@ -1185,7 +1200,7 @@ export async function deleteTransferWithAggregation(uid: string, transferId: str
     tx.delete(transferRef(uid, transferId));
     markRefDeleted(tx, uid, before.ref);
     tx.update(accountRef(uid, before.fromAccountId), { currentBalance: increment(before.amount + charges) });
-    tx.update(accountRef(uid, before.toAccountId), { currentBalance: increment(-before.amount) });
+    tx.update(accountRef(uid, before.toAccountId), { currentBalance: increment(-(before.toAmount ?? before.amount)) });
 
     tx.set(
       statsMonthlyRef(uid, month),

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Pencil, Share, Trash2, X } from 'lucide-react';
-import { amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow } from '@/src/entities/Money';
+import { amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow, unit } from '@/src/entities/Money';
 import { AddToBasket } from '@/src/features/AddToBasket';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
 import { ShareDialog } from '@/src/features/ShareEntries';
@@ -28,7 +28,7 @@ function Fields({ row, balanceAfter }: { row: LedgerRow; balanceAfter: number | 
   const fields: [string, string][] = [['Type', TYPE[row.kind]]];
   if (row.kind === 'transfer') {
     fields.push(['From', row.wallet], ['To', row.toWallet]);
-    if (row.charge > 0) fields.push(['Charge', `${amount(row.charge)} FCFA`]);
+    if (row.charge > 0) fields.push(['Charge', `${amount(row.charge)} ${unit()}`]);
   } else {
     fields.push(['Basket', row.bucketId ? row.basket : row.kind === 'income' ? 'Income' : 'Not in a basket']);
     if (row.bucketId) fields.push(['Basket item', row.title]);
@@ -37,7 +37,7 @@ function Fields({ row, balanceAfter }: { row: LedgerRow; balanceAfter: number | 
   }
   fields.push(['Date', date], ['Time', clockTime(row.date)]);
   if (row.note) fields.push(['Note', row.note]);
-  if (balanceAfter !== null) fields.push([`${row.wallet} after this`, `${amount(balanceAfter)} FCFA`]);
+  if (balanceAfter !== null) fields.push([`${row.wallet} after this`, `${amount(balanceAfter)} ${unit()}`]);
   return (
     <dl className={styles.fields}>
       {fields.map(([label, value]) => (
@@ -98,7 +98,7 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
       <div className={styles.money}>
         <p className={styles.amount}>
           {figure}
-          <span className={styles.currency}>FCFA</span>
+          <span className={styles.currency}>{unit()}</span>
         </p>
         {kind && <span className={`${styles.pill} ${kind === 'notPlanned' || kind === 'emergency' ? styles.pillOff : ''}`}>{BUDGET_KIND_LONG[kind]}</span>}
       </div>

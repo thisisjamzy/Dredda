@@ -1,5 +1,6 @@
 'use client';
 
+import { unit } from '../model/format';
 import { amount as fmt, signed as fmtSigned } from '../model/format';
 import { useHiddenAmounts } from '../model/hiddenAmounts';
 import styles from './Amount.module.css';
@@ -25,7 +26,7 @@ export function Amount({ value, signed = false, currency = false, className }: P
   return (
     <span className={`${styles.amount} ${className ?? ''}`}>
       {signed ? fmtSigned(value) : fmt(value)}
-      {currency && <span className={styles.currency}> FCFA</span>}
+      {currency && <span className={styles.currency}> {unit()}</span>}
     </span>
   );
 }

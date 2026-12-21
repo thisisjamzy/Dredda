@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronRight } from 'lucide-react';
-import { Amount, shortDay, type Payment } from '@/src/entities/Money';
+import { Amount, shortDay, type Payment, unit } from '@/src/entities/Money';
 import { PressLink } from '@/src/shared/ui';
 import styles from './HomeSections.module.css';
 
@@ -16,7 +16,7 @@ export function NextBill({ payment, wallet }: { payment: Payment | undefined; wa
           {payment.name} due {shortDay(payment.due)}
         </span>
         <span className={styles.figureNote}>
-          <Amount value={payment.amount} /> FCFA{wallet ? ` from ${wallet}` : ''}
+          <Amount value={payment.amount} /> {unit()}{wallet ? ` from ${wallet}` : ''}
         </span>
       </span>
       <ChevronRight size={20} aria-hidden />
