@@ -363,3 +363,70 @@ export function fillLinkedInvestment(d: EntryDraft, look: EntryLookups): EntryDr
   const inv = look.investments?.find((i) => i.id === d.investmentId);
   return inv ? withInvestment({ ...d, investmentId: null }, inv) : null;
 }
+
+// ---- Editing a saved entry ----
+
+/** A saved entry as the edit form reads it (a transaction or a transfer doc, dates as Dates). */
+export interface StoredEntry {
+  id: string;
+  record: 'transaction' | 'transfer';
+  date: Date;
+  occurredAt?: Date | null;
+  loggedAt?: Date | null;
+  createdAt?: Date | null;
+  timeSource?: 'user' | 'recorded' | null;
+  amount: number;
+  description?: string;
+  // A transaction
+  type?: string;
+  direction?: 'Inflow' | 'Outflow';
+  accountId?: string;
+  categoryId?: string | null;
+  bucketItem?: { bucketId: string; itemId: string } | null;
+  isDebtRepayment?: boolean;
+  linkedDebtId?: string | null;
+  incomeSubtype?: string | null;
+  investment?: { id: string } | null;
+  isUnjustifiedAdjustment?: boolean;
+  // A transfer
+  fromAccountId?: string;
+  toAccountId?: string;
+  charges?: number;
+  kind?: string;
+  goalId?: string | null;
+  debtId?: string | null;
+}
+
+/** Why an entry is changed somewhere else, and where; null when this form can edit it. */
+export function editElsewhere(s: StoredEntry): { why: string; href: string; label: string } | null {
+  const debtId = s.linkedDebtId ?? s.debtId ?? null;
+  if (s.isDebtRepayment || s.incomeSubtype === 'debt_financing' || debtId)
+    return { why: 'This entry belongs to a debt, so it is changed from the debt, where its balance is kept right.', href: debtId ? `/debts/${encodeURIComponent(debtId)}` : '/debts', label: 'Open the debt' };
+  if (s.investment)
+    return { why: 'This entry belongs to an investment, so it is changed from the investment.', href: `/investments/${encodeURIComponent(s.investment.id)}`, label: 'Open the investment' };
+  if (s.isUnjustifiedAdjustment) return { why: 'This entry came from a balance check, so it is undone from the check.', href: '/settings/balance-check', label: 'Open balance checks' };
+  return null;
+}
+
+/** The kinds an edit can switch between: a transaction stays a transaction, a transfer a transfer. */
+export const editableTypes = (record: StoredEntry['record']): EntryType[] => (record === 'transfer' ? ['transfer', 'savings'] : ['expense', 'income']);
+
+/** The form filled from a saved entry. `time` is its clock time when the user had set one. */
+export function draftOfStored(s: StoredEntry, time: number | null): EntryDraft {
+  const base = { ...emptyEntry(s.date), amount: String(s.amount), note: s.description ?? '', day: dayOf(s.date), time };
+  if (s.record === 'transfer') {
+    return { ...base, type: s.kind === 'Wallet to savings' ? 'savings' : 'transfer', fromId: s.fromAccountId ?? null, toId: s.toAccountId ?? null, charge: s.charges ? String(s.charges) : '', goalId: s.goalId ?? null };
+  }
+  const income = s.direction === 'Inflow';
+  const link = s.bucketItem ?? null;
+  return {
+    ...base,
+    type: income ? 'income' : 'expense',
+    fromId: income ? null : (s.accountId ?? null),
+    toId: income ? (s.accountId ?? null) : null,
+    categoryId: s.categoryId ?? null,
+    bucketId: link?.bucketId ?? null,
+    itemId: link?.itemId ?? null,
+    notPlanned: !link,
+  };
+}

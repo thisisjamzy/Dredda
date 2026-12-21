@@ -248,3 +248,10 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - `income_late` ("Shop sales came in?"): one for each expected income that Dreda's `incomePrompts` (core budget/automation.ts) calls late: a set day that has passed with nothing received. Record it opens New entry with the income item filled in. Dreda's "Not yet" answer (`incomeSnoozed` on the month doc) is not ported; the menu's Snooze does the same for the notification.
 - `import_finished`: written once when an import ends (`notifyImportFinished`, which reads the mute setting once), and removed again by Undo. It is a message with `expiresAt` 3 days on, so `notificationWrites` keeps a stored message that is still in date among the five, and deletes it once it expires. Its severity is Dreda's `positive`, so when five more urgent ones exist it is the first to go.
 - Both can be turned off in Settings, Notifications.
+
+## Edit entry
+
+- Edit on an entry opens the New entry form at `/new?edit={id}` (`&kind=transfer` for a transfer), titled Edit entry, filled from the saved doc (`readEntry`, `draftOfStored`). There is no design frame for it, so it is the New entry form with Save changes.
+- Saving uses Dreda's own edits: `updateTransactionWithAggregation` (takes back the old wallet, month, category and basket link, applies the new) and `updateTransferWithAggregation`. The time follows Dreda's `editedTransactionTime`: changing only the day keeps the stored clock time.
+- A transaction can switch between expense and income, a transfer between transfer and savings. Borrowed money, investments and Debt are not offered.
+- Entries tied to a debt, an investment or a balance check are not edited here: the page says where they are changed and links there (`editElsewhere`).

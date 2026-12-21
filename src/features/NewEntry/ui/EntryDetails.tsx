@@ -47,6 +47,8 @@ type Props = {
   onDone: () => void;
   /** What still stops it being saved, once Save has been pressed. */
   problem: string | null;
+  /** Editing a saved entry: only these kinds, and nothing that makes a debt or investment. */
+  types?: EntryType[];
 };
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -102,7 +104,7 @@ function Row({ id, label, value, open, onToggle, fixed, children }: { id: RowId;
 }
 
 /** "What kind of entry" and every field it needs (design: Forms, "Expense details"). */
-export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Props) {
+export function EntryDetails({ draft, look, now, onChange, onDone, problem, types }: Props) {
   const [open, setOpen] = useState<RowId | null>(null);
   const { rows: categoryRows } = useCategoryRows();
   const [made, setMade] = useState<CategoryRow[]>([]);
@@ -139,7 +141,7 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
   const debt = debtOf(d, look);
   const owed = debt?.side === 'owed';
   const borrowed = d.type === 'income' && d.borrowed;
-  const investments = d.type === 'income' ? (look.investments ?? []) : [];
+  const investments = d.type === 'income' && !types ? (look.investments ?? []) : [];
   const investment = investmentOf(d, look);
 
   return (
@@ -148,7 +150,7 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
         What kind of entry
       </p>
       <div className={styles.types} role="radiogroup" aria-labelledby="kind-label">
-        {ENTRY_TYPES.map((t) => {
+        {ENTRY_TYPES.filter((t) => !types || types.includes(t.value)).map((t) => {
           const Icon = TYPE_ICON[t.value];
           const on = d.type === t.value;
           return (
@@ -233,7 +235,7 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
             ) : (
               <Row id="category" label="Category" value={item ? `${item.categoryName || 'None'}, set by the item` : 'Set by the item'} open={false} onToggle={toggle} fixed />
             )}
-            {d.type === 'income' && !investment && (
+            {d.type === 'income' && !investment && !types && (
               <div className={styles.loan}>
                 <Switch label="Borrowed money" checked={d.borrowed} onChange={(on) => onChange({ ...d, borrowed: on, notPlanned: d.notPlanned || (on && !d.itemId) })} className={styles.loanSwitch} />
                 <AnimatePresence initial={false}>

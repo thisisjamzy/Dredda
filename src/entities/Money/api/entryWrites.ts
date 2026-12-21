@@ -7,14 +7,16 @@
 // - borrowed money: the debt and the income it came in as, together (addDebt);
 // - a debt repayment: recordRepayment (the debt and its expense together).
 
-import { createTransactionWithAggregation, createTransferWithAggregation, recordBucketLineItemPayment, recordRepayment, type RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
+import { getDoc } from 'firebase/firestore';
+import { createTransactionWithAggregation, createTransferWithAggregation, recordBucketLineItemPayment, recordRepayment, updateTransactionWithAggregation, updateTransferWithAggregation, type RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
+import { transactionRef, transferRef } from '@/src/core/shared/firestore/refs';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
-import { DEFAULT_TIME_ZONE, withTransactionTime } from '@/src/core/viewmodels/transactionTime';
+import { DEFAULT_TIME_ZONE, editedTransactionTime, transactionClock, withTransactionTime } from '@/src/core/viewmodels/transactionTime';
 import { firstPaymentAfter } from '../model/debts';
 import { addDebt } from './debtWrites';
 import { recordReturn } from './investmentWrites';
 import { dateOfDay } from '../model/basketForm';
-import { amountOfEntry, investmentOf, itemOf, monthOfDay, type EntryDraft, type EntryLookups } from '../model/entry';
+import { amountOfEntry, investmentOf, itemOf, monthOfDay, type EntryDraft, type EntryLookups, type StoredEntry } from '../model/entry';
 
 export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, debt: RepaymentDebt | null, ctx: CurrencyContext, timeZone: string = DEFAULT_TIME_ZONE): Promise<void> {
   const amount = amountOfEntry(d.amount);
@@ -111,4 +113,61 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
 
   if (!debt) throw new Error('Choose the debt.');
   await recordRepayment(uid, debt, { amount, date: when.date, notes: description, method: 'manual', accountId: d.fromId, categoryId: null, checkFunds: true }, ctx);
+}
+
+const asDate = (v: unknown): Date | null => (v && typeof (v as { toDate?: unknown }).toDate === 'function' ? (v as { toDate(): Date }).toDate() : v instanceof Date ? v : null);
+
+/** A saved entry for the edit form, or null when it is gone. */
+export async function readEntry(uid: string, id: string, record: StoredEntry['record']): Promise<StoredEntry | null> {
+  const snap = record === 'transfer' ? await getDoc(transferRef(uid, id)) : await getDoc(transactionRef(uid, id));
+  const data = snap.data() as Record<string, unknown> | undefined;
+  if (!data) return null;
+  return { ...(data as unknown as StoredEntry), id, record, date: asDate(data.date)!, occurredAt: asDate(data.occurredAt), loggedAt: asDate(data.loggedAt), createdAt: asDate(data.createdAt) };
+}
+
+/** Its clock time when the user had set one, for the form's time field. */
+export const storedTime = (s: StoredEntry, timeZone: string = DEFAULT_TIME_ZONE): number | null => (s.timeSource === 'user' ? transactionClock(s, timeZone) : null);
+
+/**
+ * Saves the edited entry with Dreda's own edits: the old wallet, month,
+ * category and basket amounts are taken back and the new ones applied, in
+ * one write. Changing only the day keeps the stored clock time.
+ */
+export async function saveEdit(uid: string, original: StoredEntry, d: EntryDraft, look: EntryLookups, ctx: CurrencyContext, timeZone: string = DEFAULT_TIME_ZONE): Promise<void> {
+  const amount = amountOfEntry(d.amount);
+  const when = editedTransactionTime(original, d.day, d.time, timeZone);
+  const time = { occurredAt: when.occurredAt, timeSource: when.timeSource };
+  const description = d.note.trim();
+  if (original.record === 'transfer') {
+    await updateTransferWithAggregation(uid, {
+      id: original.id,
+      date: when.date,
+      ...time,
+      description,
+      fromAccountId: d.fromId!,
+      toAccountId: d.toId!,
+      amount,
+      charges: d.type === 'transfer' ? amountOfEntry(d.charge) : 0,
+      kind: d.type === 'savings' ? 'Wallet to savings' : 'Wallet to wallet',
+    });
+    return;
+  }
+  const income = d.type === 'income';
+  const item = itemOf(d, look.items);
+  await updateTransactionWithAggregation(
+    uid,
+    {
+      id: original.id,
+      date: when.date,
+      ...time,
+      type: income ? 'Income' : 'Expense',
+      description,
+      accountId: (income ? d.toId : d.fromId)!,
+      categoryId: d.categoryId ?? item?.categoryId ?? null,
+      amount,
+      direction: income ? 'Inflow' : 'Outflow',
+      bucketItem: item ? { bucketId: item.bucketId, itemId: item.itemId } : null,
+    },
+    ctx,
+  );
 }

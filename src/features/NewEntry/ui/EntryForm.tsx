@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ENTRY_TITLE, entryProblem, SAVE_LABEL, summaryOf, type EntryDraft, type EntryLookups } from '@/src/entities/Money';
+import { ENTRY_TITLE, entryProblem, SAVE_LABEL, summaryOf, type EntryDraft, type EntryLookups, type EntryType } from '@/src/entities/Money';
 import { menuEnter, menuFrom, snap, exit } from '@/src/shared/motion/tokens';
 import { Button, PressButton } from '@/src/shared/ui';
 import { AmountCard } from './AmountCard';
@@ -17,11 +17,13 @@ type Props = {
   error: string | null;
   onChange: (next: EntryDraft) => void;
   onSave: () => void;
+  /** Editing a saved entry: the kinds it can switch between. */
+  types?: EntryType[];
 };
 
 /** One page for every entry: the banner sums it up and opens its details;
  *  the amount and a note; then Save. */
-export function EntryForm({ draft, look, now, busy, error, onChange, onSave }: Props) {
+export function EntryForm({ draft, look, now, busy, error, onChange, onSave, types }: Props) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [tried, setTried] = useState(false);
   const problem = entryProblem(draft, look);
@@ -53,7 +55,7 @@ export function EntryForm({ draft, look, now, busy, error, onChange, onSave }: P
         <AnimatePresence>
           {detailsOpen && (
             <motion.div id="entry-details" role="dialog" aria-label="Entry details" className={styles.detailsPanel} initial={menuFrom} animate={menuEnter} exit={{ ...menuFrom, transition: exit }} transition={snap}>
-              <EntryDetails draft={draft} look={look} now={now} onChange={onChange} onDone={() => setDetailsOpen(false)} problem={tried ? problem : null} />
+              <EntryDetails draft={draft} look={look} now={now} onChange={onChange} onDone={() => setDetailsOpen(false)} problem={tried ? problem : null} types={types} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -66,8 +68,8 @@ export function EntryForm({ draft, look, now, busy, error, onChange, onSave }: P
           {error ?? problem}
         </p>
       ) : null}
-      <Button onClick={save} disabled={busy} className={styles.save}>
-        {busy ? 'Saving...' : SAVE_LABEL[draft.type]}
+      <Button onClick={save} loading={busy} className={styles.save}>
+        {types ? 'Save changes' : SAVE_LABEL[draft.type]}
       </Button>
     </div>
   );

@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { amountOfEntry, balanceAfter, emptyEntry, entryFromLink, fcfa, fillLinkedInvestment, fillLinkedItem, itemOf, saveEntry, SAVED_TITLE, useEntryOptions, useWalletWriter, type EntryDraft } from '@/src/entities/Money';
+import { amountOfEntry, balanceAfter, dayOf, draftOfStored, editableTypes, editElsewhere, emptyEntry, entryFromLink, fcfa, fillLinkedInvestment, fillLinkedItem, itemOf, readEntry, saveEdit, saveEntry, SAVED_TITLE, storedTime, useEntryOptions, useWalletWriter, type EntryDraft, type StoredEntry } from '@/src/entities/Money';
+import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { EntryForm, SavedDialog } from '@/src/features/NewEntry';
 import { usePreview } from '@/src/shared/lib/usePreview';
-import { IconButton } from '@/src/shared/ui';
+import { ButtonLink, IconButton } from '@/src/shared/ui';
 import styles from './NewEntry.module.css';
 
 /** New entry (design page Forms, section 0): every add button opens this
@@ -14,8 +15,80 @@ import styles from './NewEntry.module.css';
 export function NewEntryScreen() {
   const preview = usePreview();
   // The page waits for preview to be known, so the form starts on the right day.
+  const params = useSearchParams();
+  const editId = params.get('edit');
   if (preview === null) return <div className={styles.page} />;
+  if (editId) return <EditEntry id={editId} record={params.get('kind') === 'transfer' ? 'transfer' : 'transaction'} preview={preview} />;
   return <NewEntry preview={preview} />;
+}
+
+/** Edit entry: the same form, filled from the saved entry, saved over it. */
+function EditEntry({ id, record, preview }: { id: string; record: StoredEntry['record']; preview: boolean }) {
+  const router = useRouter();
+  const { user } = useFirebaseUser();
+  const uid = user?.uid ?? null;
+  const [now] = useState(() => new Date());
+  const [state, setState] = useState<{ original: StoredEntry; draft: EntryDraft } | 'loading' | 'gone' | 'sample'>(preview ? 'sample' : 'loading');
+  const draftDay = typeof state === 'object' ? state.draft.day : null;
+  const { look, timeZone } = useEntryOptions(draftDay ?? dayOf(now));
+  const { run, busy, error, clearError } = useWalletWriter();
+  const back = () => (window.history.length > 1 ? router.back() : router.push('/transactions'));
+
+  useEffect(() => {
+    if (preview || !uid) return;
+    let live = true;
+    readEntry(uid, id, record).then(
+      (original) => live && setState(original ? { original, draft: draftOfStored(original, storedTime(original, timeZone)) } : 'gone'),
+      () => live && setState('gone'),
+    );
+    return () => {
+      live = false;
+    };
+    // Read once: what is typed is not replaced by later changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview, uid, id, record]);
+
+  const elsewhere = typeof state === 'object' ? editElsewhere(state.original) : null;
+  const message =
+    state === 'gone' ? { why: 'This entry is not there any more. It may have been deleted.', href: '/transactions', label: 'See transactions' } : state === 'sample' ? { why: 'Entries in the sample cannot be changed.', href: '/transactions?preview', label: 'See transactions' } : elsewhere;
+
+  const save = async () => {
+    if (typeof state !== 'object') return;
+    const { ok } = await run((u, ctx) => saveEdit(u, state.original, state.draft, look, ctx, timeZone));
+    if (ok) back();
+  };
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.inner}>
+        <header className={styles.header}>
+          <IconButton icon={ArrowLeft} label="Back" tone="plain" className={styles.backButton} onClick={back} />
+          <h1 className={styles.h1}>Edit entry</h1>
+          <span className={styles.headerSpace} aria-hidden />
+        </header>
+        {message ? (
+          <div className={styles.elsewhere}>
+            <p>{message.why}</p>
+            <ButtonLink href={message.href}>{message.label}</ButtonLink>
+          </div>
+        ) : typeof state === 'object' ? (
+          <EntryForm
+            draft={state.draft}
+            look={look}
+            now={now}
+            busy={busy}
+            error={error}
+            types={editableTypes(state.original.record)}
+            onChange={(next) => {
+              clearError();
+              setState({ ...state, draft: next });
+            }}
+            onSave={save}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function NewEntry({ preview }: { preview: boolean }) {

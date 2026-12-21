@@ -19,7 +19,7 @@ export { TypeChoice, UseChoice, ToneChoice, BlockChoice } from './ui/WalletForm'
 export { useWalletWriter } from './api/useWalletWriter';
 export { handOverDelete, takeDelete, handOverBasketDelete, takeBasketDelete, handOverDebtMessage, takeDebtMessage, type DebtMessage } from './model/lastDelete';
 export * from './model/entry';
-export { saveEntry } from './api/entryWrites';
+export { readEntry, saveEdit, saveEntry, storedTime } from './api/entryWrites';
 export { useEntryOptions } from './api/useEntryOptions';
 export * from './model/baskets';
 export { useBaskets, linkedPayments, type BasketsData } from './api/useBaskets';
