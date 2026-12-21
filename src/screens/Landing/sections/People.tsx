@@ -129,7 +129,7 @@ export function Quotes() {
           <div className={styles.quoteFoot}>
             <figcaption>
               <span className={styles.quoteName}>{quote.name}</span>
-              <span className="text-caption">{quote.placeholder ? `${quote.role} (made up, not shown on the live site)` : quote.role}</span>
+              <span className="text-caption">{quote.role}</span>
             </figcaption>
             {items.length > 1 && (
               <div className={styles.quoteButtons}>

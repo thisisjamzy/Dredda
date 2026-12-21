@@ -106,8 +106,10 @@ export type Quote = { text: string; name: string; role: string; photo: string; p
 /** Real quotes, from real people who agreed to them. None yet. */
 const realQuotes: Quote[] = [];
 
-/** The quote in the design is made up to show the layout. It is for
- *  development only and is left out of the built site altogether. */
+/** PLACEHOLDER, replace before launch: the quote in the design (Mireille,
+ *  Trader, Douala) is made up to show the layout. Its text is kept as the
+ *  design has it, for development only; the built site leaves it out, so a
+ *  made-up quote never goes live as a real one. */
 const sampleQuotes: Quote[] =
   process.env.NODE_ENV === 'production'
     ? []
@@ -151,7 +153,7 @@ export const questions = {
     { q: 'Is Dredda a bank?', a: 'Not yet. Dredda is a planner and tracker. Your money stays in your bank, your mobile money account or your cash bag, and Dredda keeps the record.' },
     { q: 'Why do I add my money myself?', a: 'Each entry takes seconds and makes you notice where your money goes. That small habit is what keeps plans on track.' },
     { q: 'Can I use it on my phone and my computer?', a: 'Yes. Sign in with the same email and your records follow you.' },
-    { q: 'What currency does Dredda use?', a: 'Amounts are in FCFA.' },
+    { q: 'What currency does Dredda use?', a: 'FCFA to start. Each wallet keeps its own currency, and you can show every amount in another one when you travel, at each day\'s rate.' },
     { q: 'I made a mistake. Can I fix it?', a: 'Yes. You can edit any entry, wallet or basket. Balances and totals are worked out for you, so they always add up.' },
     { q: 'Can I bring in my old records?', a: 'Yes. Import a CSV file in Settings. Every line gets an ID, so the same transaction is never added twice.' },
   ],
