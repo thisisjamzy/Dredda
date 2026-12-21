@@ -13,7 +13,8 @@ import { transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs'
 import type { FirestoreTransaction, FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { zonedDay } from '@/src/core/shared/import/cells';
 import { DEFAULT_TIME_ZONE, withTransactionTime } from '@/src/core/viewmodels/transactionTime';
-import type { ExistingEntry, ImportRow } from '../model/csvImport';
+import { newCategoryKey, type ExistingEntry, type ImportRow, type NewCategory } from '../model/csvImport';
+import { createCategory } from './categoryWrites';
 import { SAMPLE_EXISTING } from './sampleImport';
 
 /** Every expense, income and transfer from the first to the last day in the file (a day either side, for time zones). */
@@ -38,6 +39,13 @@ export async function existingEntries(uid: string | null, days: string[], timeZo
   return [...entries, ...transfers];
 }
 
+/** The category names chosen on the Check step, created before the rows; the rows naming them get their ID. */
+export async function withNewCategories(uid: string, rows: ImportRow[], create: NewCategory[]): Promise<ImportRow[]> {
+  const ids = new Map<string, string>();
+  for (const c of create) ids.set(newCategoryKey(c), await createCategory(uid, c.name.trim(), c.type, ''));
+  return rows.map((r) => (r.newCategory && ids.has(newCategoryKey(r.newCategory)) ? { ...r, categoryId: ids.get(newCategoryKey(r.newCategory))! } : r));
+}
+
 /** Adds the rows in date order; returns the batch, so it can be undone. Stops at the first row that fails. */
 export async function importRows(uid: string, rows: ImportRow[], ctx: CurrencyContext, timeZone: string = DEFAULT_TIME_ZONE, onProgress?: (done: number) => void): Promise<string> {
   const batchId = crypto.randomUUID();
@@ -57,7 +65,7 @@ export async function importRows(uid: string, rows: ImportRow[], ctx: CurrencyCo
           amount: r.amount,
           charges: r.transfer.fee,
           ...(r.transfer.toCurrency ? { toAmount: r.transfer.received, toCurrency: r.transfer.toCurrency } : {}),
-          kind: 'Wallet to wallet',
+          kind: r.transfer.savings ? 'Wallet to savings' : 'Wallet to wallet',
           createdBy: uid,
           isHistoricBackfill: true,
           backfillBatchId: batchId,
@@ -72,7 +80,7 @@ export async function importRows(uid: string, rows: ImportRow[], ctx: CurrencyCo
           date: when.date,
           occurredAt: when.occurredAt,
           timeSource: r.minutes === null ? 'recorded' : 'user',
-          type: r.direction === 'Inflow' ? 'Income' : 'Expense',
+          type: r.direction === 'Inflow' ? 'Income' : r.savings ? 'Savings' : 'Expense',
           description: r.note && r.note !== r.name ? `${r.name}, ${r.note}` : r.name,
           accountId: r.walletId,
           categoryId: r.categoryId,

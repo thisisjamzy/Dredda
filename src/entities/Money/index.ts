@@ -71,7 +71,7 @@ export { reconcileWallets, revertCheck, revertPreview, type RevertWords } from '
 export * from './model/archivedBaskets';
 export { useArchivedBaskets, restoreBasket, deleteArchivedBasket, linkedPayments as linkedBasketPayments } from './api/useArchivedBaskets';
 export * from './model/csvImport';
-export { existingEntries, importRows, undoImport } from './api/csvImportWrites';
+export { existingEntries, importRows, undoImport, withNewCategories } from './api/csvImportWrites';
 export { sampleStatement } from './api/sampleImport';
 export * from './model/exportData';
 export { exportCounts, loadExport, type ExportCounts, type ExportResult } from './api/exportData';

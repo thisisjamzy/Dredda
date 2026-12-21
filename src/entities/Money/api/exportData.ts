@@ -22,6 +22,7 @@ import {
   type FirestoreTransfer,
 } from '@/src/core/shared/firestore/types';
 import { monthBudgetFrom } from '@/src/core/shared/hooks/useMonthBudget';
+import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
 import { repeatsOf } from '../model/archivedBaskets';
 import { checkSummary, type CheckSummary } from '../model/balanceChecks';
 import {
@@ -115,21 +116,21 @@ const budgetLines = (budgets: { month: string; budget: MonthBudget }[]): ExportB
     budget.buckets.flatMap((g) => g.items.filter((i) => i.available > 0.5 || i.actual > 0.5).map((i) => ({ month, basket: g.name, item: i.name, type: i.type, planned: i.available, done: i.actual }))),
   );
 
-const checksTable = (checks: CheckSummary[], name: (id: string) => string) =>
-  unaccountedTable(checks.map((c) => ({ date: c.date, wallets: c.wallets, out: c.out, in: c.in, changes: Object.entries(c.changes).map(([id, change]) => ({ wallet: name(id), change })) })));
+const checksTable = (checks: CheckSummary[], name: (id: string) => string, timeZone: string) =>
+  unaccountedTable(checks.map((c) => ({ date: c.date, wallets: c.wallets, out: c.out, in: c.in, changes: Object.entries(c.changes).map(([id, change]) => ({ wallet: name(id), change })) })), timeZone);
 
-function tablesOf(sets: ExportSet[], parts: { ledger: LedgerRow[]; baskets: ExportBasket[]; wallets: Parameters<typeof walletsTable>[0]; budgets: { month: string; budget: MonthBudget }[]; checks: CheckSummary[]; walletName: (id: string) => string }): Table[] {
+function tablesOf(sets: ExportSet[], parts: { ledger: LedgerRow[]; baskets: ExportBasket[]; wallets: Parameters<typeof walletsTable>[0]; budgets: { month: string; budget: MonthBudget }[]; checks: CheckSummary[]; walletName: (id: string) => string; timeZone: string }): Table[] {
   const out: Table[] = [];
   for (const s of sets) {
     if (s === 'transactions') {
-      out.push(transactionsTable(parts.ledger));
-      const moves = transfersTable(parts.ledger);
+      out.push(transactionsTable(parts.ledger, parts.timeZone));
+      const moves = transfersTable(parts.ledger, parts.timeZone);
       if (moves.rows.length) out.push(moves);
     }
     if (s === 'baskets') out.push(basketsTable(parts.baskets));
     if (s === 'wallets') out.push(walletsTable(parts.wallets));
     if (s === 'budgets') out.push(budgetsTable(budgetLines(parts.budgets)));
-    if (s === 'unaccounted') out.push(checksTable(parts.checks, parts.walletName));
+    if (s === 'unaccounted') out.push(checksTable(parts.checks, parts.walletName, parts.timeZone));
   }
   return out;
 }
@@ -150,6 +151,7 @@ function sampleExport(sets: ExportSet[], range: ExportRange): ExportResult {
     ledger,
     budgets,
     tables: tablesOf(sets, {
+      timeZone: DEFAULT_TIME_ZONE,
       ledger,
       baskets,
       wallets: SAMPLE_WALLETS.map((x) => ({ name: x.name, type: x.type, currency: x.currency, balance: x.balance, archived: false })),
@@ -161,7 +163,7 @@ function sampleExport(sets: ExportSet[], range: ExportRange): ExportResult {
 }
 
 /** Everything the chosen parts hold for the range. Null uid: the sample. */
-export async function loadExport(uid: string | null, sets: ExportSet[], range: ExportRange, now: Date, ctx: CurrencyContext | null, names: LedgerNames): Promise<ExportResult> {
+export async function loadExport(uid: string | null, sets: ExportSet[], range: ExportRange, now: Date, ctx: CurrencyContext | null, names: LedgerNames, timeZone: string = DEFAULT_TIME_ZONE): Promise<ExportResult> {
   if (!uid || !ctx) return sampleExport(sets, range);
   const want = (s: ExportSet) => sets.includes(s);
   const w = rangeWindow(range, now);
@@ -231,6 +233,7 @@ export async function loadExport(uid: string | null, sets: ExportSet[], range: E
     ledger,
     budgets,
     tables: tablesOf(sets, {
+      timeZone,
       ledger,
       baskets,
       wallets: accounts.filter((a) => !a.isSystemWallet).map((a) => ({ name: a.name, type: a.type, currency: a.currency, balance: a.currentBalance, archived: a.archived })),

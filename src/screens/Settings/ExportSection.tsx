@@ -21,6 +21,7 @@ import {
 } from '@/src/entities/Money';
 import { useProfile } from '@/src/entities/Session';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
+import { useSettings } from '@/src/core/shared/firestore/queries';
 import { exportPdf } from '@/src/features/ShareEntries';
 import { Button, Checkbox, PressButton, Select } from '@/src/shared/ui';
 import styles from './Settings.module.css';
@@ -52,6 +53,7 @@ export function ExportSection() {
   const { names, loading } = useLedgerLookups();
   const { user } = useFirebaseUser();
   const profile = useProfile();
+  const { data: settings } = useSettings();
   const { run, busy, error, preview } = useWalletWriter();
   const [sets, setSets] = useState<ExportSet[]>(['transactions', 'baskets', 'wallets']);
   const [range, setRange] = useState<ExportRange>('all');
@@ -81,7 +83,7 @@ export function ExportSection() {
   const make = async () => {
     const now = new Date();
     const build = async (u: string | null, ctx: Parameters<typeof loadExport>[4]) => {
-      const data = await loadExport(u, sets, range, now, ctx, names);
+      const data = await loadExport(u, sets, range, now, ctx, names, settings?.timezone || undefined);
       const base = exportName(now);
       if (format === 'pdf') {
         const bytes = await exportPdf(sets, data, period, profile.name, now, (id) => (id ? names.wallet(id) : ''));

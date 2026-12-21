@@ -3,6 +3,7 @@
 // here with no library (stored zip entries, inline-string sheets). Pure,
 // tested in test/moneyExportData.test.ts.
 
+import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
 import type { LedgerRow } from './ledger';
 
 export type ExportSet = 'transactions' | 'baskets' | 'wallets' | 'budgets' | 'unaccounted';
@@ -72,29 +73,34 @@ export interface Table {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
-/** "14/12/2026 12:05", which Import data reads back. */
-export const stamp = (d: Date) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** "14/12/2026 12:05" in the Settings time zone, which is how Import data reads it back. */
+export function stamp(d: Date, timeZone: string = DEFAULT_TIME_ZONE): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]),
+  );
+  return `${pad(+p.day)}/${pad(+p.month)}/${p.year} ${pad(+p.hour % 24)}:${pad(+p.minute)}`;
+}
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Expenses and income, newest first, with the columns Import data matches by itself. */
-export function transactionsTable(rows: LedgerRow[]): Table {
+export function transactionsTable(rows: LedgerRow[], timeZone: string = DEFAULT_TIME_ZONE): Table {
   return {
     name: 'transactions',
     title: 'Transactions',
     headers: ['ID', 'Date', 'Name', 'Money out', 'Money in', 'Wallet', 'Category', 'Basket', 'Note'],
     rows: rows
       .filter((r) => r.record === 'transaction')
-      .map((r) => [r.id, stamp(r.date), r.title, r.amount < 0 ? r2(-r.amount) : '', r.amount > 0 ? r2(r.amount) : '', r.wallet, r.category, r.basket, r.note]),
+      .map((r) => [r.id, stamp(r.date, timeZone), r.title, r.amount < 0 ? r2(-r.amount) : '', r.amount > 0 ? r2(r.amount) : '', r.wallet, r.category, r.basket, r.note]),
   };
 }
 
 /** Moves between wallets and into savings. */
-export function transfersTable(rows: LedgerRow[]): Table {
+export function transfersTable(rows: LedgerRow[], timeZone: string = DEFAULT_TIME_ZONE): Table {
   return {
     name: 'transfers',
     title: 'Transfers',
     headers: ['ID', 'Date', 'Name', 'Amount', 'From', 'To', 'Charge', 'Note'],
-    rows: rows.filter((r) => r.record === 'transfer').map((r) => [r.id, stamp(r.date), r.title, r2(Math.abs(r.amount)), r.wallet, r.toWallet, r.charge ? r2(r.charge) : '', r.note]),
+    rows: rows.filter((r) => r.record === 'transfer').map((r) => [r.id, stamp(r.date, timeZone), r.title, r2(Math.abs(r.amount)), r.wallet, r.toWallet, r.charge ? r2(r.charge) : '', r.note]),
   };
 }
 
@@ -154,11 +160,11 @@ export interface ExportCheck {
   changes: { wallet: string; change: number }[];
 }
 
-export const unaccountedTable = (checks: ExportCheck[]): Table => ({
+export const unaccountedTable = (checks: ExportCheck[], timeZone: string = DEFAULT_TIME_ZONE): Table => ({
   name: 'unaccounted',
   title: 'Unaccounted money',
   headers: ['Date', 'Wallets', 'Money out', 'Money in', 'Each wallet'],
-  rows: checks.map((c) => [stamp(c.date), c.wallets, r2(c.out), r2(c.in), c.changes.map((x) => `${x.wallet} ${x.change > 0 ? '+' : ''}${r2(x.change)}`).join('; ')]),
+  rows: checks.map((c) => [stamp(c.date, timeZone), c.wallets, r2(c.out), r2(c.in), c.changes.map((x) => `${x.wallet} ${x.change > 0 ? '+' : ''}${r2(x.change)}`).join('; ')]),
 });
 
 // ---- Files ----
