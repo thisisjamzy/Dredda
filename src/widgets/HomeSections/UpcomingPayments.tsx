@@ -1,11 +1,12 @@
 import Link from 'next/link';
-import { Amount, fcfa, type Payment } from '@/src/entities/Money';
+import { Amount, fcfa, type MonthReturn, type Payment } from '@/src/entities/Money';
 import styles from './HomeSections.module.css';
 
-type Props = { payments: Payment[]; total: number; monthName: string; walletName: (id: string | null) => string };
+type Props = { payments: Payment[]; total: number; monthName: string; walletName: (id: string | null) => string; returns?: MonthReturn[] };
 
-/** The next five payments, soonest first, and what is due in all. */
-export function UpcomingPayments({ payments, total, monthName, walletName }: Props) {
+/** The next five payments, soonest first, and what is due in all. Then the
+ *  investment returns still to come in, which never count in what is due. */
+export function UpcomingPayments({ payments, total, monthName, walletName, returns = [] }: Props) {
   return (
     <section aria-labelledby="upcoming-title" className={styles.upcoming}>
       <div className={styles.sectionHead}>
@@ -42,6 +43,31 @@ export function UpcomingPayments({ payments, total, monthName, walletName }: Pro
         <span className={styles.muted}>Total due in {monthName}</span>
         <span className={styles.figureName}>{fcfa(total)}</span>
       </p>
+      {returns.length > 0 && (
+        <div className={styles.comingIn}>
+          <h3 className={styles.comingTitle}>Coming in from investments</h3>
+          <ul className={styles.payList}>
+            {returns.slice(0, 3).map((r) => {
+              const into = walletName(r.walletId);
+              return (
+                <li key={r.key}>
+                  <span className={`${styles.dateBox} ${r.overdue ? styles.dateLate : ''}`}>
+                    <span className={styles.dateDay}>{r.date.getDate()}</span>
+                    <span className={styles.dateWeek}>{r.date.toLocaleString('en-GB', { weekday: 'short' })}</span>
+                  </span>
+                  <span className={styles.txText}>
+                    <span className={styles.figureName}>{r.capital ? `${r.name}, money back` : r.name}</span>
+                    <span className={styles.figureNote}>{r.overdue ? `Late${into ? `, into ${into}` : ''}` : into ? `Into ${into}` : ''}</span>
+                  </span>
+                  <span className={styles.figureValue}>
+                    +<Amount value={r.amount} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

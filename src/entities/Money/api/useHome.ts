@@ -12,6 +12,8 @@ import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { monthKeyOf, type ItemMonth } from '@/src/core/shared/budget/monthBudget';
 import { balanceOf, billsOf, moneyToMove, orderWallets, unaccountedOf, paymentsLeft, whereItWent, type HomeItem, type HomeWallet } from '../model/home';
 import { recentRows } from '../model/recent';
+import { returnsOf } from '../model/payments';
+import { useInvestments } from './useInvestments';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { sampleHome } from './sampleHome';
 
@@ -104,7 +106,13 @@ export function useHome() {
     };
   }, [cur, ctx, categories, txDocs, trDocs, txLoading, trLoading, gap, now, user]);
   const sample = useMemo(() => (preview ? sampleHome() : null), [preview]);
-  return sample ?? live;
+  const base = sample ?? live;
+  // Investment returns still to come in this month, late ones first: money in, never in Bills due.
+  const inv = useInvestments();
+  return useMemo(
+    () => ({ ...base, loading: base.loading || inv.loading, returns: inv.loading ? [] : returnsOf(inv.investments, monthKeyOf(base.now), base.now).filter((r) => !r.paid) }),
+    [base, inv],
+  );
 }
 
 /** Calendar dots for another month than this one. */
