@@ -68,7 +68,8 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - Rows are named as Dreda names them: the basket item, else the category, else the description.
 - New to Dredda and tested (`test/moneyLedger.test.ts`): the list rows, day totals, figures, one item's history and what a delete changes (`src/entities/Money/model/ledger.ts`).
 - The Basket filter has a "Not in a basket" choice (value `none`, as in Analytics): expenses with no basket. Income and transfers never match it. It can be ticked with named baskets.
-- Not built yet: filter groups (and/or) and making a basket item from an entry (`/baskets?newItem=1`).
+- Not built yet: filter groups (and/or).
+- New basket item from an entry (Add to a basket, `/baskets?newItem=1&from={id}`): Which basket? (baskets of the same flow), then the basket item form filled from the entry (name, amount, category, wallet, its day). Add item and the entry saves the item and puts the entry in it with Dreda's `assignTransactionToItem`, in one step (`BasketItemDialog`'s `afterSave`). No design frame; it reuses the item form.
 
 ## Wallets (20 December 2026)
 

@@ -1,18 +1,71 @@
-'use client';
+"use client";
 
-import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { CalendarDays, ChevronRight, Clock, Pencil, Plus, Repeat, ShoppingBasket, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
-import { filterCount } from '@/src/core/shared/listQuery/engine';
-import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, takeBasketDelete, undoDeleteBasket, useWalletWriter, BASKET_DEFAULTS, basketFields, BASKETS_LIST_ID, basketsOverview, monthLine, monthWord, onlyMonth, useBaskets } from '@/src/entities/Money';
-import { AddFilter, FilterChips, SearchControl, type FieldLook } from '@/src/features/SortAndFilter';
-import { CreateBasketDialog } from '@/src/features/CreateBasket';
-import { AheadNote, BasketTable, SixMonths, SummaryCard } from '@/src/widgets/BasketsOverview';
-import { Button, IconButton, PressButton, PressLink, Toast } from '@/src/shared/ui';
-import styles from './Baskets.module.css';
+import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  CalendarDays,
+  ChevronRight,
+  Clock,
+  Pencil,
+  Plus,
+  Repeat,
+  ShoppingBasket,
+  Wallet,
+  BarChart3,
+  type LucideIcon,
+} from "lucide-react";
+import { filterCount } from "@/src/core/shared/listQuery/engine";
+import {
+  useListQuery,
+  useQueried,
+} from "@/src/core/shared/listQuery/useListQuery";
+import {
+  amount,
+  takeBasketDelete,
+  undoDeleteBasket,
+  useWalletWriter,
+  BASKET_DEFAULTS,
+  basketFields,
+  BASKETS_LIST_ID,
+  basketsOverview,
+  monthLine,
+  monthWord,
+  onlyMonth,
+  useBaskets,
+} from "@/src/entities/Money";
+import {
+  AddFilter,
+  FilterChips,
+  SearchControl,
+  type FieldLook,
+} from "@/src/features/SortAndFilter";
+import { CreateBasketDialog } from "@/src/features/CreateBasket";
+import {
+  AheadNote,
+  BasketTable,
+  SixMonths,
+  SummaryCard,
+} from "@/src/widgets/BasketsOverview";
+import {
+  Button,
+  IconButton,
+  PressButton,
+  PressLink,
+  Toast,
+} from "@/src/shared/ui";
+import { usePreview } from "@/src/shared/lib/usePreview";
+import { ItemFromEntry } from "./ItemFromEntry";
+import styles from "./Baskets.module.css";
 
-const ICONS: Record<string, LucideIcon> = { kind: ShoppingBasket, often: Repeat, month: CalendarDays, wallet: Wallet, next: Clock, left: BarChart3, name: Pencil };
+const ICONS: Record<string, LucideIcon> = {
+  kind: ShoppingBasket,
+  often: Repeat,
+  month: CalendarDays,
+  wallet: Wallet,
+  next: Clock,
+  left: BarChart3,
+  name: Pencil,
+};
 
 /** Baskets (design page Baskets, section 1): every basket, never limited
  *  to one month, with what it needs this month and next. */
@@ -20,37 +73,97 @@ export function BasketsScreen() {
   const router = useRouter();
   const { plans, wallets, categories, now, loading } = useBaskets();
   const overview = useMemo(() => basketsOverview(plans, now), [plans, now]);
-  const fields = useMemo(() => basketFields(overview.rows, wallets, now), [overview.rows, wallets, now]);
-  const list = useListQuery({ listId: BASKETS_LIST_ID, fields, defaults: BASKET_DEFAULTS });
+  const fields = useMemo(
+    () => basketFields(overview.rows, wallets, now),
+    [overview.rows, wallets, now],
+  );
+  const list = useListQuery({
+    listId: BASKETS_LIST_ID,
+    fields,
+    defaults: BASKET_DEFAULTS,
+  });
   const shown = useQueried(overview.rows, fields, list.query);
-  const filtered = filterCount(list.query) > 0 || list.query.search.trim() !== '';
+  const filtered =
+    filterCount(list.query) > 0 || list.query.search.trim() !== "";
   const look: FieldLook = { icons: ICONS, now, money: amount };
   const month = onlyMonth(list.query);
   const byId = useMemo(() => new Map(plans.map((p) => [p.id, p])), [plans]);
-  const monthLines = useMemo(() => new Map(month ? shown.map((r) => [r.id, monthLine(byId.get(r.id)!, month)]) : []), [month, shown, byId]);
-  const monthAmounts = useMemo(() => new Map(month ? shown.map((r) => [r.id, byId.get(r.id)!.planned[month] ?? 0]) : []), [month, shown, byId]);
-  const without = month ? overview.rows.filter((r) => !shown.some((s) => s.id === r.id)).map((r) => r.name) : [];
+  const monthLines = useMemo(
+    () =>
+      new Map(
+        month
+          ? shown.map((r) => [r.id, monthLine(byId.get(r.id)!, month)])
+          : [],
+      ),
+    [month, shown, byId],
+  );
+  const monthAmounts = useMemo(
+    () =>
+      new Map(
+        month
+          ? shown.map((r) => [r.id, byId.get(r.id)!.planned[month] ?? 0])
+          : [],
+      ),
+    [month, shown, byId],
+  );
+  const without = month
+    ? overview.rows
+        .filter((r) => !shown.some((s) => s.id === r.id))
+        .map((r) => r.name)
+    : [];
   const [creating, setCreating] = useState(false);
   // A basket deleted on its own page arrives here with its Undo.
   const [deleted, setDeleted] = useState(() => takeBasketDelete());
-  const [toast, setToast] = useState<string | null>(() => (deleted ? `${deleted.name} deleted` : null));
+  const [toast, setToast] = useState<string | null>(() =>
+    deleted ? `${deleted.name} deleted` : null,
+  );
   const writer = useWalletWriter();
   const onNew = () => setCreating(true);
 
+  // Add to a basket, "New basket item": /baskets?newItem=1&from={entry id}.
+  const params = useSearchParams();
+  const preview = usePreview();
+  const fromEntry = params.get("newItem") === "1" ? params.get("from") : null;
+  const closeFromEntry = () => router.replace("/baskets", { scroll: false });
+  const fromEntryDialog =
+    fromEntry && !loading && preview !== null ? (
+      <ItemFromEntry
+        entryId={fromEntry}
+        preview={preview}
+        plans={plans}
+        wallets={wallets}
+        categories={categories}
+        onClose={closeFromEntry}
+        onDone={(m) => {
+          setToast(m);
+          closeFromEntry();
+        }}
+      />
+    ) : null;
+
   const dialog = (
-    <CreateBasketDialog
-      open={creating}
-      onClose={() => setCreating(false)}
-      now={now}
-      wallets={wallets.map((w) => ({ id: w.id, name: w.name, savings: Boolean(w.savings) }))}
-      categories={categories}
-      savingsCategoryId={categories.find((c) => c.type === 'Savings')?.id ?? null}
-      names={plans.map((p) => p.name)}
-      onCreated={(id, name) => {
-        if (id) router.push(`/baskets/${encodeURIComponent(id)}`);
-        else setToast(`${name} saved. The preview keeps nothing.`);
-      }}
-    />
+    <>
+      {fromEntryDialog}
+      <CreateBasketDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        now={now}
+        wallets={wallets.map((w) => ({
+          id: w.id,
+          name: w.name,
+          savings: Boolean(w.savings),
+        }))}
+        categories={categories}
+        savingsCategoryId={
+          categories.find((c) => c.type === "Savings")?.id ?? null
+        }
+        names={plans.map((p) => p.name)}
+        onCreated={(id, name) => {
+          if (id) router.push(`/baskets/${encodeURIComponent(id)}`);
+          else setToast(`${name} saved. The preview keeps nothing.`);
+        }}
+      />
+    </>
   );
 
   const header = (
@@ -58,7 +171,12 @@ export function BasketsScreen() {
       <h1 className={styles.h1}>Baskets</h1>
       <span className={styles.notWide}>
         <SearchControl list={list} label="Search baskets" />
-        <IconButton icon={Plus} label="New basket" tone="accent" onClick={onNew} />
+        <IconButton
+          icon={Plus}
+          label="New basket"
+          tone="accent"
+          onClick={onNew}
+        />
       </span>
     </header>
   );
@@ -71,11 +189,18 @@ export function BasketsScreen() {
         </header>
         <section className={styles.emptyAll} aria-labelledby="first-basket">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/login/pattern-white.svg" alt="" className={styles.emptyArt} />
+          <img
+            src="/login/pattern-white.svg"
+            alt=""
+            className={styles.emptyArt}
+          />
           <h2 id="first-basket" className={styles.emptyTitle}>
             Make your first basket
           </h2>
-          <p className={styles.muted}>A basket holds the money you expect, the things you will pay for, or something you are saving for.</p>
+          <p className={styles.muted}>
+            A basket holds the money you expect, the things you will pay for, or
+            something you are saving for.
+          </p>
           <Button block={false} onClick={onNew}>
             New basket
           </Button>
@@ -84,14 +209,21 @@ export function BasketsScreen() {
       </div>
     );
 
-  const listWord = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+  const listWord = (names: string[]) =>
+    names.length <= 1
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
   return (
     <div className={`container ${styles.page}`}>
       {header}
       <div className={styles.layout}>
         <div className={styles.side}>
-          {loading ? <div className={styles.cardSkeleton} aria-label="Loading baskets" /> : <SummaryCard overview={overview} />}
+          {loading ? (
+            <div className={styles.cardSkeleton} aria-label="Loading baskets" />
+          ) : (
+            <SummaryCard overview={overview} />
+          )}
           <div className={styles.sixWrap}>
             <SixMonths chart={overview.chart} />
           </div>
@@ -109,7 +241,12 @@ export function BasketsScreen() {
               </span>
               <AddFilter list={list} look={look} as="icon" />
               <span className={styles.wide}>
-                <Button variant="accent" block={false} className={styles.newButton} onClick={onNew}>
+                <Button
+                  variant="accent"
+                  block={false}
+                  className={styles.newButton}
+                  onClick={onNew}
+                >
                   <Plus size={18} aria-hidden />
                   New basket
                 </Button>
@@ -120,7 +257,10 @@ export function BasketsScreen() {
             filtered ? (
               <div className={styles.chips}>
                 <FilterChips list={list} look={look} />
-                <PressButton className={styles.clear} onClick={list.clearFilters}>
+                <PressButton
+                  className={styles.clear}
+                  onClick={list.clearFilters}
+                >
                   Clear
                 </PressButton>
               </div>
@@ -131,8 +271,11 @@ export function BasketsScreen() {
               <div className={styles.skeleton} aria-label="Loading baskets" />
             ) : (
               <p className={styles.noneMatch}>
-                No baskets match these filters.{' '}
-                <PressButton className={styles.link} onClick={list.clearFilters}>
+                No baskets match these filters.{" "}
+                <PressButton
+                  className={styles.link}
+                  onClick={list.clearFilters}
+                >
                   Clear them
                 </PressButton>
               </p>
@@ -142,11 +285,15 @@ export function BasketsScreen() {
             <>
               {month && without.length > 0 && (
                 <p className={styles.muted}>
-                  {listWord(without)} {without.length === 1 ? 'has' : 'have'} nothing in {monthWord(month)}.
+                  {listWord(without)} {without.length === 1 ? "has" : "have"}{" "}
+                  nothing in {monthWord(month)}.
                 </p>
               )}
               {month && (
-                <PressLink href={`/budget?month=${month}`} className={styles.openBudget}>
+                <PressLink
+                  href={`/budget?month=${month}`}
+                  className={styles.openBudget}
+                >
                   <CalendarDays size={18} aria-hidden className={styles.red} />
                   <span>Open the {monthWord(month)} budget</span>
                   <ChevronRight size={18} aria-hidden />
@@ -169,7 +316,17 @@ export function BasketsScreen() {
           setToast(null);
           setDeleted(null);
         }}
-        action={deleted ? { label: 'Undo', run: () => void (deleted.id ? writer.run((uid) => undoDeleteBasket(uid, deleted.id!)) : null) } : undefined}
+        action={
+          deleted
+            ? {
+                label: "Undo",
+                run: () =>
+                  void (deleted.id
+                    ? writer.run((uid) => undoDeleteBasket(uid, deleted.id!))
+                    : null),
+              }
+            : undefined
+        }
       />
     </div>
   );

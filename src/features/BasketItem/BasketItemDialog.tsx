@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { itemInputOf, itemProblems, ItemFields, keptOfItem, removeBasketItem, saveBasketItem, useWalletWriter, type BasketFlow, type ItemDraft } from '@/src/entities/Money';
+import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { Button, Dialog, PressButton } from '@/src/shared/ui';
 import styles from './BasketItem.module.css';
 
@@ -19,10 +20,14 @@ type Props = {
   categories: Choice[];
   wallets: Choice[];
   onDone: (message: string) => void;
+  /** Runs once a new item is saved, in the same step: such as putting an entry in it. */
+  afterSave?: (uid: string, itemId: string, ctx: CurrencyContext) => Promise<void>;
+  /** What the Add button says. */
+  addLabel?: string;
 };
 
 /** New basket item and Edit basket item (design: Forms, section 8). */
-export function BasketItemDialog({ open, onClose, basket, item: start, saved, categories, wallets, onDone }: Props) {
+export function BasketItemDialog({ open, onClose, basket, item: start, saved, categories, wallets, onDone, afterSave, addLabel = 'Add item' }: Props) {
   const [item, setItem] = useState(start);
   const [tried, setTried] = useState(false);
   const { run, busy, error, clearError } = useWalletWriter();
@@ -42,7 +47,10 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
     }
     const input = { ...itemInputOf(item, { kind, startMonth: '', neededBy: '' }), ...(saved ? keptOfItem(saved) : {}) };
     if (kind === 'income' && !saved) input.toAccountId = item.walletId;
-    const { ok } = await run((uid) => saveBasketItem(uid, basket.id, basket.fixed ? 'Fixed' : 'Variable', start.id, input));
+    const { ok } = await run(async (uid, ctx) => {
+      const id = await saveBasketItem(uid, basket.id, basket.fixed ? 'Fixed' : 'Variable', start.id, input);
+      if (afterSave) await afterSave(uid, id, ctx);
+    });
     if (ok) {
       onDone(editing ? `${item.name.trim()} saved` : `${item.name.trim()} added to ${basket.name}`);
       close();
@@ -74,7 +82,7 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
           </PressButton>
         )}
         <Button onClick={save} loading={busy}>
-          {editing ? 'Save changes' : 'Add item'}
+          {editing ? 'Save changes' : addLabel}
         </Button>
       </div>
     </Dialog>

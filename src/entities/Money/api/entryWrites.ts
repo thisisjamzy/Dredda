@@ -8,7 +8,7 @@
 // - a debt repayment: recordRepayment (the debt and its expense together).
 
 import { getDoc } from 'firebase/firestore';
-import { createTransactionWithAggregation, createTransferWithAggregation, recordBucketLineItemPayment, recordRepayment, updateTransactionWithAggregation, updateTransferWithAggregation, type RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
+import { assignTransactionToItem, createTransactionWithAggregation, createTransferWithAggregation, recordBucketLineItemPayment, recordRepayment, updateTransactionWithAggregation, updateTransferWithAggregation, type RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
 import { transactionRef, transferRef } from '@/src/core/shared/firestore/refs';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { DEFAULT_TIME_ZONE, editedTransactionTime, transactionClock, withTransactionTime } from '@/src/core/viewmodels/transactionTime';
@@ -170,4 +170,13 @@ export async function saveEdit(uid: string, original: StoredEntry, d: EntryDraft
     },
     ctx,
   );
+}
+
+/** An unplanned entry put into a basket item (a new one, from Add to a basket):
+ *  Dreda's assignTransactionToItem, so it counts as planned there for its month. */
+export async function linkEntryToItem(uid: string, transactionId: string, link: { bucketId: string; itemId: string }, ctx: CurrencyContext): Promise<void> {
+  const snap = await getDoc(transactionRef(uid, transactionId));
+  const data = snap.data();
+  if (!data) throw new Error('The entry is not there any more, so the item was added on its own.');
+  await assignTransactionToItem(uid, { ...data, id: transactionId } as Parameters<typeof assignTransactionToItem>[1], link, ctx);
 }
