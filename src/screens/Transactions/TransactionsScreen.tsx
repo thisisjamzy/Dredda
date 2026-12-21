@@ -70,7 +70,9 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
   const itemRule = list.query.filters.find((r) => r.field === 'item' && Array.isArray(r.value) && r.value.length === 1);
   const itemName = override && itemRule ? names.lookups.items.find((i) => i.id === (itemRule.value as string[])[0])?.name : undefined;
   const filtered = filterCount(list.query) > 0 || list.query.search !== '';
-  const grouped = (list.query.sorts[0]?.field ?? 'date') === 'date';
+  // Grouped by day only when the person sorted by date; the built-in newest-first order is one flat list.
+  const firstSort = list.query.sorts[0];
+  const grouped = Boolean(firstSort && firstSort.field === 'date' && firstSort.id !== LEDGER_DEFAULTS.sorts[0].id);
   const days: LedgerDay[] = useMemo(() => (grouped ? byDay(shown) : [{ key: 'all', date: now, net: 0, rows: shown }]), [grouped, shown, now]);
 
   // Choosing several.
@@ -247,6 +249,7 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
           <LedgerList
             days={days}
             grouped={grouped}
+            withDate={!grouped}
             now={now}
             choosing={choosing}
             chosen={chosen}
