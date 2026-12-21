@@ -242,3 +242,9 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - Home: the phone shows the next return still to come in under the next bill; tablet and desktop list the next 3 under Upcoming payments, apart from Total due. Both read `returnsOf` for this month.
 - Analytics: "What did my investments bring in?" shows only when there are investments. The figure is returns received in the period, compared like the other cards. The bars set received against expected, where expected is what came in plus what is still owed for that stretch (returns marked as missed are left out). The sentence says how much of what was put in has come back, and how many returns are late. The wallet filter applies to the return's wallet.
 - Forecast: `returnRows` adds the returns still to come in each month as money in (lane `income`, group "Investment"). A late one is carried into this month and counts from today, like late expected income. They have no basket item, so "10% less" lowers them like other income but the "No ..." choice never names an investment.
+
+## Late income and import notifications
+
+- `income_late` ("Shop sales came in?"): one for each expected income that Dreda's `incomePrompts` (core budget/automation.ts) calls late: a set day that has passed with nothing received. Record it opens New entry with the income item filled in. Dreda's "Not yet" answer (`incomeSnoozed` on the month doc) is not ported; the menu's Snooze does the same for the notification.
+- `import_finished`: written once when an import ends (`notifyImportFinished`, which reads the mute setting once), and removed again by Undo. It is a message with `expiresAt` 3 days on, so `notificationWrites` keeps a stored message that is still in date among the five, and deletes it once it expires. Its severity is Dreda's `positive`, so when five more urgent ones exist it is the first to go.
+- Both can be turned off in Settings, Notifications.

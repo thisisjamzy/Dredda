@@ -1,20 +1,20 @@
 'use client';
-
 // Notifications, live (Dreda's users/{uid}/notifications and
 // settings/notifications) or the sample in preview, where every action
 // changes only what is on screen.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { orderBy, query, limit } from 'firebase/firestore';
+import { getDoc, orderBy, query, limit } from 'firebase/firestore';
+import { incomePrompts } from '@/src/core/shared/budget/automation';
 import { useFirestoreCollection, useFirestoreDoc } from '@/src/core/shared/firestore/hooks';
 import { notificationPrefsRef, notificationsRef } from '@/src/core/shared/firestore/refs';
 import { fromStored } from '@/src/core/shared/firestore/storedDates';
 import { applyNotificationWrites, markNotificationsRead, saveNotificationPrefs, snoozeNotifications } from '@/src/core/shared/firestore/notificationWrites';
-import { DEFAULT_PREFS, type NotificationPrefs, type NotificationType, type StoredNotification } from '@/src/core/shared/notifications/types';
+import { DEFAULT_PREFS, notificationId, type NotificationPrefs, type NotificationType, type StoredNotification } from '@/src/core/shared/notifications/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { amount } from '../model/format';
-import { MAX_NOTIFICATIONS, notificationDrafts, notificationWrites, showing, snoozeUntil, type NotificationInputs } from '../model/notifications';
+import { importFinishedDraft, MAX_NOTIFICATIONS, notificationDrafts, notificationWrites, showing, snoozeUntil, type NotificationInputs } from '../model/notifications';
 import { forecastView } from '../model/forecast';
 import { useHome } from './useHome';
 import { usePayments } from './usePayments';
@@ -129,6 +129,7 @@ export function useNotificationsRunner(): void {
       short: home.move ? { toId: home.move.toId, fromId: home.move.fromId, amount: home.move.amount, by: home.move.by, bills: home.payments.filter((p) => p.accountId === home.move!.toId).length } : null,
       lastEntry: home.recent[0]?.date ?? null,
       belowCushion: first ? { month: first.word, lowest: first.lowest, belowZero: first.left < 0 } : null,
+      lateIncome: incomePrompts(pay.budget.budget, new Date()).map((i) => ({ key: i.key, name: i.name, due: i.due!, amount: Math.max(0, i.planned - i.actual), walletId: i.accountId, bucketId: i.bucketId, itemId: i.itemId })),
       walletName,
       money: amount,
     };
@@ -148,4 +149,20 @@ export function useNotificationsRunner(): void {
         writing.current = false;
       });
   }, [uid, drafts, data, loading, prefsLoading, prefsDoc]);
+}
+
+/** After an import: one "Import finished" message, unless that kind is muted.
+ *  Read once here so the import page needs no listener of its own. */
+export async function notifyImportFinished(uid: string, batchId: string, added: number): Promise<void> {
+  const prefs = await getDoc(notificationPrefsRef(uid));
+  if (((prefs.data()?.muted ?? []) as NotificationType[]).includes('import_finished')) return;
+  const now = new Date();
+  const d = importFinishedDraft(batchId, added, now);
+  const id = notificationId(d.groupKey);
+  await applyNotificationWrites(uid, [{ op: 'create', id, data: { ...d, id, createdAt: now, updatedAt: now, readAt: null, resolvedAt: null, snoozedUntil: null, archivedAt: null } }]);
+}
+
+/** Undo of an import: its message goes with it. */
+export async function forgetImportMessage(uid: string, batchId: string): Promise<void> {
+  await applyNotificationWrites(uid, [{ op: 'delete', id: notificationId(`import:${batchId}`) }]);
 }

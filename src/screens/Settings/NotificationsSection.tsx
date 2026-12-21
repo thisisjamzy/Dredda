@@ -10,6 +10,8 @@ const NOTES: Record<string, string> = {
   'short wallet warnings': 'When a wallet will not cover the bills paid from it.',
   'forecast warnings': 'When the forecast drops below your cushion or below zero.',
   'reminders to count your wallets': 'When nothing has been added for a few days.',
+  'late income reminders': 'When money you expect, such as shop sales, has not come in on its day.',
+  'import messages': 'When an import from a file has finished.',
 };
 
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

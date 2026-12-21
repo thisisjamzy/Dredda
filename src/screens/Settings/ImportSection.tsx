@@ -12,6 +12,8 @@ import {
   IMPORT_FIELDS,
   IMPORT_TEMPLATE,
   importRows,
+  notifyImportFinished,
+  forgetImportMessage,
   matchProblem,
   readRows,
   rowsToAdd,
@@ -116,14 +118,23 @@ export function ImportSection() {
   const toAdd = checked ? rowsToAdd(checked.rows, added) : [];
   const save = async () => {
     setProgress(0);
-    const { ok, value } = await run((uid, ctx) => importRows(uid, toAdd, ctx, timeZone, setProgress));
+    const { ok, value } = await run(async (uid, ctx) => {
+      const batchId = await importRows(uid, toAdd, ctx, timeZone, setProgress);
+      // The rows are in: a failed message must not undo that.
+      await notifyImportFinished(uid, batchId, toAdd.length).catch((e) => console.error('[notifications] import message failed', e));
+      return batchId;
+    });
     if (!ok) return;
     setResult({ rows: toAdd, batchId: value, undone: false });
     setStep('done');
   };
   const undo = async () => {
     if (!result) return;
-    const { ok } = await run((uid, ctx) => (result.batchId ? undoImport(uid, result.batchId, ctx) : Promise.resolve()));
+    const { ok } = await run(async (uid, ctx) => {
+      if (!result.batchId) return;
+      await undoImport(uid, result.batchId, ctx);
+      await forgetImportMessage(uid, result.batchId).catch((e) => console.error('[notifications] removing the import message failed', e));
+    });
     if (ok) setResult({ ...result, undone: true });
   };
   const again = () => {

@@ -68,7 +68,7 @@ export { existingEntries, importRows, undoImport } from './api/csvImportWrites';
 export { sampleStatement } from './api/sampleImport';
 export * from './model/exportData';
 export { exportCounts, loadExport, type ExportCounts, type ExportResult } from './api/exportData';
-export { useNotificationInbox, useNotificationsRunner, type NotificationInbox } from './api/useNotifications';
+export { useNotificationInbox, useNotificationsRunner, notifyImportFinished, forgetImportMessage, type NotificationInbox } from './api/useNotifications';
 export { muteGroupOf, MUTE_GROUPS, stampWords, MAX_NOTIFICATIONS } from './model/notifications';
 export { CategoryDialog } from './ui/CategoryDialog';
 export { CategoryField } from './ui/CategoryField';

@@ -9,7 +9,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, ArrowLeftRight, BellOff, Calendar, Clock, Ellipsis, HandCoins, SlidersHorizontal, TrendingUp, WalletCards, type LucideIcon } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeft, ArrowLeftRight, BellOff, Calendar, Clock, Ellipsis, FileCheck, HandCoins, SlidersHorizontal, TrendingUp, WalletCards, type LucideIcon } from 'lucide-react';
 import { muteGroupOf, stampWords, type NotificationInbox } from '@/src/entities/Money';
 import type { NotificationAction, NotificationType, StoredNotification } from '@/src/core/shared/notifications/types';
 import { AnchoredMenu, PressButton, PressLink } from '@/src/shared/ui';
@@ -25,6 +25,8 @@ const ICON: Partial<Record<NotificationType, LucideIcon>> = {
   forecast_below_cushion: TrendingUp,
   forecast_below_zero: TrendingUp,
   reconcile_mismatch: WalletCards,
+  income_late: ArrowDownLeft,
+  import_finished: FileCheck,
 };
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

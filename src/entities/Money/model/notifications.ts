@@ -23,6 +23,8 @@ export interface NotificationInputs {
   lastEntry: Date | null;
   /** The forecast's first month below the cushion. */
   belowCushion: { month: string; lowest: number; belowZero: boolean } | null;
+  /** Expected income past its day with nothing received (Dreda's incomePrompts). */
+  lateIncome?: { key: string; name: string; due: Date; amount: number; walletId: string | null; bucketId: string; itemId: string }[];
   walletName: (id: string | null) => string;
   money: (n: number) => string;
 }
@@ -125,11 +127,31 @@ export function notificationDrafts(f: NotificationInputs): NotificationDraft[] {
     );
   }
 
+  // "Shop sales came in?": one for each expected income that is late. Not yet is the menu's Snooze.
+  for (const i of f.lateIncome ?? []) {
+    const into = i.walletId ? ` into ${f.walletName(i.walletId)}` : '';
+    out.push(
+      draft('income_late', 'warning', `income_late:${i.key}`, `${i.name} came in?`, `${f.money(i.amount)} was expected on ${shortDate(i.due)}${into}`, {
+        label: 'Record it',
+        route: `/new?${query({ type: 'income', basket: i.bucketId, item: i.itemId, wallet: i.walletId, amount: Math.round(i.amount) })}`,
+      }, [{ label: 'Open budget', route: '/budget' }]),
+    );
+  }
+
   const quiet = f.lastEntry ? daysBetween(f.lastEntry, f.now) : null;
   if (quiet !== null && quiet >= QUIET_DAYS)
     out.push(draft('reconcile_mismatch', 'info', `quiet:${dayKey(f.lastEntry!)}`, `Nothing added for ${quiet} days`, 'Count your wallets so nothing goes missing', { label: 'Reconcile', route: '/settings/reconcile' }));
 
   return out;
+}
+
+/** How long a message such as "Import finished" stays. */
+export const MESSAGE_DAYS = 3;
+
+/** "Import finished": a message, not a condition, so it stays until it expires. */
+export function importFinishedDraft(batchId: string, added: number, now: Date): NotificationDraft {
+  const d = draft('import_finished', 'positive', `import:${batchId}`, 'Import finished', `${added} ${added === 1 ? 'entry was' : 'entries were'} added from your file`, { label: 'See them', route: '/transactions' });
+  return { ...d, module: 'system', expiresAt: new Date(now.getTime() + MESSAGE_DAYS * DAY) };
 }
 
 /** The order they are kept and shown in: most urgent first, then the soonest key, keeping what is already stored on a tie. */
@@ -146,8 +168,13 @@ function rank(drafts: NotificationDraft[], stored: Set<string>): NotificationDra
  * reconcileNotifications decides each change; here a notification that no
  * longer applies, or no longer makes the five, is deleted instead of kept.
  */
-export function notificationWrites(existing: StoredNotification[], drafts: NotificationDraft[], muted: NotificationType[], now: Date): NotificationWrite[] {
+export function notificationWrites(existing: StoredNotification[], conditions: NotificationDraft[], muted: NotificationType[], now: Date): NotificationWrite[] {
   const stored = new Set(existing.filter((n) => !n.resolvedAt).map((n) => n.id));
+  // Messages are not rebuilt by the rules: one still in date keeps its place among the five.
+  const messages = existing
+    .filter((n) => !n.resolvedAt && n.expiresAt && n.expiresAt > now && !conditions.some((d) => d.groupKey === n.groupKey))
+    .map(({ type, module, severity, dedupeKey, groupKey, title, body, items, primaryAction, secondaryActions, expiresAt }): NotificationDraft => ({ type, module, severity, dedupeKey, groupKey, title, body, items, primaryAction, secondaryActions, expiresAt }));
+  const drafts = [...conditions, ...messages];
   const allowed = drafts.filter((d) => !muted.includes(d.type) || stored.has(notificationId(d.groupKey)));
   const kept = rank(allowed, stored).slice(0, MAX_NOTIFICATIONS);
   const keptIds = new Set(kept.map((d) => notificationId(d.groupKey)));
@@ -189,6 +216,8 @@ export const MUTE_GROUPS: { label: string; types: NotificationType[] }[] = [
   { label: 'short wallet warnings', types: ['must_haves_short'] },
   { label: 'forecast warnings', types: ['forecast_below_cushion', 'forecast_below_zero'] },
   { label: 'reminders to count your wallets', types: ['reconcile_mismatch'] },
+  { label: 'late income reminders', types: ['income_late'] },
+  { label: 'import messages', types: ['import_finished'] },
 ];
 export const muteGroupOf = (t: NotificationType) => MUTE_GROUPS.find((g) => g.types.includes(t)) ?? { label: 'these notifications', types: [t] };
 

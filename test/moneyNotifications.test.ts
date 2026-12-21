@@ -71,3 +71,22 @@ test('the inbox: snoozed and archived ones are hidden, times read as drawn', () 
   assert.equal(snoozeUntil('week', now).getDate(), 22);
   assert.deepEqual([stampWords(new Date(2026, 11, 15, 9, 0), now), stampWords(new Date(2026, 11, 14, 9), now), stampWords(new Date(2026, 11, 1), now)], ['09:00', 'Mon', '1 Dec']);
 });
+
+test('late income asks whether it came in, with Record it filled in', () => {
+  const d = notificationDrafts({ ...base, lateIncome: [{ key: 'takings@2026-12', name: 'Shop sales', due: at(14), amount: 45000, walletId: 'mtn', bucketId: 'shop', itemId: 'takings' }] });
+  const n = d.find((x) => x.type === 'income_late')!;
+  assert.equal(n.title, 'Shop sales came in?');
+  assert.match(n.primaryAction!.route!, /^\/new\?type=income&basket=shop&item=takings&wallet=mtn&amount=45000$/);
+});
+
+test('an import message stays among the five until it expires, then goes', async () => {
+  const { importFinishedDraft } = await import('../src/entities/Money/model/notifications');
+  const { notificationId } = await import('../src/core/shared/notifications/types');
+  const msg = importFinishedDraft('b1', 12, now);
+  const id = notificationId(msg.groupKey);
+  const stored = [{ ...msg, id, createdAt: now, updatedAt: now, readAt: null, resolvedAt: null, snoozedUntil: null, archivedAt: null }];
+  // The rules never produce it, yet the next pass keeps it while in date.
+  assert.deepEqual(notificationWrites(stored, [], [], now), []);
+  const later = new Date(now.getTime() + 4 * 86_400_000);
+  assert.deepEqual(notificationWrites(stored, [], [], later), [{ op: 'delete', id }]);
+});
