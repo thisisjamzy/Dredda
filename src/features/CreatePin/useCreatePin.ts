@@ -4,11 +4,12 @@ import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { authErrorMessage, markUnlocked, PIN_LENGTH, setPin } from '@/src/entities/Session';
 
-type Stage = 'create' | 'confirm';
+type Stage = 'create' | 'confirm' | 'done';
 
 /** Pick 5 digits, enter them again, save. A mismatch shakes the dots and
- *  starts the second entry again. */
-export function useCreatePin(uid: string | null) {
+ *  starts the second entry again. Coming from Sign in on an account with no
+ *  PIN, it ends on "Your PIN is set" (build brief A3); else it opens Home. */
+export function useCreatePin(uid: string | null, fromSignIn = false) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>('create');
   const [first, setFirst] = useState('');
@@ -37,14 +38,17 @@ export function useCreatePin(uid: string | null) {
       try {
         await setPin(uid, entered);
         markUnlocked(uid);
-        router.replace('/home');
+        if (fromSignIn) {
+          setStage('done');
+          setSaving(false);
+        } else router.replace('/home');
       } catch (err) {
         setError(authErrorMessage(err));
         setDigits('');
         setSaving(false);
       }
     },
-    [stage, first, uid, router],
+    [stage, first, uid, router, fromSignIn],
   );
 
   const onDigit = useCallback(

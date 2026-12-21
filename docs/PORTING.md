@@ -277,3 +277,8 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - A step after the email is confirmed and before Create PIN: `/pick-avatar`. Twelve avatars (`public/avatars/illustrated-1.svg` to `-12`, exported from the design's Avatar art), the third already chosen; Continue saves `avatar` in `users/{uid}/settings/profile`, the field Profile saves (`saveAvatar`).
 - `nextStep` gains `hasAvatar`: signed in, email confirmed, avatar chosen, PIN, unlocked. An account with an avatar skips the step; a failed read counts as chosen, so a bad connection never loops back. Confirm email and sign in both check it before the PIN.
 - Profile offers the same twelve. The five avatars offered before stay readable, so a choice already saved still shows.
+
+## A3. Sign in on a device, and the PIN
+
+- The PIN stays one per account, where Dreda keeps it (`users/{uid}/private/pin`). Signing in to an account with no PIN goes to `/create-pin?from=sign-in` (or `/pick-avatar?from=sign-in` first): "Set a PIN for this device", "Enter it once more", then "Your PIN is set" with Go to Home. An account with a PIN goes to Enter PIN as before.
+- Locked after time away now says "Welcome back, Ama" and "Locked after 5 minutes away." (the time chosen in Security).

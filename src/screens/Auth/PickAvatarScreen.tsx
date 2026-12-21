@@ -24,7 +24,8 @@ export function PickAvatarScreen() {
     setError(null);
     try {
       await saveAvatar(user.uid, chosen);
-      router.replace((await hasPin(user.uid).catch(() => false)) ? '/home' : '/create-pin');
+      const from = new URLSearchParams(window.location.search).get('from') === 'sign-in' ? '?from=sign-in' : '';
+      router.replace((await hasPin(user.uid).catch(() => false)) ? '/home' : `/create-pin${from}`);
     } catch (err) {
       setError(authErrorMessage(err));
     }

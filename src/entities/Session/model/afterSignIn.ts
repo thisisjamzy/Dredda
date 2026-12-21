@@ -83,6 +83,6 @@ export async function afterPassword(user: User): Promise<string> {
   }
   await ensureUserDoc(user);
   markUnlocked(user.uid);
-  if (!(await hasAvatar(user.uid).catch(() => true))) return '/pick-avatar';
-  return (await hasPin(user.uid)) ? '/home' : '/create-pin';
+  if (!(await hasAvatar(user.uid).catch(() => true))) return '/pick-avatar?from=sign-in';
+  return (await hasPin(user.uid)) ? '/home' : '/create-pin?from=sign-in';
 }

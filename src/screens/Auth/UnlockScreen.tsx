@@ -33,8 +33,8 @@ export function UnlockScreen() {
       photo="return"
       mobileTop="red"
       centred
-      title={away ? 'Dredda is locked' : ready ? greetingFor(new Date(), name) : 'Welcome back'}
-      lead={away ? `It locked after ${away} away. Enter your PIN to carry on.` : 'Enter your PIN to open Dredda.'}
+      title={away ? (name ? `Welcome back, ${name}` : 'Welcome back') : ready ? greetingFor(new Date(), name) : 'Welcome back'}
+      lead={away ? `Locked after ${away} away.` : 'Enter your PIN to open Dredda.'}
       footer={
         name ? (
           <AuthQuestion question={`Not ${name}?`}>
