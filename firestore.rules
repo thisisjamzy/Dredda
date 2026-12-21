@@ -2,16 +2,16 @@ rules_version = '2';
 
 // The real access boundary (PRD-FIREBASE.md section 9). Every collection
 // requires a signed-in, non-archived user, reading and writing only their
-// OWN data — every ledger collection below is a subcollection of
+// OWN data, every ledger collection below is a subcollection of
 // users/{uid}, never shared with any other account (no household-wide
 // sharing yet; each sign-up gets its own private wallets, categories,
-// transactions, etc. — see src/shared/firestore/refs.ts's header for why
+// transactions, etc., see src/shared/firestore/refs.ts's header for why
 // every ref function takes uid explicitly).
 //
 // Spark-plan mode: this project intentionally runs with NO Cloud Functions
 // deployed (Cloud Functions requires the Blaze plan; the household chose to
 // stay on Spark). functions/ still exists in this repo and still passes its
-// own emulator tests, but nothing in it is deployed — the client now does
+// own emulator tests, but nothing in it is deployed, the client now does
 // everything those triggers used to: maintaining account currentBalance,
 // stats/statsMonthly/statsBudgetProgress, creating users/{uid} (and seeding
 // its default settings/exchangeRates) on sign-up, and hashing/verifying the
@@ -19,12 +19,17 @@ rules_version = '2';
 // src/shared/firestore/ensureUserDoc.ts, src/logic/pin/useLogic.ts). That is
 // a real trade-off worth naming: without a server, these rules are the ONLY
 // thing stopping a buggy or malicious client from writing a wrong balance or
-// stats number — there is no second, independent check the way a Cloud
+// stats number, there is no second, independent check the way a Cloud
 // Function provided. Acceptable for a single-user-per-account app; revisit
 // if this project ever upgrades to Blaze and redeploys functions/.
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Sign-in email codes (build brief A1): only the server reads and writes them.
+    match /emailCodes/{uid} {
+      allow read, write: if false;
+    }
 
     function signedIn() {
       return request.auth != null;
@@ -37,9 +42,9 @@ service cloud.firestore {
     }
 
     // A user may read their own doc, create it once right after sign-up
-    // (src/shared/firestore/ensureUserDoc.ts — there is no more onCreate
+    // (src/shared/firestore/ensureUserDoc.ts, there is no more onCreate
     // Auth trigger to do this instead, see the file header above), and
-    // update only the harmless mirrored fields afterward — never `archived`
+    // update only the harmless mirrored fields afterward, never `archived`
     // (that would let someone un-revoke their own access), and create only
     // ever starts a doc out non-archived.
     match /users/{uid} {
@@ -50,22 +55,22 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt', 'name']);
       allow delete: if false;
 
-      // The PIN hash. Readable/writable only by its own (active) owner —
+      // The PIN hash. Readable/writable only by its own (active) owner , 
       // set/verify happens client-side (bcryptjs), there is no Callable
       // Function left to reach this via an Admin SDK bypass instead. Real
       // trade-off named in the file header: the owner's own client can now
       // read their own PIN hash directly, rather than only a server ever
-      // seeing it — an attacker would need that owner's Firebase Auth
+      // seeing it, an attacker would need that owner's Firebase Auth
       // session to read it at all, at which point they already have full
       // account access regardless of the PIN (it is a quick-unlock
-      // convenience, not the account's real security boundary — this rule
+      // convenience, not the account's real security boundary, this rule
       // file is).
       match /private/{doc} {
         allow read, write: if activeUser() && request.auth.uid == uid;
       }
 
       // currentBalance is client-maintained (see
-      // src/shared/firestore/aggregation.ts) — no server-side trigger to
+      // src/shared/firestore/aggregation.ts), no server-side trigger to
       // defer to on the Spark plan, so this can no longer be locked down to
       // "unchanged by client updates" the way it was when Cloud Functions
       // owned it.
@@ -80,7 +85,7 @@ service cloud.firestore {
       }
 
       // signedAmount/month are computed and written by the client itself
-      // (src/shared/firestore/aggregation.ts) — no Cloud Function left to
+      // (src/shared/firestore/aggregation.ts), no Cloud Function left to
       // self-correct them, so unlike the Blaze-plan design this trusts what
       // the client sends, same as every other field here.
       match /transactions/{transactionId} {
@@ -108,7 +113,7 @@ service cloud.firestore {
         allow delete: if activeUser() && request.auth.uid == uid;
       }
 
-      // A prefilled shortcut for a recurring transaction/transfer — never
+      // A prefilled shortcut for a recurring transaction/transfer, never
       // itself part of the ledger, so unlike transactions/transfers above
       // it's freely deletable (a household discarding a template loses
       // nothing but the shortcut). See FirestoreTransactionTemplate's own
@@ -121,8 +126,8 @@ service cloud.firestore {
         allow delete: if activeUser() && request.auth.uid == uid;
       }
 
-      // PRD-BUDGETS-V2.md section 4.4 — budget moves between bucket items,
-      // the month's unallocated pool, and savings. Never deleted — the audit
+      // PRD-BUDGETS-V2.md section 4.4, budget moves between bucket items,
+      // the month's unallocated pool, and savings. Never deleted, the audit
       // trail keeps every move: undo sets revertedAt (and a savings-funded
       // move gets a reversing transfer), see src/shared/firestore/overspend.ts.
       match /allocations/{allocationId} {
@@ -134,7 +139,7 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Overspend settlements (Cover or justify) — the record of how an
+      // Overspend settlements (Cover or justify), the record of how an
       // overspend was paid for and why. Never deleted: undoing one marks it
       // status 'reverted' (and its allocations revertedAt), so the audit
       // trail keeps every settlement.
@@ -161,7 +166,7 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // A real bill with a due date (Netflix, rent, ...) — several can
+      // A real bill with a due date (Netflix, rent, ...), several can
       // share one budgetRules categoryId. See FirestorePlannedPayment's
       // header: deliberately not a field on budgetRules.
       match /plannedPayments/{paymentId} {
@@ -177,12 +182,12 @@ service cloud.firestore {
       // section 1). totalAmount/lineItemCount/completedLineItemCount/
       // amountCompleted are denormalized from the real lineItems
       // subcollection (src/shared/firestore/aggregation.ts's
-      // recalcGoalTotals) — trusted from the client the same way every
+      // recalcGoalTotals), trusted from the client the same way every
       // other denormalized stat in this app already is (see this file's
       // own header on the Spark-plan trade-off), not independently
       // verified here.
       // request.resource is only defined for create/update (and is absent
-      // for both read and delete — a rule that combines either of those
+      // for both read and delete, a rule that combines either of those
       // with a request.resource.data check evaluates to a hard deny, not a
       // skipped check, which is exactly the "missing or insufficient
       // permissions" bug this block used to have: read was folded into the
@@ -220,7 +225,7 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Money buckets (PRD-BUDGETS-V2.md — renamed from goals in the app;
+      // Money buckets (PRD-BUDGETS-V2.md, renamed from goals in the app;
       // the storage path kept its old name).
       match /goals/{goalId} {
         allow read: if activeUser() && request.auth.uid == uid;
@@ -229,7 +234,7 @@ service cloud.firestore {
         allow delete: if false; // archive in place (archived: true)
 
         // A goal's own sub-costs. Deletable (unlike most collections in
-        // this app) — a not-yet-paid line item is a planning detail, not
+        // this app), a not-yet-paid line item is a planning detail, not
         // financial history; aggregation.ts's deleteGoalLineItem only ever
         // calls this for one that hasn't been marked complete yet.
         match /lineItems/{lineItemId} {
@@ -291,11 +296,11 @@ service cloud.firestore {
         allow delete: if activeUser() && request.auth.uid == uid;
       }
 
-      // PARA — PRD Files/PRD-PROJECTS.md section 19. areas/projects use the
+      // PARA, PRD Files/PRD-PROJECTS.md section 19. areas/projects use the
       // same no-field-check read+create+update shape as accounts/categories
       // above (safe to combine with read since neither ever references
       // request.resource, unlike goals/debts above, which is why THOSE
-      // needed read split onto its own line — see this file's own comment
+      // needed read split onto its own line, see this file's own comment
       // there for the bug that shape causes when combined with a check).
       match /areas/{areaId} {
         allow read, create, update: if activeUser() && request.auth.uid == uid;
@@ -306,7 +311,7 @@ service cloud.firestore {
         allow delete: if activeUser() && request.auth.uid == uid;
       }
       // The Projects hub's sections (renamed from buckets in the app; the
-      // storage path kept its old name — unrelated to money buckets, which
+      // storage path kept its old name, unrelated to money buckets, which
       // live under /goals).
       match /buckets/{bucketId} {
         allow read, create, update: if activeUser() && request.auth.uid == uid;
@@ -408,7 +413,7 @@ service cloud.firestore {
       }
 
       // Read-only mirrors of Google Calendar events, written by the owner's
-      // own client during a sync (src/shared/calendarSync/firestoreIO.ts —
+      // own client during a sync (src/shared/calendarSync/firestoreIO.ts , 
       // no server, Spark plan). The doc id is the Google event id. The app
       // never edits a mirror's title or time, only its own fields
       // (linkedTaskId, linkedProjectId, notes); deleting is how a sync
@@ -433,7 +438,7 @@ service cloud.firestore {
         allow delete: if activeUser() && request.auth.uid == uid;
       }
 
-      // One doc per month (yyyy-mm) — the Budget screen's total-budget /
+      // One doc per month (yyyy-mm), the Budget screen's total-budget /
       // projected-income / planned-savings figures for that month, replacing
       // the old single global settings.totalBudget.
       match /budgetPlans/{monthId} {
@@ -445,6 +450,41 @@ service cloud.firestore {
         allow read, write: if activeUser() && request.auth.uid == uid;
       }
 
+      // ---- Dredda's own (build brief, Part E) ----
+
+      // First start: when the walkthrough, categories and check-in were seen.
+      match /settings/onboarding {
+        allow read, write: if activeUser() && request.auth.uid == uid;
+      }
+
+      // Money check-ins. Who assigned one and what kind it is never change.
+      match /checkins/{checkInId} {
+        allow read, create: if activeUser() && request.auth.uid == uid;
+        allow update: if activeUser() && request.auth.uid == uid
+          && request.resource.data.get('assignedBy', null) == resource.data.get('assignedBy', null)
+          && request.resource.data.get('kind', null) == resource.data.get('kind', null);
+        allow delete: if false;
+      }
+
+      // Feature requests: sent as received; only the team (Admin SDK) moves
+      // the status on.
+      match /featureRequests/{requestId} {
+        allow read: if activeUser() && request.auth.uid == uid;
+        allow create: if activeUser() && request.auth.uid == uid
+          && request.resource.data.status == 'received';
+        allow update: if activeUser() && request.auth.uid == uid
+          && request.resource.data.status == resource.data.status;
+        allow delete: if false;
+      }
+
+      // Currency exchanges, and each day's market rates.
+      match /exchanges/{exchangeId} {
+        allow read, write: if activeUser() && request.auth.uid == uid;
+      }
+      match /rateHistory/{day} {
+        allow read, write: if activeUser() && request.auth.uid == uid;
+      }
+
       // Materialized/precomputed (PRD-FIREBASE.md section 6), maintained
       // directly by the client at the same time it writes the
       // transaction/transfer/budgetRule that changed them
@@ -453,7 +493,7 @@ service cloud.firestore {
       // charged but the stats not updated (or vice versa). Naming note:
       // PRD-FIREBASE.md's shorthand `stats/monthly/{yyyy-mm}` and
       // `stats/budgetProgress/{yyyy-mm}` isn't a valid Firestore path as
-      // written (three segments without a named subcollection) —
+      // written (three segments without a named subcollection) , 
       // implemented here as their own subcollections, statsMonthly and
       // statsBudgetProgress, doc id = yyyy-mm, same data, valid path.
       // Notifications (src/shared/notifications): written by the client's
@@ -474,7 +514,7 @@ service cloud.firestore {
       }
 
       // Generated financial audit reports (src/shared/firestore/
-      // auditReport.ts) — each one an immutable snapshot the household
+      // auditReport.ts), each one an immutable snapshot the household
       // explicitly generated, never patched afterward; "generate again"
       // always creates a new doc, so update is never needed. Deletable (a
       // household can discard an old report) but never overwritten.
@@ -484,7 +524,7 @@ service cloud.firestore {
         allow delete: if activeUser() && request.auth.uid == uid;
       }
 
-      // PRD-AUDIT-RECONCILIATION.md section 2.2/4 — one document per "what
+      // PRD-AUDIT-RECONCILIATION.md section 2.2/4, one document per "what
       // do your accounts actually hold right now" check. History, kept
       // indefinitely; no update needed since nothing ever edits a past
       // check, only performs a new one.

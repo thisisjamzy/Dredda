@@ -365,3 +365,9 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - Motion matches frame 447840 through `shared/motion/tokens.ts`: sections fade up 24 px over 450 ms (`reveal`, `revealFrom`), hero lines 60 ms apart (`headlineStep`), the window lifts (`windowFrom`), floating cards drift in (`driftFrom`) then bob 6 px over 6 s (`bob`), phones rise in their tiles (`phoneFrom`), figures count up (`CountUp`). `MotionConfig reducedMotion="user"` leaves a plain fade.
 - The quote keeps the design's text and is marked in `content.ts` as a placeholder to replace before launch. It shows in development only; the built site leaves the section out until there is a real quote, so a made-up quote never goes live.
 - The currency question now says what D4 does.
+
+## E. Firestore rules
+
+- Added to `firestore.rules`, owner only like the other blocks: `settings/onboarding` (read, write; `settings/{docId}` already allowed it), `checkins/{id}` (read, create; update only while `assignedBy` and `kind` stay as they were; no delete), `featureRequests/{id}` (read; create only as `received`; update only with `status` unchanged; no delete), `exchanges/{id}` and `rateHistory/{day}` (read, write). Top level: `emailCodes/{uid}` with no client access.
+- The em dashes in the comments that came from Dreda are now commas.
+- Deployed with `firebase deploy --only firestore` to `dredda-2bcb5` on 21 December 2026, after checking the project.
