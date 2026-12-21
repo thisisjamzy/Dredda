@@ -42,3 +42,11 @@ test('returns: one received shows in its own month, and the calendar marks it', 
 test('returns: a closed investment expects nothing', () => {
   assert.equal(returnsOf([{ ...shop, closed: { way: 'out', date: new Date(2026, 10, 1) } } as InvestmentSource], '2026-12', now).length, 0);
 });
+
+test('forecast: returns still to come are money in, a late one from today', async () => {
+  const { returnRows } = await import('../src/entities/Money/model/forecast');
+  const rows = returnRows([shop], '2026-12', now);
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((r) => r.lane === 'income' && r.itemId === null));
+  assert.ok(rows.every((r) => r.date!.getTime() >= new Date(2026, 11, 15).getTime()));
+});

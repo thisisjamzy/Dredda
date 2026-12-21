@@ -13,7 +13,8 @@ import { dueIn } from '@/src/core/viewmodels/plans/planDraft';
 import { monthWord } from './baskets';
 import type { DebtSource } from './debts';
 import { marked, shortDay, shortMonth } from './format';
-import { paymentsOf, startOfDay, unpaid, type PlannedPayment } from './payments';
+import type { InvestmentSource } from './investments';
+import { paymentsOf, returnsOf, startOfDay, unpaid, type PlannedPayment } from './payments';
 
 export const FORECAST_MONTHS = 6;
 
@@ -116,6 +117,27 @@ export function forecastRows(budget: MonthBudget, debts: DebtSource[], now: Date
 
   // What was due before today and is still owed counts from today on.
   return [...income, ...dated, ...undated].map((r) => (r.date && r.date < today && r.lane === 'income' ? { ...r, date: today } : r));
+}
+
+/** Investment returns still to come in a month, as money in. A late one is
+ *  carried into this month and counts from today, like late expected income.
+ *  With no basket item, the "without" what-if never drops them. */
+export function returnRows(investments: InvestmentSource[], month: string, now: Date): ForecastRow[] {
+  const today = startOfDay(now);
+  return returnsOf(investments, month, now).filter((r) => !r.paid).map((r) => ({
+    key: `fc-${r.key}`,
+    name: r.capital ? `${r.name}, money back` : `${r.name} return`,
+    lane: 'income',
+    group: 'Investment',
+    bundle: null,
+    month,
+    date: r.date < today ? today : r.date,
+    amount: r.amount,
+    walletId: r.walletId,
+    itemId: null,
+    mustHave: false,
+    payment: null,
+  }));
 }
 
 /** The usual unplanned spending in a month: recent months weigh more, as in Dreda. Rounded to 500. */
