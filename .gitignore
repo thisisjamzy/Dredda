@@ -58,9 +58,3 @@ next-env.d.ts
 /public/workbox-*.js
 /public/workbox-*.js.map
 /public/swe-worker-*.js
-
-# Photos copied from design/IMages for the landing and login pages. Kept out
-# of git like the originals (CLAUDE.md); they stay on this Mac only.
-/public/photos/
-/public/login/*.jpg
-/public/login/welcome-coins.webp
