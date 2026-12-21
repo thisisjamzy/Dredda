@@ -37,7 +37,7 @@ const view = (id: string) => views.find((v) => v.id === id)!;
 
 test('the card and figures over the list', () => {
   const s = debtsSummary(views, now);
-  assert.equal(s.label, 'Total Debt');
+  assert.equal(s.label, 'Total owed');
   assert.equal(s.figure, 65000);
   assert.equal(s.line, 'Across 2 debts');
   assert.deepEqual(s.rows, [

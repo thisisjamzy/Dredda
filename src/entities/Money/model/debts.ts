@@ -200,7 +200,7 @@ export function debtsSummary(views: DebtView[], now: Date, filtered = false): De
   const paid = main.filter((v) => v.paid > 0.5);
   const month = monthName(now);
   return {
-    label: onlyOwed ? 'Owed to you' : filtered && owed.length === 0 ? 'You owe' : 'Total Debt',
+    label: onlyOwed ? 'Owed to you' : filtered && owed.length === 0 ? 'You owe' : 'Total owed',
     figure: sum(main, (v) => v.left),
     line: main.length ? across(main.length) : 'You owe nothing',
     rows: [...(!onlyOwed && owed.length ? [{ label: 'Owed to you', value: sum(owed, (v) => v.left) }] : []), { label: `${onlyOwed ? 'Expected' : 'Due'} in ${month}`, value: dueBy(main) }],
