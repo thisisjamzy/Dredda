@@ -4,6 +4,7 @@ export { AnchoredMenu } from './AnchoredMenu';
 export { Button, ButtonLink } from './Button';
 export { TextField } from './TextField';
 export { PinDots, PinPad } from './PinPad';
+export { CodeBoxes } from './CodeBoxes';
 export { PieChart } from './PieChart';
 export { MonthCalendar, type CalendarMark } from './MonthCalendar';
 export { Dialog, SidePanel } from './Overlay';

@@ -45,3 +45,7 @@ export const spin = { rotate: 360 };
 export const spinTransition: Transition = { duration: 0.8, ease: 'linear', repeat: Infinity };
 /** How long a button waits before showing the circle, so quick actions do not flash. */
 export const BUSY_DELAY_MS = 150;
+
+/** The caret in a code box: on, off, on. */
+export const caretBlink = { opacity: [1, 1, 0, 0] };
+export const caretTransition: Transition = { duration: 1, ease: 'linear', repeat: Infinity, times: [0, 0.5, 0.5, 1] };

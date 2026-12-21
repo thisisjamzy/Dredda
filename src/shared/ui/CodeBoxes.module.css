@@ -1,0 +1,62 @@
+.wrap {
+  position: relative;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The real input lies over the boxes, unseen, so a tap anywhere focuses it. */
+.input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: var(--text-body);
+  opacity: 0;
+}
+
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  height: 60px;
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+}
+
+.here,
+.bad {
+  border-color: var(--color-accent);
+}
+
+.caret {
+  width: var(--border-thick);
+  height: var(--icon-lg);
+  background: var(--color-accent);
+}
+
+@media (min-width: 640px) {
+  .box {
+    height: 38px;
+    font-size: var(--text-h4);
+  }
+}

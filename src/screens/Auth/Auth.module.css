@@ -50,3 +50,16 @@
   justify-items: center;
   min-height: 72px;
 }
+
+/* Check your email: the code boxes and what went wrong under them. */
+.code {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.codeProblem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-caption);
+}
