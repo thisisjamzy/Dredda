@@ -20,7 +20,7 @@ import { createPlannedDebt, deletePlannedDebt, linkPlannedItems, markPlannedDebt
 import { debtFundingKey } from '@/src/core/shared/budget/funding';
 import type { LoanPick } from '../model/loanPurpose';
 import { debtRef } from '@/src/core/shared/firestore/refs';
-import type { FirestoreDebt, FirestoreScheduledRepayment } from '@/src/core/shared/firestore/types';
+import type { DebtPaidFrom, FirestoreDebt, FirestoreScheduledRepayment } from '@/src/core/shared/firestore/types';
 import type { PlanInterval } from '@/src/core/viewmodels/debt';
 import { amount as say } from '../model/format';
 import { loanName, type CloseWay, type DebtSide } from '../model/debts';
@@ -110,7 +110,8 @@ export async function editDebt(uid: string, id: string, d: DebtDraft, ctx: Curre
   const planSame =
     (!p?.isActive && !d.plan) ||
     (p?.isActive && d.plan && p.amount === d.plan.amount && p.interval === d.plan.interval && sameDay(p.nextPaymentDate, d.plan.first) && (wallet?.kind === 'account' ? wallet.accountId : null) === d.plan.walletId);
-  if (!planSame) await savePlan(uid, id, d.plan);
+  // A plan Dreda paid from another loan keeps that source unless a wallet is chosen.
+  if (!planSame) await savePlan(uid, id, d.plan, wallet?.kind === 'loan' ? wallet : null);
 
   const by = repayByOf(before.paymentPlan.scheduled);
   if (d.repayBy && (!by || !sameDay(by.date.toDate(), d.repayBy))) await saveScheduledRepayment(uid, id, everythingOn(d.repayBy, d.plan?.walletId ?? d.walletId, by?.id), say);
@@ -122,8 +123,8 @@ export const repayByOf = <T extends { amountMode: 'set' | 'everything'; repaymen
   (scheduled ?? []).find((s) => s.amountMode === 'everything' && !s.repaymentId && !s.recorded);
 
 /** Regular payments from here on; null stops them. Dated repayments stay. */
-export async function savePlan(uid: string, id: string, plan: DebtPlanDraft | null): Promise<void> {
-  await updateDebtPlan(uid, id, plan ? { amount: plan.amount, interval: plan.interval, firstPayment: plan.first, paidFrom: fromWallet(plan.walletId), automation: 'off' } : null, 'future', say);
+export async function savePlan(uid: string, id: string, plan: DebtPlanDraft | null, legacy: DebtPaidFrom | null = null): Promise<void> {
+  await updateDebtPlan(uid, id, plan ? { amount: plan.amount, interval: plan.interval, firstPayment: plan.first, paidFrom: fromWallet(plan.walletId) ?? legacy, automation: 'off' } : null, 'future', say);
 }
 
 export async function planRepayment(uid: string, id: string, input: { date: Date; amount: number; walletId: string | null; note?: string }): Promise<Undo> {

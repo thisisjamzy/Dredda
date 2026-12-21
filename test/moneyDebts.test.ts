@@ -146,3 +146,18 @@ test('New entry: borrowed money, and a debt owed to you', () => {
   assert.equal(entryProblem(back, look), null);
   assert.deepEqual(balanceAfter(back, look), { walletId: 'cash', balance: 6000 });
 });
+
+test("Dreda's legacy 'paid from another loan' reads without crashing, shown read only", () => {
+  const base = SAMPLE_DEBTS.find((d) => d.plan?.isActive && d.status === 'active')!;
+  const withLoan: DebtSource = {
+    ...base,
+    id: 'legacy-loan',
+    planWalletId: null,
+    planFromLoan: true,
+    scheduled: base.scheduled.map((s) => ({ ...s, walletId: null, fromLoan: true })),
+  };
+  const v = debtView(withLoan, now);
+  assert.ok(v.due.length > 0);
+  assert.ok(v.due.every((e) => e.fromLoan));
+  assert.ok(debtView(base, now).due.every((e) => !e.fromLoan));
+});

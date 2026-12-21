@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Download, FileText } from 'lucide-react';
+import { Check, Download, FileArchive, FileText } from 'lucide-react';
 import {
+  buildTransfer,
+  fullBackup,
   EXPORT_RANGES,
   EXPORT_SETS,
   exportCounts,
@@ -21,6 +23,7 @@ import {
 } from '@/src/entities/Money';
 import { useProfile } from '@/src/entities/Session';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
+import { useSettings } from '@/src/core/shared/firestore/queries';
 import { exportPdf } from '@/src/features/ShareEntries';
 import { Button, Checkbox, PressButton, Select } from '@/src/shared/ui';
 import styles from './Settings.module.css';
@@ -30,6 +33,8 @@ const FORMATS: { id: ExportFormat; label: string }[] = [
   { id: 'excel', label: 'Excel' },
   { id: 'pdf', label: 'PDF' },
 ];
+/** Written into a Full backup's manifest (package.json's version). */
+const APP_VERSION = '0.1.0';
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function countLine(s: ExportSet, c: ExportCounts | null): string {
@@ -52,6 +57,7 @@ export function ExportSection() {
   const { names, loading } = useLedgerLookups();
   const { user } = useFirebaseUser();
   const profile = useProfile();
+  const { data: settings } = useSettings();
   const { run, busy, error, preview } = useWalletWriter();
   const [sets, setSets] = useState<ExportSet[]>(['transactions', 'baskets', 'wallets']);
   const [range, setRange] = useState<ExportRange>('all');
@@ -81,7 +87,7 @@ export function ExportSection() {
   const make = async () => {
     const now = new Date();
     const build = async (u: string | null, ctx: Parameters<typeof loadExport>[4]) => {
-      const data = await loadExport(u, sets, range, now, ctx, names);
+      const data = await loadExport(u, sets, range, now, ctx, names, settings?.timezone || undefined);
       const base = exportName(now);
       if (format === 'pdf') {
         const bytes = await exportPdf(sets, data, period, profile.name, now, (id) => (id ? names.wallet(id) : ''));
@@ -97,6 +103,17 @@ export function ExportSection() {
     if (!made.ok || !made.value) return;
     const f = made.value;
     setReady({ name: f.name, line: f.line + sizeWords(f.bytes.length), blob: new Blob([f.bytes as BlobPart], { type: f.type }) });
+  };
+
+  const backup = async () => {
+    // The sample has no records to read: its backup is the format with nothing in it.
+    const made = preview
+      ? { ok: true, value: await buildTransfer({ docs: [], exportId: crypto.randomUUID(), exportedAt: new Date(), appVersion: APP_VERSION, dredda: true }) }
+      : await run((u) => fullBackup(u, APP_VERSION));
+    if (!made.ok || !made.value) return;
+    const b = made.value;
+    const records = b.manifest.files.reduce((n, f) => n + f.count, 0);
+    setReady({ name: b.fileName, line: `${plural(records, 'record')} in ${plural(b.manifest.files.length, 'file')}, ` + sizeWords(b.zip.length), blob: new Blob([b.zip as BlobPart], { type: 'application/zip' }) });
   };
 
   const download = () => {
@@ -172,6 +189,16 @@ export function ExportSection() {
       <Button variant="accent" block={false} className={styles.save} disabled={sets.length === 0} loading={busy} onClick={make}>
         Export
       </Button>
+
+      <section aria-labelledby="full-backup" className={styles.form}>
+        <h3 id="full-backup" className={styles.h3}>
+          Full backup
+        </h3>
+        <p className={styles.muted}>Every money record you have, all time, in one zip: wallets, entries, baskets, debts, investments, exchanges and the rest, each with its ID. Bring it back with Import data, Your Dreda data.</p>
+        <Button variant="secondary" block={false} loading={busy} onClick={() => void backup()}>
+          <FileArchive size={18} aria-hidden /> Make a full backup
+        </Button>
+      </section>
     </div>
   );
 }

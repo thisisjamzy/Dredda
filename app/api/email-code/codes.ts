@@ -3,12 +3,12 @@
 import { createHash, randomInt } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { checkCode, CODE_LENGTH, DEAD_CODE, digitsOf, isCode, newCodeDoc, resendWait, WRONG_CODE, type EmailCodeDoc } from '@/src/entities/Session/model/emailCode';
+import { checkCode, CODE_LENGTH, EMAIL_CODES_ON, DEAD_CODE, digitsOf, isCode, newCodeDoc, resendWait, WRONG_CODE, type EmailCodeDoc } from '@/src/entities/Session/model/emailCode';
 import { adminApp, serverSecret } from '@/src/shared/server/firebaseAdmin';
 import { emailConfigured, sendEmail } from '@/src/shared/server/email';
 
 /** Whether this server can send codes; without it the page uses the email link. */
-export const codesReady = () => Boolean(adminApp() && emailConfigured() && serverSecret());
+export const codesReady = () => EMAIL_CODES_ON && Boolean(adminApp() && emailConfigured() && serverSecret());
 
 const hashOf = (uid: string, code: string) => createHash('sha256').update(`${uid}:${code}:${serverSecret()}`).digest('hex');
 

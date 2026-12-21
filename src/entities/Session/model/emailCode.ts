@@ -2,6 +2,11 @@
 // wrong tries it takes, and how soon a new one can be sent. Pure, so the
 // server routes and the page share it; tested in test/sessionEmailCode.test.ts.
 
+/** Off until Dredda has a server to send email from: confirming an email
+ *  is always the link Firebase sends, the routes answer 503, and the code
+ *  page never shows. Turn on to bring the 5-digit code back as built. */
+export const EMAIL_CODES_ON = false;
+
 export const CODE_LENGTH = 5;
 export const CODE_LIFE_MS = 10 * 60 * 1000;
 export const MAX_CODE_TRIES = 3;

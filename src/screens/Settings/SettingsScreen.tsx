@@ -13,7 +13,7 @@ import { ArchivedSection } from './ArchivedSection';
 import { NotificationsSection } from './NotificationsSection';
 import { CategoriesSection } from './CategoriesSection';
 import { ExportSection } from './ExportSection';
-import { ImportSection } from './ImportSection';
+import { ImportData } from './ImportData';
 import { ChecksSection, UnaccountedSection } from './ChecksSection';
 import { ReconcileSection } from './ReconcileSection';
 import { SecuritySection } from './SecuritySection';
@@ -90,7 +90,7 @@ function Section({ id }: { id: SettingsSection }) {
   if (id === 'archived') return <ArchivedSection />;
   if (id === 'notifications') return <NotificationsSection />;
   if (id === 'categories') return <CategoriesSection />;
-  if (id === 'import') return <ImportSection />;
+  if (id === 'import') return <ImportData />;
   if (id === 'export') return <ExportSection />;
   if (id === 'security') return <SecuritySection />;
   if (id === 'request') return <RequestSection />;

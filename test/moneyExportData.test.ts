@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sampleLedger } from '../src/entities/Money/api/sampleLedger';
 import { checkRows, csvFile, guessFields, readRows } from '../src/entities/Money/model/csvImport';
-import { crc32, exportName, monthsIn, rangeWindow, sizeWords, toCsv, transactionsTable, transfersTable, xlsx, zip } from '../src/entities/Money/model/exportData';
+import { crc32, exportName, stamp, monthsIn, rangeWindow, sizeWords, toCsv, transactionsTable, transfersTable, xlsx, zip } from '../src/entities/Money/model/exportData';
 
 const now = new Date(2026, 11, 16, 10);
 
@@ -51,4 +51,11 @@ test('the zip and the workbook are real zips', () => {
   assert.match(text, /<sheet name="Wallets" sheetId="1" r:id="rId1"\/>/);
   assert.match(text, /Cash &amp; bag/);
   assert.match(text, /<v>35000<\/v>/);
+});
+
+test('the stamp is written in the Settings time zone, as Import data reads it', () => {
+  const at = new Date('2026-12-14T11:05:00Z');
+  assert.equal(stamp(at, 'Africa/Douala'), '14/12/2026 12:05');
+  assert.equal(stamp(at, 'America/New_York'), '14/12/2026 06:05');
+  assert.equal(stamp(new Date('2026-12-14T23:30:00Z'), 'Africa/Douala'), '15/12/2026 00:30');
 });

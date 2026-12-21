@@ -22,6 +22,9 @@ import {
   undoImport,
   useEntryOptions,
   useWalletWriter,
+  withNewCategories,
+  newCategoryKey,
+  type NewCategory,
   type CheckedRows,
   type CsvFile,
   type ImportField,
@@ -69,7 +72,8 @@ export function ImportSection() {
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const [fields, setFields] = useState<ImportField[]>([]);
   const [walletId, setWalletId] = useState<string>(NONE);
-  const [checked, setChecked] = useState<{ rows: CheckedRows; problems: RowProblem[] } | null>(null);
+  const [checked, setChecked] = useState<{ rows: CheckedRows; problems: RowProblem[]; newCategories: NewCategory[] } | null>(null);
+  const [creating, setCreating] = useState<Set<string>>(new Set());
   const [added, setAdded] = useState<Set<number>>(new Set());
   const [reading, setReading] = useState(false);
   const [result, setResult] = useState<{ rows: ImportRow[]; batchId: string | null; undone: boolean } | null>(null);
@@ -78,8 +82,11 @@ export function ImportSection() {
   const input = useRef<HTMLInputElement>(null);
 
   if (loading) return <div className={styles.loading} aria-label="Loading your wallets" />;
-  const wallets = look.wallets.filter((w) => !w.frozen);
-  const walletName = (id: string) => wallets.find((w) => w.id === id)?.name ?? 'a wallet';
+  // Frozen wallets can be matched by name (their rows are listed, not
+  // added); only an open wallet can take the rows with no wallet.
+  const allWallets = look.wallets;
+  const wallets = allWallets.filter((w) => !w.frozen);
+  const walletName = (id: string) => allWallets.find((w) => w.id === id)?.name ?? 'a wallet';
 
   const open = async (f: File | undefined) => {
     if (!f) return;
@@ -102,10 +109,11 @@ export function ImportSection() {
   const check = async () => {
     if (!file) return;
     setReading(true);
-    const read = readRows(file, fields, { wallets, categories: look.categories, fallbackWalletId: walletId || null, today: todayParts() });
+    const read = readRows(file, fields, { wallets: allWallets, categories: look.categories, fallbackWalletId: walletId || null, today: todayParts() });
     try {
       const existing = await existingEntries(preview ? null : (user?.uid ?? null), read.rows.map((r) => r.day), timeZone);
-      setChecked({ rows: checkRows(read.rows, existing), problems: read.problems });
+      setChecked({ rows: checkRows(read.rows, existing), problems: read.problems, newCategories: read.newCategories });
+      setCreating(new Set(read.newCategories.map(newCategoryKey)));
       setAdded(new Set());
       setStep('check');
     } catch {
@@ -119,7 +127,9 @@ export function ImportSection() {
   const save = async () => {
     setProgress(0);
     const { ok, value } = await run(async (uid, ctx) => {
-      const batchId = await importRows(uid, toAdd, ctx, timeZone, setProgress);
+      const used = new Set(toAdd.flatMap((r) => (r.newCategory ? [newCategoryKey(r.newCategory)] : [])));
+      const rows = await withNewCategories(uid, toAdd, (checked?.newCategories ?? []).filter((c) => creating.has(newCategoryKey(c)) && used.has(newCategoryKey(c))));
+      const batchId = await importRows(uid, rows, ctx, timeZone, setProgress);
       // The rows are in: a failed message must not undo that.
       await notifyImportFinished(uid, batchId, toAdd.length).catch((e) => console.error('[notifications] import message failed', e));
       return batchId;
@@ -221,7 +231,7 @@ export function ImportSection() {
             })}
           </div>
           <Select
-            label={hasWalletColumn ? 'Rows with a wallet Dredda does not know go into' : 'Every row goes into'}
+            label={hasWalletColumn ? 'Rows with no wallet go into' : 'Every row goes into'}
             showLabel
             className={styles.walletPick}
             value={walletId}
@@ -318,6 +328,69 @@ export function ImportSection() {
             </section>
           )}
 
+          {checked.newCategories.length > 0 && (
+            <section aria-labelledby="new-categories" className={styles.form}>
+              <div className={styles.listLabel}>
+                <h3 id="new-categories" className={styles.h3}>
+                  {checked.newCategories.length === 1 ? 'A category Dredda does not have' : `${checked.newCategories.length} categories Dredda does not have`}
+                </h3>
+                <p className={styles.muted}>Create {checked.newCategories.length === 1 ? 'it' : 'each one'}, or leave the category blank on {checked.newCategories.length === 1 ? 'its rows' : 'their rows'}.</p>
+              </div>
+              <ul className={styles.countList}>
+                {checked.newCategories.map((c) => {
+                  const k = newCategoryKey(c);
+                  const on = creating.has(k);
+                  return (
+                    <li key={k} className={styles.repeatRow}>
+                      <span className={styles.listLabel}>
+                        <span className={styles.strong}>{c.name}</span>
+                        <span className={styles.caption}>{c.type}</span>
+                      </span>
+                      <span role="radiogroup" aria-label={c.name} className={styles.choicePair}>
+                        {[true, false].map((make) => (
+                          <PressButton
+                            key={String(make)}
+                            role="radio"
+                            aria-checked={on === make}
+                            className={`${styles.chip} ${on === make ? styles.chipOn : ''}`}
+                            onClick={() =>
+                              setCreating((s) => {
+                                const n = new Set(s);
+                                if (make) n.add(k);
+                                else n.delete(k);
+                                return n;
+                              })
+                            }
+                          >
+                            {make ? 'Create it' : 'Leave blank'}
+                          </PressButton>
+                        ))}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {checked.rows.frozen.length > 0 && (
+            <section aria-labelledby="frozen" className={styles.form}>
+              <h3 id="frozen" className={styles.h3}>
+                {plural(checked.rows.frozen.length, 'row')} for a frozen wallet
+              </h3>
+              <ul className={styles.problemList}>
+                {checked.rows.frozen.slice(0, 20).map((r) => (
+                  <li key={r.line}>
+                    Line {r.line}: {r.name}, {amount(r.amount)}, {walletName(r.walletId)}
+                    {r.transfer ? ` to ${walletName(r.transfer.toWalletId)}` : ''}
+                  </li>
+                ))}
+                {checked.rows.frozen.length > 20 && <li>And {checked.rows.frozen.length - 20} more.</li>}
+              </ul>
+              <p className={styles.caption}>A frozen wallet takes no entries, so these are left out. Unfreeze the wallet and import the file again: the rows already added are skipped by their ID.</p>
+            </section>
+          )}
+
           {checked.problems.length > 0 && (
             <section aria-labelledby="problems" className={styles.form}>
               <h3 id="problems" className={styles.h3}>
@@ -368,7 +441,7 @@ function DoneStep({
   onAgain,
 }: {
   result: { rows: ImportRow[]; undone: boolean };
-  checked: { rows: CheckedRows; problems: RowProblem[] };
+  checked: { rows: CheckedRows; problems: RowProblem[]; newCategories: NewCategory[] };
   walletName: (id: string) => string;
   busy: boolean;
   error: string | null;
@@ -397,7 +470,7 @@ function DoneStep({
       </span>
       <p className={styles.doneTitle}>{plural(rows.length, 'transaction')} added</p>
       <p className={styles.muted}>
-        {rows.length === 1 ? 'It is' : 'They are'} in {inWords}, {spanWords(rows.map((r) => r.day))}. {skippedWords(checked.rows.already.length, repeatsSkipped, checked.problems.length)}
+        {rows.length === 1 ? 'It is' : 'They are'} in {inWords}, {spanWords(rows.map((r) => r.day))}. {skippedWords(checked.rows.already.length, repeatsSkipped, checked.problems.length, checked.rows.frozen.length)}
       </p>
       {unplanned > 0 && (
         <p className={styles.caption}>

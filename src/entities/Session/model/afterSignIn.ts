@@ -4,6 +4,7 @@ import { sendEmailVerification, type User } from 'firebase/auth';
 import { ensureUserDoc } from '../api/ensureUserDoc';
 import { hasPin } from '../api/pin';
 import { hasAvatar } from '../api/profile';
+import { EMAIL_CODES_ON } from './emailCode';
 import { markSignedIn, markUnlocked } from './sessionFlags';
 
 export type ConfirmWay = 'code' | 'link';
@@ -30,13 +31,16 @@ function rememberWay(way: ConfirmWay) {
 /** Asks the server for a 5-digit code (build brief A1). Says 'link' when
  *  this server cannot send codes, so the caller sends the link instead. */
 export async function requestEmailCode(user: User): Promise<{ way: 'code'; wait: number } | { way: 'link' } | { way: 'code'; error: string }> {
+  if (!EMAIL_CODES_ON) return { way: 'link' };
   let res: Response;
   try {
     res = await fetch('/api/email-code/send', { method: 'POST', headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
   } catch {
     return { way: 'link' };
   }
-  if (res.status === 503 || res.status === 404) return { way: 'link' };
+  // 503: this server sends no codes. 404 or any 5xx: the code route is
+  // missing or broken, so the link is the way that still works.
+  if (res.status === 503 || res.status === 404 || res.status >= 500) return { way: 'link' };
   const body = (await res.json().catch(() => ({}))) as { wait?: number; error?: string };
   if (res.ok) return { way: 'code', wait: 0 };
   if (res.status === 429) return { way: 'code', wait: body.wait ?? 0 };

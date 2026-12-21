@@ -4,7 +4,7 @@ export { useAuthUser, type AuthState } from './model/useAuthUser';
 export { usePerson } from './model/usePerson';
 export { useRecentSearches, rememberSearch } from './model/recentSearches';
 export { signOut } from './model/signOut';
-export { authErrorMessage } from './api/firebaseErrors';
+export { authErrorMessage, UNKNOWN_ERROR } from './api/firebaseErrors';
 export { ensureUserDoc } from './api/ensureUserDoc';
 export { hasPin, setPin, checkPin, isValidPin, PIN_LENGTH } from './api/pin';
 export { afterPassword, confirmWay, requestEmailCode, sendConfirmEmail, sendConfirmLink, type ConfirmWay } from './model/afterSignIn';

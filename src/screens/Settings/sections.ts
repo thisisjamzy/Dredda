@@ -22,7 +22,7 @@ export const SECTIONS: SectionInfo[] = [
   s('reconcile', 'Reconcile wallets', '/settings/reconcile', Wallet, 'Count what each wallet holds right now. Dredda compares it with what it expects.'),
   s('checks', 'Balance checks', '/settings/balance-check', Check, 'Every time you counted your wallets. Revert one to undo what it recorded.'),
   s('archived', 'Archived baskets', '/settings/archived-baskets', ShoppingBasket, 'Baskets you no longer use. Their history stays in your records.'),
-  s('import', 'Import data', '/settings/import', Upload, 'Bring in entries from a spreadsheet.'),
+  s('import', 'Import data', '/settings/import', Upload, 'Bring in entries from a statement, or everything from Dreda.'),
   s('export', 'Export data', '/settings/export', Download, 'Download your records to keep, to share with an accountant, or to import again.'),
   s('checkin', 'Money check-in', '/check-in', Heart, 'Eight questions on how you feel about money, and what has changed since you started.'),
   s('request', 'Request a feature', '/settings/feature-request', MessageSquare, 'Tell us what you wish Dredda could do. We read every request.'),

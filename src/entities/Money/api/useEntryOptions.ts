@@ -42,7 +42,7 @@ export function useEntryOptions(day: string) {
       loading: cur.loading,
       timeZone: settings?.timezone || DEFAULT_TIME_ZONE,
       look: {
-        wallets: views.map((w) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen, locked: w.locked })),
+        wallets: views.map((w, i) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen, locked: w.locked, currency: accounts[i].currency ?? ctx.base })),
         items: cur.budget.items
           .filter((i) => !i.archived && !i.closed && i.type !== 'Transfer')
           .map((i) => ({

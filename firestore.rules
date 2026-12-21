@@ -55,6 +55,33 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt', 'name']);
       allow delete: if false;
 
+      // "Bring your Dreda data" (docs/PORTING.md, Bring your Dreda data):
+      // users/{uid}/migrations/00-dreda-import holds the running import's
+      // batch. While it runs, records carrying that batch may be created in
+      // an older shape outside the ledger (Dreda kept records from before
+      // its rules asked for today's fields). While it is undoable, Undo may
+      // delete every record carrying its batch, including where delete is
+      // otherwise refused. "Keep this import" sets undoable to false and
+      // both stop applying.
+      function importRecord() {
+        return get(/databases/$(database)/documents/users/$(uid)/migrations/00-dreda-import).data;
+      }
+      function hasImportRecord() {
+        return exists(/databases/$(database)/documents/users/$(uid)/migrations/00-dreda-import);
+      }
+      function importing() {
+        return request.resource.data.get('dredaImport', null) is string
+          && hasImportRecord()
+          && importRecord().batchId == request.resource.data.dredaImport
+          && importRecord().status == 'running';
+      }
+      function importUndo() {
+        return resource.data.get('dredaImport', null) is string
+          && hasImportRecord()
+          && importRecord().batchId == resource.data.dredaImport
+          && importRecord().undoable == true;
+      }
+
       // The PIN hash. Readable/writable only by its own (active) owner , 
       // set/verify happens client-side (bcryptjs), there is no Callable
       // Function left to reach this via an Admin SDK bypass instead. Real
@@ -76,12 +103,12 @@ service cloud.firestore {
       // owned it.
       match /accounts/{accountId} {
         allow read, create, update: if activeUser() && request.auth.uid == uid;
-        allow delete: if false; // archive in place (archived: true), never hard-delete
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // archive in place (archived: true); only Undo of a Dreda import deletes
       }
 
       match /categories/{categoryId} {
         allow read, create, update: if activeUser() && request.auth.uid == uid;
-        allow delete: if false;
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // only Undo of a Dreda import
       }
 
       // signedAmount/month are computed and written by the client itself
@@ -119,6 +146,8 @@ service cloud.firestore {
       // nothing but the shortcut). See FirestoreTransactionTemplate's own
       // header (types.ts).
       match /transactionTemplates/{templateId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && request.resource.data.name is string
@@ -131,12 +160,14 @@ service cloud.firestore {
       // trail keeps every move: undo sets revertedAt (and a savings-funded
       // move gets a reversing transfer), see src/shared/firestore/overspend.ts.
       match /allocations/{allocationId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && request.resource.data.amount is number && request.resource.data.amount > 0
           && request.resource.data.months is list
           && request.resource.data.createdBy == request.auth.uid;
-        allow delete: if false;
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // only Undo of a Dreda import
       }
 
       // Overspend settlements (Cover or justify), the record of how an
@@ -144,6 +175,8 @@ service cloud.firestore {
       // status 'reverted' (and its allocations revertedAt), so the audit
       // trail keeps every settlement.
       match /overspendJustifications/{justificationId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && request.resource.data.createdBy == request.auth.uid
@@ -155,7 +188,7 @@ service cloud.firestore {
           && request.resource.data.reason in ['unexpected_cost', 'price_increase', 'emergency', 'plan_too_low', 'impulse', 'other']
           && request.resource.data.awareness in ['conscious', 'discovered_later']
           && request.resource.data.avoidability in ['avoidable', 'partly', 'unavoidable'];
-        allow delete: if false;
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // only Undo of a Dreda import
       }
 
       // Legacy (PRD-BUDGETS-V2.md): budgets are derived from bucket items
@@ -170,12 +203,14 @@ service cloud.firestore {
       // share one budgetRules categoryId. See FirestorePlannedPayment's
       // header: deliberately not a field on budgetRules.
       match /plannedPayments/{paymentId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && request.resource.data.amount is number
           && request.resource.data.frequency in ['Once', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly']
           && request.resource.data.categoryId is string;
-        allow delete: if false; // archive in place, keep history
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // archive in place, keep history; only Undo of a Dreda import deletes
       }
 
       // A forward-looking savings project (PRD Files/prd debt n goals
@@ -199,39 +234,51 @@ service cloud.firestore {
       // monthSetup.ts): when, what it started with, whether it was
       // reviewed. Its lines are still derived from the bucket items.
       match /budgetMonths/{monthId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && monthId.matches('^[0-9]{4}-[0-9]{2}$')
           && request.resource.data.lineKeys is list;
-        allow delete: if false;
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // only Undo of a Dreda import
       }
 
       // Ready to pay: one prepared payment per line occurrence
       // (src/shared/budget/automation.ts). Never deleted, so a line can't be
       // prepared a second time.
       match /paymentQueue/{entryId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && request.resource.data.amount is number && request.resource.data.amount >= 0
           && request.resource.data.status in ['ready', 'confirmed', 'skipped', 'postponed'];
         // Only a waiting entry can go (the one-time repair of stored
         // copies); a confirmed or skipped one is a record of what happened.
-        allow delete: if activeUser() && request.auth.uid == uid && resource.data.status == 'ready';
+        allow delete: if activeUser() && request.auth.uid == uid && (resource.data.status == 'ready' || importUndo());
       }
 
       // One-time data migrations and their reports (flow types, ...).
       match /migrations/{migrationId} {
-        allow read, create, update: if activeUser() && request.auth.uid == uid;
-        allow delete: if false;
+        allow read, create: if activeUser() && request.auth.uid == uid;
+        // A kept Dreda import stays kept: undoable never goes back to true for the same batch.
+        allow update: if activeUser() && request.auth.uid == uid
+          && !(migrationId == '00-dreda-import'
+            && resource.data.get('undoable', true) == false
+            && request.resource.data.get('undoable', false) == true
+            && request.resource.data.get('batchId', null) == resource.data.get('batchId', null));
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // only Undo of a Dreda import
       }
 
       // Money buckets (PRD-BUDGETS-V2.md, renamed from goals in the app;
       // the storage path kept its old name).
       match /goals/{goalId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && request.resource.data.name is string;
-        allow delete: if false; // archive in place (archived: true)
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // archive in place (archived: true); only Undo of a Dreda import deletes
 
         // A goal's own sub-costs. Deletable (unlike most collections in
         // this app), a not-yet-paid line item is a planning detail, not
@@ -322,21 +369,27 @@ service cloud.firestore {
       // income lines out of baskets (3.1), savings goals (4.1; not /goals,
       // which holds baskets) and moves paid another way (5.3). Owner only.
       match /incomeLines/{lineId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && request.resource.data.name is string
           && request.resource.data.amount is number;
-        allow delete: if false; // archive in place (archived: true)
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // archive in place (archived: true); only Undo of a Dreda import deletes
       }
       match /savingsGoals/{goalId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && request.resource.data.name is string
           && request.resource.data.target is number && request.resource.data.target > 0
           && request.resource.data.walletId is string;
-        allow delete: if false; // archive in place (archived: true)
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // archive in place (archived: true); only Undo of a Dreda import deletes
       }
       match /moveResolutions/{resolutionId} {
+        // A record of the running Dreda import may keep Dreda's older shape.
+        allow create: if activeUser() && request.auth.uid == uid && importing();
         allow read, delete: if activeUser() && request.auth.uid == uid;
         allow create, update: if activeUser() && request.auth.uid == uid
           && request.resource.data.amount is number && request.resource.data.amount > 0
@@ -362,7 +415,7 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.kind == resource.data.kind
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt', 'collection', 'docId', 'path']);
-        allow delete: if false;
+        allow delete: if activeUser() && request.auth.uid == uid && importUndo(); // only Undo of a Dreda import
       }
 
       // Week priorities (brief 3 Dec 2026, data workflow, 2.2): up to three

@@ -8,7 +8,7 @@ Written 21 December 2026 for Claude Code. Build everything here in one pass, in 
 2. The design file is `design/Dredda v1.3.figcraft`. Each part lists its frame IDs (Mobile / Tablet / Desktop). Open them with the Figcraft connector (`screenshot` with the ID) before building each part, and match them.
 3. Build in the order of the parts. After each part: `npm run typecheck`, `npm run lint`, `npm test`, then commit on the build branch with a plain message. Run `npm run build` at the end of each group (A, B, C, D).
 4. Add a short section per part to `docs/PORTING.md` saying what was built, which Dreda functions were used, and any new field.
-5. Keep every existing rule: same Firestore layout as Dreda (new fields optional and ignored by Dreda), `src/core` changed only to fix bugs, tokens instead of raw values, Motion for movement, UK English, no em dashes anywhere.
+5. Keep every existing rule: new fields optional (Dredda has its own database since 21 December 2026; see `CLAUDE.md`), `src/core` changed only to fix bugs, tokens instead of raw values, Motion for movement, UK English, no em dashes anywhere.
 6. Check each screen in `?preview` against its frame on all three sizes before moving on.
 
 ## Before you start

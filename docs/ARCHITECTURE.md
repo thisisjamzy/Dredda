@@ -26,8 +26,8 @@ Dreda's Firestore types, refs, budget, debt, funding, recurrence, notifications,
 Rules for `src/core/`:
 
 - It sits where entities sit. Features, widgets and screens may use it; it never imports them.
-- Do not restyle or rename it. Fix bugs in place and add a test.
-- Field names, types and IDs match Dreda's Firestore data exactly, so people moving across keep their data.
+- Do not restyle or rename it, except where `docs/build-kit/MONEY-BUILD-KIT.md` changes the money model. Fix bugs in place and add a test.
+- Dredda has its own database; data comes across from Dreda by CSV upload. Field names may change, in the direction of `Audit/Dreda money logic brief.pdf`, each change with a migration.
 
 ## Styling
 
