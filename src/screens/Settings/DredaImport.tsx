@@ -316,6 +316,16 @@ export function DredaImport() {
             </p>
           )}
 
+          {check.managed.map((m) => (
+            <p key={m.path} className={styles.note}>
+              <Info size={18} aria-hidden />
+              <span>
+                Dreda and Dredda each made their own {m.name} {m.path.startsWith('goals/') ? 'basket' : 'category'}, so they become one, with Dreda&apos;s details.
+                {m.items + m.entries > 0 ? ` What you already have in it stays: ${[m.items && plural(m.items, 'item'), m.entries && (m.entries === 1 ? '1 entry' : `${m.entries} entries`)].filter(Boolean).join(' and ')}.` : ''} Undo puts Dredda&apos;s back.
+              </span>
+            </p>
+          ))}
+
           {check.alongside && (
             <section aria-labelledby="dreda-alongside" className={styles.form}>
               <h3 id="dreda-alongside" className={styles.h3}>

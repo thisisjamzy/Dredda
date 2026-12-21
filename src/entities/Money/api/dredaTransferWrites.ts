@@ -10,6 +10,7 @@
 
 import { collection, doc, getDoc, getDocFromServer, getDocsFromServer, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type DocumentData, type DocumentReference, type Query } from 'firebase/firestore';
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
+import { recalcBucketTotals } from '@/src/core/shared/firestore/aggregation';
 import { addClaim, dropClaim } from '@/src/core/shared/refs/claims';
 import type { RefKind } from '@/src/core/shared/refs/format';
 import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
@@ -21,6 +22,7 @@ import {
   decodeValue,
   encodeValue,
   KNOWN_MIGRATIONS,
+  MANAGED,
   rebuildStatsFrom,
   REPLACED,
   TRANSFER_COLLECTIONS,
@@ -74,6 +76,8 @@ export interface ImportRecord {
   unaccountedBefore: { [k: string]: Encoded } | null;
   /** Dredda's own exchange rates, where Dreda's took their place (encoded). */
   ratesBefore: Record<string, { [k: string]: Encoded }>;
+  /** Dredda's own managed containers (Debt repayments), before Dreda's details went over them (encoded). */
+  managedBefore: Record<string, { [k: string]: Encoded }>;
 }
 
 export async function readImportRecord(uid: string): Promise<ImportRecord | null> {
@@ -135,7 +139,9 @@ export async function bringIn(uid: string, pkg: TransferPackage, plan: WritePlan
   const before = (path: string) => held.docs.find((d) => d.path === path)?.encoded ?? null;
   const settingsBefore = Object.fromEntries(plan.writes.filter((w) => w.collection === 'settings').map((w) => [w.path, before(w.path)]));
   const replacesUnaccounted = plan.writes.some((w) => w.path === 'accounts/unjustified') && Boolean(before('accounts/unjustified'));
-  const ratesBefore = Object.fromEntries(plan.writes.flatMap((w) => (REPLACED.has(w.collection) && before(w.path) ? [[w.path, before(w.path)!]] : [])));
+  const beforeOf = (of: (w: PlannedWrite) => boolean) => Object.fromEntries(plan.writes.flatMap((w) => (of(w) && before(w.path) ? [[w.path, before(w.path)!]] : [])));
+  const ratesBefore = beforeOf((w) => REPLACED.has(w.collection));
+  const managedBefore = beforeOf((w) => MANAGED.has(w.path));
   const record: ImportRecord & { startedAt: unknown; appVersion: string; timeZone: string } = {
     exportId: pkg.manifest.exportId,
     batchId,
@@ -147,6 +153,7 @@ export async function bringIn(uid: string, pkg: TransferPackage, plan: WritePlan
     settingsBefore,
     unaccountedBefore: replacesUnaccounted ? before('accounts/unjustified') : null,
     ratesBefore,
+    managedBefore,
     startedAt: serverTimestamp(),
     appVersion: pkg.manifest.appVersion,
     timeZone: pkg.manifest.timeZone,
@@ -177,6 +184,11 @@ export async function bringIn(uid: string, pkg: TransferPackage, plan: WritePlan
     for (const c of claims) dropClaim(c.path, c.ref);
     done += items.length;
     onProgress(done, total);
+  }
+  // Both apps' items sit in a merged basket: its figures count them all.
+  const mine = new Set(plan.writes.map((w) => w.path));
+  for (const path of Object.keys(managedBefore)) {
+    if (path.startsWith('goals/') && held.docs.some((d) => d.path.startsWith(`${path}/lineItems/`) && !mine.has(d.path))) await recalcBucketTotals(uid, path.split('/')[1]);
   }
 }
 
@@ -249,7 +261,9 @@ export async function undoImport(uid: string, record: ImportRecord, onProgress?:
         if (c === 'refs') claimed.push({ path: `users/${uid}/${String(d.data().path)}`, ref: d.id });
       });
   }
-  const added = await entriesOnImported(uid, batchId, paths);
+  // What Undo puts back is not gone: entries already on it are fine.
+  const putBack = new Set([...Object.keys(record.managedBefore ?? {}), ...(record.unaccountedBefore ? ['accounts/unjustified'] : [])]);
+  const added = await entriesOnImported(uid, batchId, paths.filter((p) => !putBack.has(p)));
   if (added > 0) throw new Error(`You have added ${added} ${added === 1 ? 'entry' : 'entries'} since the import that ${added === 1 ? 'uses' : 'use'} its wallets, categories, baskets or debts. Undo would leave ${added === 1 ? 'it' : 'them'} with no wallet. Delete ${added === 1 ? 'it' : 'them'} first, or keep the import.`);
 
   // Refs first, so a claim never points at a deleted record.
@@ -267,9 +281,9 @@ export async function undoImport(uid: string, record: ImportRecord, onProgress?:
   }
   for (const c of claimed) dropClaim(c.path, c.ref);
 
-  // A rate the daily update has written since is newer than both: it stays.
+  // A rate the daily update has written since is newer than both: it stays. A managed container is put back whole.
   const rates: [string, { [k: string]: Encoded }][] = [];
-  for (const [p, data] of Object.entries(record.ratesBefore ?? {})) if (!(await getDocFromServer(pathRef(uid, p))).exists()) rates.push([p, data]);
+  for (const [p, data] of Object.entries({ ...record.ratesBefore, ...record.managedBefore })) if (!(await getDocFromServer(pathRef(uid, p))).exists()) rates.push([p, data]);
 
   const back = writeBatch(db());
   for (const [p, data] of rates) back.set(pathRef(uid, p), decodeValue(data, firestoreMakers) as DocumentData);

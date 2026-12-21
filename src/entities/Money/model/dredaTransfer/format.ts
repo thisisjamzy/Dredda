@@ -57,6 +57,24 @@ export const NOT_WRITTEN = new Set(['budgetRules', 'budgetPlans']);
 /** Rates every account already has and the daily update writes again: the file's take their place, and Undo puts the ones before back. */
 export const REPLACED = new Set(['exchangeRates', 'rateHistory']);
 
+/**
+ * Containers both apps make themselves, under the same fixed ID (debtSchedule.ts,
+ * investmentWrites.ts): Dreda's details are merged over Dredda's, what Dredda
+ * keeps inside stays, and Undo puts Dredda's own back. The Unaccounted wallet
+ * holds money, so it has its own check.
+ */
+export const MANAGED = new Set(['categories/debt-repayments', 'goals/debt-repayments', 'categories/investments', 'categories/investment-returns']);
+
+/** A managed basket's figures, worked out from its items (recalcBucketTotals): never compared, as both apps' items count. */
+const BASKET_TOTALS = new Set(['totalAmount', 'lineItemCount', 'completedLineItemCount', 'amountCompleted', 'updatedAt']);
+
+/** The fields to compare on a record the import merges (undefined: all of them). */
+export function comparedFields(path: string, record: object): string[] | undefined {
+  if (path.startsWith('settings/')) return Object.keys(record);
+  if (MANAGED.has(path)) return Object.keys(record).filter((k) => !path.startsWith('goals/') || !BASKET_TOTALS.has(k));
+  return undefined;
+}
+
 /** The order the import writes in (the brief's list): settings first, refs last. */
 export const WRITE_ORDER = [
   'settings',

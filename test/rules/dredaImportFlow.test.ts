@@ -79,6 +79,39 @@ test('the golden package: brought in, proved, then undone to exactly what was th
   for (const m of months.docs) assert.deepEqual([m.data().totalIncome, m.data().totalExpense, m.data().transactionCount], [0, 0, 0], m.id);
 });
 
+test('Debt repayments, which both apps make under one ID, becomes one and comes apart again on Undo', async () => {
+  // Dredda's own, with an item and an entry in it.
+  const str = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, text(v)]));
+  await seed(`users/${UID}/categories/debt-repayments`, { ...str({ name: 'Debt repayments', transactionType: 'Expense', ref: 'CT-MINE22' }), archived: { booleanValue: false } });
+  await seed(`users/${UID}/goals/debt-repayments`, { ...str({ name: 'Debt repayments', type: 'Expense', managed: 'debt_repayments', ref: 'BK-MINE22', onlyDredda: 'kept' }), totalAmount: { integerValue: '700' }, lineItemCount: { integerValue: '1' } });
+  await seed(`users/${UID}/goals/debt-repayments/lineItems/debt_mine_1`, { ...str({ name: 'Mine', goalId: 'debt-repayments', categoryId: 'debt-repayments' }), amount: { integerValue: '700' } });
+  await seed(`users/${UID}/accounts/mine`, { ...str({ name: 'My own', currency: 'XAF' }), currentBalance: { integerValue: '-700' } });
+  await seed(`users/${UID}/transactions/paid`, { ...str({ direction: 'Outflow', type: 'Expense', accountId: 'mine', categoryId: 'debt-repayments', createdBy: UID }), amount: { integerValue: '700' }, date: { timestampValue: '2026-12-01T09:00:00Z' } });
+  const start = await holds();
+
+  const docs = decodeForFirestore(pkg).map((d) => ({ path: d.path, data: d.data }));
+  docs.push(
+    { path: 'categories/debt-repayments', data: { name: 'Debt repayments', transactionType: 'Expense', ref: 'CT-DREDA2', archived: false } },
+    { path: 'goals/debt-repayments', data: { name: 'Debt repayments', type: 'Expense', managed: 'debt_repayments', ref: 'BK-DREDA2', totalAmount: 25000, lineItemCount: 1 } },
+    { path: 'goals/debt-repayments/lineItems/debt_aunt_1', data: { name: 'Aunt', goalId: 'debt-repayments', categoryId: 'debt-repayments', amount: 25000 } },
+  );
+  const read = await readTransferPackage((await buildTransfer({ docs, exportId: 'managed', exportedAt: new Date('2026-12-21T12:00:00Z'), appVersion: 'test' })).zip);
+  assert.ok(read.ok);
+  const { check, proof } = await importIt(read.pkg, 'b1');
+  assert.deepEqual(check.managed, [
+    { path: 'categories/debt-repayments', name: 'Debt repayments', items: 1, entries: 1 },
+    { path: 'goals/debt-repayments', name: 'Debt repayments', items: 1, entries: 0 },
+  ]);
+  assert.deepEqual(proof.differences.filter((d) => d.group !== 'stats'), []);
+  const after = await readDreddaHolds(UID);
+  const basket = after.docs.find((d) => d.path === 'goals/debt-repayments')!.encoded;
+  assert.deepEqual([basket.ref, basket.onlyDredda, basket.totalAmount, basket.lineItemCount], ['BK-DREDA2', 'kept', 25700, 2]);
+  // Checking the same file again finds everything in place.
+  assert.deepEqual([checkImport(read.pkg, after, DEFAULTS).blockers, checkImport(read.pkg, after, DEFAULTS).managed], [[], []]);
+  await undoImport(UID, after.record!);
+  assert.deepEqual(await holds(), start);
+});
+
 test('Undo waits while an entry added since uses an imported wallet, and touches nothing', async () => {
   await importIt(pkg, 'b1');
   const { record } = await readDreddaHolds(UID);

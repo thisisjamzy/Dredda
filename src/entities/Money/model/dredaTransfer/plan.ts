@@ -9,7 +9,7 @@
 // Pure: the records are decoded by the caller (Timestamps made for Firestore).
 
 import type { TransferDoc } from './controls';
-import { NOT_WRITTEN, WRITE_ORDER } from './format';
+import { MANAGED, NOT_WRITTEN, WRITE_ORDER } from './format';
 import type { ImportCheck } from './checks';
 
 /** Collections whose rules ask for createdBy: it is set even when Dreda's record had none. */
@@ -19,7 +19,7 @@ export interface PlannedWrite {
   path: string;
   collection: string;
   data: Record<string, unknown>;
-  /** settings documents are merged, so Dredda's own fields on them stay. */
+  /** settings documents and managed containers are merged, so Dredda's own fields on them stay. */
   merge: boolean;
 }
 
@@ -57,7 +57,7 @@ export function planWrites(docs: TransferDoc[], check: Pick<ImportCheck, 'skip' 
     .map((d, i) => ({ d, i }))
     .filter(({ d }) => !skip.has(d.path) && !NOT_WRITTEN.has(d.collection))
     .sort((a, b) => rank(a.d.collection) - rank(b.d.collection) || a.i - b.i)
-    .map(({ d }): PlannedWrite => ({ path: d.path, collection: d.collection, data: importedData(d.collection, d.data, uid, batchId), merge: d.collection === 'settings' }));
+    .map(({ d }): PlannedWrite => ({ path: d.path, collection: d.collection, data: importedData(d.collection, d.data, uid, batchId), merge: d.collection === 'settings' || MANAGED.has(d.path) }));
   const counts = writes.reduce<Record<string, number>>((m, w) => ((m[w.collection] = (m[w.collection] ?? 0) + 1), m), {});
   return { writes, archive: check.archive.map((a) => ({ path: a.path })), counts };
 }

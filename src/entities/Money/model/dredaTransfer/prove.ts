@@ -13,7 +13,7 @@ import type { FirestoreAccount } from '@/src/core/shared/firestore/types';
 import { sameRecord } from './compare';
 import { transferControls, type TransferDoc } from './controls';
 import { decodeValue, type Encoded } from './encode';
-import { COLLECTION_LABEL, NOT_WRITTEN } from './format';
+import { COLLECTION_LABEL, comparedFields, NOT_WRITTEN } from './format';
 import { decodeStats, type PackageRow, type TransferManifest } from './package';
 import { compareStats, rebuildStatsFrom, type EncodedDoc } from './stats';
 
@@ -101,8 +101,7 @@ export function proveImport(args: { manifest: TransferManifest; rows: PackageRow
     if (seen.has(r.collection) || NOT_WRITTEN.has(r.collection)) continue;
     seen.add(r.collection);
     const back = afterByPath.get(r.path);
-    const keepOnly = r.collection === 'settings' ? Object.keys(r.encoded) : undefined;
-    const ok = Boolean(back) && sameRecord(r.encoded, back!.encoded, keepOnly);
+    const ok = Boolean(back) && sameRecord(r.encoded, back!.encoded, comparedFields(r.path, r.encoded));
     lines.push({ group: 'record', label: `${r.path} read back`, expected: 'as in the file', got: back ? (ok ? 'as in the file' : 'different') : 'missing', ok });
   }
 

@@ -9,7 +9,7 @@
 import { transferWarnings, type TransferDoc, type TransferWarning } from './controls';
 import type { Encoded } from './encode';
 import { sameRecord } from './compare';
-import { COLLECTION_LABEL, MONEY_RECORDS, NOT_WRITTEN, REPLACED } from './format';
+import { COLLECTION_LABEL, comparedFields, MANAGED, MONEY_RECORDS, NOT_WRITTEN, REPLACED } from './format';
 import { countsOf, type PackageRow, type TransferPackage } from './package';
 
 /** A document Dredda already holds, encoded the same way as a Record. */
@@ -75,6 +75,15 @@ export interface Older {
  */
 export const LEDGER_RULES = new Set(['transactions', 'transfers', 'debts', 'debts/repayments', 'goals/lineItems', 'refs']);
 
+/** A container both apps make under the same ID: Dreda's details go over Dredda's. */
+export interface Merged {
+  path: string;
+  name: string;
+  /** What Dredda already keeps in it, which stays. */
+  items: number;
+  entries: number;
+}
+
 export interface ImportCheck {
   /** Records per collection, as in the file. */
   counts: Record<string, number>;
@@ -96,6 +105,8 @@ export interface ImportCheck {
   mergeUnaccounted: boolean;
   /** Rates Dredda already has with other figures: the file's take their place (Undo puts them back). */
   replaced: string[];
+  /** Containers both apps make themselves (Debt repayments): merged, never a stop. */
+  managed: Merged[];
   /** Legacy collections Dredda does not read: counted and reported, not written. */
   notWritten: Record<string, number>;
 }
@@ -266,13 +277,22 @@ export function checkImport(pkg: TransferPackage, held: DreddaHolds, defaults: {
   // Records already in Dredda.
   const skip: string[] = [];
   const replaced: string[] = [];
+  const managed: Merged[] = [];
   let mergeUnaccounted = false;
   for (const r of rows) {
     const h = heldByPath.get(r.path);
     if (!h) continue;
-    // Settings are merged: Dredda's own fields on them stay, so only Dreda's fields are compared.
-    if (r.collection === 'settings') {
-      if (sameRecord(r.encoded, h.encoded, Object.keys(r.encoded))) skip.push(r.path);
+    // Settings and managed containers are merged: Dredda's own fields on them stay, so only Dreda's fields are compared.
+    const fields = comparedFields(r.path, r.encoded);
+    if (fields) {
+      if (sameRecord(r.encoded, h.encoded, fields)) skip.push(r.path);
+      else if (MANAGED.has(r.path))
+        managed.push({
+          path: r.path,
+          name: String(h.encoded.name ?? r.encoded.name ?? r.id),
+          items: heldList('goals/lineItems').filter((i) => !inFile.has(i.path) && (r.collection === 'goals' ? i.parentId === r.id : i.encoded.categoryId === r.id)).length,
+          entries: heldList('transactions').filter((t) => !inFile.has(t.path) && (r.collection === 'goals' ? (t.encoded.bucketItem as { bucketId?: unknown } | null | undefined)?.bucketId === r.id : t.encoded.categoryId === r.id)).length,
+        });
       continue;
     }
     if (sameRecord(r.encoded, h.encoded)) {
@@ -322,7 +342,7 @@ export function checkImport(pkg: TransferPackage, held: DreddaHolds, defaults: {
   }
 
   const notWritten = Object.fromEntries([...NOT_WRITTEN].filter((c) => counts[c]).map((c) => [c, counts[c]]));
-  return { counts, warnings: m.warnings.map((w) => ({ ...w, words: warningWords(w) })), blockers, older, skip, alongside, doubles, archive, fresh, mergeUnaccounted, replaced, notWritten };
+  return { counts, warnings: m.warnings.map((w) => ({ ...w, words: warningWords(w) })), blockers, older, skip, alongside, doubles, archive, fresh, mergeUnaccounted, replaced, managed, notWritten };
 }
 
 /** "8 transactions" with the Check step's label. */
