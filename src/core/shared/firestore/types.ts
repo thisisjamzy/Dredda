@@ -1038,7 +1038,10 @@ export type DebtPaidFrom =
   | { kind: 'account'; accountId: string }
   | { kind: 'anyIncome' }
   | { kind: 'incomeLine'; itemId: string; bucketId: string }
-  | { kind: 'savings'; accountId: string | null };
+  | { kind: 'savings'; accountId: string | null }
+  // Legacy, from Dreda: paid from another loan. Dredda no longer offers it;
+  // records brought in from Dreda keep it, shown read only.
+  | { kind: 'loan'; debtId: string };
 
 export interface FirestoreDebtRecurringPlan {
   amount: number;

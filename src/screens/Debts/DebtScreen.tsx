@@ -232,7 +232,8 @@ export function DebtScreen({ id }: { id: string }) {
               <ul>
                 {coming.map((e, i) => {
                   const wallet = e.walletId ? walletName(e.walletId) : '';
-                  const bits = [shortDay(e.date).slice(4), wallet && e.interest <= 0.5 && `${fromWord} ${wallet}`, e.interest > 0.5 && `${amount(e.interest)} interest`].filter(Boolean).join(', ');
+                  const source = e.fromLoan ? 'Paid from another loan' : wallet && `${fromWord} ${wallet}`;
+                  const bits = [shortDay(e.date).slice(4), source && e.interest <= 0.5 && source, e.interest > 0.5 && `${amount(e.interest)} interest`].filter(Boolean).join(', ');
                   const canChange = i === 0 || e.scheduledId;
                   return (
                     <li key={e.key} className={styles.anchorRow}>

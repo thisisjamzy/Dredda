@@ -25,6 +25,8 @@ export interface DebtRepayment {
 export interface DebtScheduled extends ScheduledLike {
   walletId: string | null;
   note: string;
+  /** Dreda's legacy "paid from another loan": shown read only. */
+  fromLoan?: boolean;
 }
 
 /** One stored debt, in the currency amounts are shown in. */
@@ -45,6 +47,8 @@ export interface DebtSource {
   terms: InterestTerms | null;
   plan: PlanLike | null;
   planWalletId: string | null;
+  /** The plan is paid from another loan (Dreda's legacy source). */
+  planFromLoan?: boolean;
   scheduled: DebtScheduled[];
   notes: string;
   repayments: DebtRepayment[];
@@ -59,6 +63,8 @@ export interface DebtDue {
   amount: number;
   interest: number;
   walletId: string | null;
+  /** Dreda's legacy "paid from another loan". */
+  fromLoan?: boolean;
   overdue: boolean;
   scheduledId: string | null;
 }
@@ -133,6 +139,7 @@ export function debtView(d: DebtSource, now: Date): DebtView {
         amount: e.amount,
         interest: e.toInterest,
         walletId: (one ? one.walletId : d.planWalletId) ?? d.walletId,
+        fromLoan: Boolean(one ? one.fromLoan : d.planFromLoan),
         overdue: dayStart(e.date) < dayStart(now),
         scheduledId: e.scheduledId,
       };
