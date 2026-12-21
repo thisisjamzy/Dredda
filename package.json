@@ -10,6 +10,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --tsconfig tsconfig.json --test test/*.test.ts",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-dredda \"tsx --tsconfig tsconfig.json --test --test-force-exit test/rules/*.test.ts\"",
     "seed:demo": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/seedDemo.ts"
   },
   "dependencies": {
