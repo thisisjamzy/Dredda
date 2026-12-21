@@ -1,6 +1,6 @@
-import { Bell, Check, Download, Heart, Lock, LogOut, ShoppingBasket, SlidersHorizontal, Tag, Upload, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, Check, Download, Heart, Lock, LogOut, MessageSquare, ShoppingBasket, SlidersHorizontal, Tag, Upload, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 
-export type SettingsSection = 'profile' | 'preferences' | 'notifications' | 'categories' | 'reconcile' | 'checks' | 'archived' | 'import' | 'export' | 'security' | 'unaccounted' | 'checkin';
+export type SettingsSection = 'profile' | 'preferences' | 'notifications' | 'categories' | 'reconcile' | 'checks' | 'archived' | 'import' | 'export' | 'security' | 'unaccounted' | 'checkin' | 'request' | 'requests';
 
 export interface SectionInfo {
   id: SettingsSection;
@@ -24,19 +24,23 @@ export const SECTIONS: SectionInfo[] = [
   s('import', 'Import data', '/settings/import', Upload, 'Bring in entries from a spreadsheet.'),
   s('export', 'Export data', '/settings/export', Download, 'Download your records to keep, to share with an accountant, or to import again.'),
   s('checkin', 'Money check-in', '/check-in', Heart, 'Eight questions on how you feel about money, and what has changed since you started.'),
+  s('request', 'Request a feature', '/settings/feature-request', MessageSquare, 'Tell us what you wish Dredda could do. We read every request.'),
   s('security', 'Security', '/settings/security', Lock, 'Your PIN and how you sign in.'),
 ];
 
 /** Pages inside a section: they keep its place in the list. */
-const INSIDE: SectionInfo[] = [s('unaccounted', 'Unaccounted money', '/settings/unaccounted', Wallet, 'What went in or out without a record, from every time you reconciled.')];
-export const PARENT: Partial<Record<SettingsSection, SettingsSection>> = { unaccounted: 'checks' };
+const INSIDE: SectionInfo[] = [
+  s('unaccounted', 'Unaccounted money', '/settings/unaccounted', Wallet, 'What went in or out without a record, from every time you reconciled.'),
+  s('requests', 'Your requests', '/settings/feature-requests', MessageSquare, 'What you asked for, and where it is now.'),
+];
+export const PARENT: Partial<Record<SettingsSection, SettingsSection>> = { unaccounted: 'checks', requests: 'request' };
 
 export const sectionOf = (id: SettingsSection) => [...SECTIONS, ...INSIDE].find((x) => x.id === id)!;
 
 /** The phone's list, in its groups. */
 export const PHONE_GROUPS: { label: string; ids: SettingsSection[] }[] = [
   { label: 'Your money', ids: ['preferences', 'notifications', 'categories'] },
-  { label: 'Your data', ids: ['reconcile', 'checks', 'archived', 'import', 'export', 'checkin'] },
+  { label: 'Your data', ids: ['reconcile', 'checks', 'archived', 'import', 'export', 'checkin', 'request'] },
   { label: 'Account', ids: ['security'] },
 ];
 

@@ -341,3 +341,10 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - Since you started (`/check-in/since`) compares the latest done check-in with the start for questions 1, 2, 3 and 5, Then and Now bars, an arrow when it got better (for question 3, lower is better).
 - Settings, Money check-in opens `/check-in`: the due one (even if put off), or the last results when none is due.
 - Tests: `test/checkInSchedule.test.ts`.
+
+## D3. Request a feature
+
+- Settings now lists Money check-in and Request a feature (Currency comes with D4). Request a feature (`/settings/feature-request`): Name it, How you wish it would work, How you do it today, Where in Dredda? (optional: Transactions, Debts, Baskets, Wallets, Somewhere new; tap again to clear), "You can email me about this request" (ticked to start). Send request opens Your requests (`/settings/feature-requests`) with "Thanks. We got your request."
+- Data: `users/{uid}/featureRequests/{id}` `{ title, wish, today, area, mayContact, status: 'received', createdAt }`, trimmed and within their lengths (`requestInput`). Only the team changes `status` (planned, built), through the Admin SDK; the rules (Part E) refuse a client update that changes it.
+- In `?preview` two sample requests show, and one sent is kept for the visit only.
+- Tests: `test/featureRequest.test.ts`.
