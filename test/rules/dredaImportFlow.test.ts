@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { initializeApp } from 'firebase/app';
-import { connectFirestoreEmulator, Timestamp } from 'firebase/firestore';
+import { collection, connectFirestoreEmulator, getDocs, Timestamp } from 'firebase/firestore';
 import { getFirebaseFirestore } from '../../src/core/shared/config/firebaseClient';
-import { bringIn, decodeForFirestore, finishImport, keepImport, readDreddaHolds, rebuildStats, undoImport } from '../../src/entities/Money/api/dredaTransferWrites';
+import { bringIn, decodeForFirestore, finishImport, fullBackup, keepImport, readDreddaHolds, rebuildStats, undoImport } from '../../src/entities/Money/api/dredaTransferWrites';
 import { buildTransfer, checkImport, planWrites, proveImport, readTransferPackage, type TransferPackage } from '../../src/entities/Money/model/dredaTransfer';
 
 const PROJECT = 'demo-dredda-flow';
@@ -71,6 +71,31 @@ test('the golden package: brought in, proved, then undone to exactly what was th
   assert.equal(record?.undoable, true);
   await undoImport(UID, record!);
   assert.deepEqual(await holds(), start);
+  // The month figures of Dreda's months go back to 0 too.
+  const months = await getDocs(collection(getFirebaseFirestore(), 'users', UID, 'statsMonthly'));
+  assert.ok(months.size > 0);
+  for (const m of months.docs) assert.deepEqual([m.data().totalIncome, m.data().totalExpense, m.data().transactionCount], [0, 0, 0], m.id);
+});
+
+test('Undo waits while an entry added since uses an imported wallet, and touches nothing', async () => {
+  await importIt(pkg, 'b1');
+  const { record } = await readDreddaHolds(UID);
+  const before = await holds();
+  await seed(`users/${UID}/transactions/mine`, { amount: { integerValue: '500' }, direction: text('Outflow'), accountId: text('momo'), createdBy: text(UID) });
+  await assert.rejects(undoImport(UID, record!), /You have added 1 entry since the import/);
+  assert.deepEqual((await holds()).filter(([path]) => path !== 'transactions/mine'), before);
+});
+
+test('a Full backup leaves out the import record, so it can be brought in again', async () => {
+  await importIt(pkg, 'b1');
+  await keepImport(UID);
+  const read = await readTransferPackage((await fullBackup(UID, 'test')).zip);
+  assert.ok(read.ok);
+  assert.ok(!read.pkg.rows.some((r) => r.path.startsWith('migrations/00-dreda-import')));
+  // On the same account every record is already there.
+  const check = checkImport(read.pkg, await readDreddaHolds(UID), DEFAULTS);
+  assert.deepEqual(check.blockers, []);
+  assert.equal(check.skip.length, read.pkg.rows.length);
 });
 
 test('Keep this import: Undo is refused afterwards, and the records stay', async () => {

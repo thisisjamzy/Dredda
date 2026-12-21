@@ -104,7 +104,8 @@ export async function readMoneyDocs(uid: string, withStats = false): Promise<{ p
 
 /** Full backup: every Dredda money collection, in the same zip format as Dreda's Move to Dredda. */
 export async function fullBackup(uid: string, appVersion: string) {
-  const docs = await readMoneyDocs(uid, true);
+  // The import records are about Undo on this account, not money: a backup brought in later must not write over the running import's own.
+  const docs = (await readMoneyDocs(uid, true)).filter((d) => !d.path.startsWith(`migrations/${IMPORT_RECORD_ID}`));
   return buildTransfer({ docs, exportId: crypto.randomUUID(), exportedAt: new Date(), appVersion, fallbackTimeZone: DEFAULT_TIME_ZONE, dredda: true });
 }
 
@@ -177,12 +178,15 @@ export async function bringIn(uid: string, pkg: TransferPackage, plan: WritePlan
 /**
  * stats/home and statsMonthly worked out again from the whole ledger, with
  * aggregation.ts's maths, and written over the stored ones.
+ * A stored month with no entries left (its entries went with an Undo) goes back to 0.
  * statsBudgetProgress is legacy (the rules refuse writes): it is compared, not written.
  */
 export async function rebuildStats(uid: string, timeZone?: string): Promise<void> {
   const held = await readDreddaHolds(uid);
   const zone = timeZone ?? held.timeZone ?? DEFAULT_TIME_ZONE;
   const s = rebuildStatsFrom(held.docs, zone, new Date());
+  const stored = await getDocsFromServer(query(colRef(uid, 'statsMonthly')));
+  for (const d of stored.docs) s.monthly[d.id] ??= { totalIncome: 0, totalExpense: 0, transactionCount: 0, perCategorySpend: {}, perCategoryCount: {} };
   const batch = writeBatch(db());
   batch.set(pathRef(uid, 'stats/home'), { ...s.home, lastUpdated: serverTimestamp() }, { merge: true });
   for (const [month, m] of Object.entries(s.monthly)) batch.set(pathRef(uid, `statsMonthly/${month}`), { ...m, lastUpdated: serverTimestamp() });
@@ -205,6 +209,22 @@ export async function keepImport(uid: string): Promise<void> {
   await updateDoc(recordRef(uid), { undoable: false, keptAt: serverTimestamp() });
 }
 
+/** Entries added since the import that use something it brought in: Undo would leave them pointing at nothing. */
+async function entriesOnImported(uid: string, batchId: string, paths: string[]): Promise<number> {
+  const gone = new Set(paths);
+  const uses = (d: DocumentData) =>
+    [
+      ['accounts', d.accountId],
+      ['accounts', d.fromAccountId],
+      ['accounts', d.toAccountId],
+      ['categories', d.categoryId],
+      ['debts', d.linkedDebtId],
+      ['goals', d.bucketItem?.bucketId],
+    ].some(([c, id]) => typeof id === 'string' && gone.has(`${c}/${id}`));
+  const lists = await Promise.all(['transactions', 'transfers'].map((c) => getDocsFromServer(query(colRef(uid, c)))));
+  return lists.flatMap((l) => l.docs).filter((d) => d.data().dredaImport !== batchId && uses(d.data())).length;
+}
+
 /** Every document of the batch, deepest first, then what it archived or replaced put back. */
 export async function undoImport(uid: string, record: ImportRecord, onProgress?: (done: number) => void): Promise<void> {
   if (!record.undoable) throw new Error('This import was kept, so it can no longer be undone.');
@@ -224,6 +244,9 @@ export async function undoImport(uid: string, record: ImportRecord, onProgress?:
         if (c === 'refs') claimed.push({ path: `users/${uid}/${String(d.data().path)}`, ref: d.id });
       });
   }
+  const added = await entriesOnImported(uid, batchId, paths);
+  if (added > 0) throw new Error(`You have added ${added} ${added === 1 ? 'entry' : 'entries'} since the import that ${added === 1 ? 'uses' : 'use'} its wallets, categories, baskets or debts. Undo would leave ${added === 1 ? 'it' : 'them'} with no wallet. Delete ${added === 1 ? 'it' : 'them'} first, or keep the import.`);
+
   // Refs first, so a claim never points at a deleted record.
   const refs = paths.filter((p) => p.startsWith('refs/'));
   const rest = paths.filter((p) => !p.startsWith('refs/'));
