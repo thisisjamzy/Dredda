@@ -149,7 +149,6 @@ export function Footer() {
           </div>
         </div>
         <div className={styles.footerFoot}>
-          <p className="text-caption">{footer.note}</p>
           <p className={`text-caption ${styles.footerSoft}`}>{footer.copyright}</p>
         </div>
       </div>

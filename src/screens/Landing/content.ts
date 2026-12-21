@@ -171,6 +171,5 @@ export const footer = {
     { title: 'Company', links: [{ label: 'About', href: '/about' }, { label: 'Careers', href: '/careers' }] },
     { title: 'Legal', links: [{ label: 'Privacy', href: '/privacy' }, { label: 'Terms', href: '/terms' }] },
   ],
-  note: 'Dredda is a money planner, not a bank. Your money stays with your bank, your mobile money provider or in your cash bag.',
   copyright: '© 2026 Dredda',
 };
