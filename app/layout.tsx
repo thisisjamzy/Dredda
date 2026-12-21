@@ -3,10 +3,16 @@ import type { ReactNode } from 'react';
 import { Providers, inter, sora } from '@/src/app';
 import '@/src/styles/index.css';
 
+// Shared links need full image addresses: set NEXT_PUBLIC_SITE_URL to the live address.
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://dredda.app';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: { default: 'Dredda', template: '%s · Dredda' },
   description: 'Know where your money goes, and plan where it should go next.',
   applicationName: 'Dredda',
+  openGraph: { type: 'website', siteName: 'Dredda', locale: 'en_GB' },
+  twitter: { card: 'summary_large_image' },
   appleWebApp: { capable: true, title: 'Dredda', statusBarStyle: 'default' },
   icons: {
     icon: [
