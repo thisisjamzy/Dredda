@@ -23,7 +23,7 @@ export function ClosePaymentDialog({ onClose, payment: p, onDone }: { onClose: (
     <Dialog open onClose={onClose} title="Close for this month?" phone="page">
       <div className={styles.body}>
         <p className={styles.lead}>
-          {p.name}, due {shortDay(p.date!)}
+          {p.name}, due {(p.date ? shortDay(p.date) : 'this month')}
         </p>
         <Sums
           lines={[

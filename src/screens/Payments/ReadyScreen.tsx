@@ -190,11 +190,11 @@ export function ReadyScreen() {
                     {paid ? (
                       <Check size={20} aria-label="Paid" className={styles.red} />
                     ) : (
-                      <Checkbox checked={on} label={`Pay ${p.name}, ${shortDay(p.date!)}`} onChange={(next) => !busy && setLeft((l) => (next ? l.filter((k) => k !== p.key) : [...l, p.key]))} />
+                      <Checkbox checked={on} label={`Pay ${p.name}, ${(p.date ? shortDay(p.date) : 'this month')}`} onChange={(next) => !busy && setLeft((l) => (next ? l.filter((k) => k !== p.key) : [...l, p.key]))} />
                     )}
                     <span className={styles.readyText}>
                       <span className={styles.strong}>{p.name}</span>
-                      {p.overdue && !paid ? <Note>Overdue since {shortDay(p.date!)}</Note> : <span className={styles.muted}>Due {shortDay(p.date!)}</span>}
+                      {p.overdue && !paid ? <Note>Overdue since {(p.date ? shortDay(p.date) : 'this month')}</Note> : <span className={styles.muted}>Due {(p.date ? shortDay(p.date) : 'this month')}</span>}
                     </span>
                     {paid ? <span className={`${styles.muted} ${styles.readyWallet}`}>{walletName(r.walletId)}</span> : <span className={styles.readyWallet}><WalletChoice row={r} wallets={wallets} name={walletName(r.walletId)} onChoose={choose(p.key)} disabled={busy} /></span>}
                     <span className={styles.amount}>{amount(p.amount)}</span>

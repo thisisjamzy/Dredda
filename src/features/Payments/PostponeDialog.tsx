@@ -27,7 +27,7 @@ export function PostponeDialog({ onClose, payment: p, now, onDone }: { onClose: 
     <Dialog open onClose={onClose} title="Postpone" phone="page">
       <div className={styles.body}>
         <p className={styles.lead}>
-          {p.name}, due {shortDay(p.date!)}
+          {p.name}, due {(p.date ? shortDay(p.date) : 'this month')}
         </p>
         <MonthCalendar
           year={shown.getFullYear()}

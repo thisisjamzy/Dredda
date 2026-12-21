@@ -127,7 +127,7 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
       )}
 
       <div className={styles.actions}>
-        <ButtonLink variant="outline" href={`/new?edit=${encodeURIComponent(row.id)}${row.record === 'transfer' ? '&kind=transfer' : ''}`}>
+        <ButtonLink variant="outline" href={`/edit/${encodeURIComponent(row.id)}${row.record === 'transfer' ? '?kind=transfer' : ''}`}>
           <Pencil size={18} aria-hidden />
           Edit
         </ButtonLink>

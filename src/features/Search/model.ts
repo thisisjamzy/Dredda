@@ -148,7 +148,7 @@ export function searchHits(text: string, s: SearchSource): HitGroup[] {
           const q = new URLSearchParams({ type: NEW[i.plan.flow]!, basket: i.plan.id, item: i.itemId });
           return { key: `new-${i.plan.id}-${i.itemId}`, icon: 'new', title: `New ${NEW[i.plan.flow]} for ${i.name}`, href: `/new?${q}` };
         }),
-        ...unpaid.slice(0, 2).map((p): Hit => ({ key: `pay-${p.key}`, icon: 'pay', title: `Pay ${p.name}, due ${shortDay(p.date!)}`, end: marked(p.amount), href: payLink(p) })),
+        ...unpaid.slice(0, 2).map((p): Hit => ({ key: `pay-${p.key}`, icon: 'pay', title: `Pay ${p.name}, due ${(p.date ? shortDay(p.date) : 'this month')}`, end: marked(p.amount), href: payLink(p) })),
       ],
     },
   ];

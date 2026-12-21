@@ -1,1 +1,1 @@
-export { NewEntryScreen } from './NewEntryScreen';
+export { NewEntryScreen, EditEntryScreen } from './NewEntryScreen';

@@ -68,7 +68,7 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - Rows are named as Dreda names them: the basket item, else the category, else the description.
 - New to Dredda and tested (`test/moneyLedger.test.ts`): the list rows, day totals, figures, one item's history and what a delete changes (`src/entities/Money/model/ledger.ts`).
 - The Basket filter has a "Not in a basket" choice (value `none`, as in Analytics): expenses with no basket. Income and transfers never match it. It can be ticked with named baskets.
-- Not built yet: filter groups (and/or), editing an entry (`/new?edit=`) and making a basket item from an entry (`/baskets?newItem=1`).
+- Not built yet: filter groups (and/or) and making a basket item from an entry (`/baskets?newItem=1`).
 
 ## Wallets (20 December 2026)
 
@@ -251,7 +251,7 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 
 ## Edit entry
 
-- Edit on an entry opens the New entry form at `/new?edit={id}` (`&kind=transfer` for a transfer), titled Edit entry, filled from the saved doc (`readEntry`, `draftOfStored`). There is no design frame for it, so it is the New entry form with Save changes.
+- Edit on an entry opens the New entry form at `/edit/{id}` (`?kind=transfer` for a transfer), titled Edit entry, filled from the saved doc (`readEntry`, `draftOfStored`). There is no design frame for it, so it is the New entry form with Save changes.
 - Saving uses Dreda's own edits: `updateTransactionWithAggregation` (takes back the old wallet, month, category and basket link, applies the new) and `updateTransferWithAggregation`. The time follows Dreda's `editedTransactionTime`: changing only the day keeps the stored clock time.
 - A transaction can switch between expense and income, a transfer between transfer and savings. Borrowed money, investments and Debt are not offered.
 - Entries tied to a debt, an investment or a balance check are not edited here: the page says where they are changed and links there (`editElsewhere`).

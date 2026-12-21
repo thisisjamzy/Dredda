@@ -15,11 +15,15 @@ import styles from './NewEntry.module.css';
 export function NewEntryScreen() {
   const preview = usePreview();
   // The page waits for preview to be known, so the form starts on the right day.
-  const params = useSearchParams();
-  const editId = params.get('edit');
   if (preview === null) return <div className={styles.page} />;
-  if (editId) return <EditEntry id={editId} record={params.get('kind') === 'transfer' ? 'transfer' : 'transaction'} preview={preview} />;
   return <NewEntry preview={preview} />;
+}
+
+/** Edit entry (/edit/{id}, ?kind=transfer for a transfer): its own address, so the menu does not show Add entry as open. */
+export function EditEntryScreen({ id, record }: { id: string; record: StoredEntry['record'] }) {
+  const preview = usePreview();
+  if (preview === null) return <div className={styles.page} />;
+  return <EditEntry id={id} record={record} preview={preview} />;
 }
 
 /** Edit entry: the same form, filled from the saved entry, saved over it. */
