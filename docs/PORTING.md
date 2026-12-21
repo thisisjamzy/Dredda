@@ -67,6 +67,7 @@ These read Dreda's own screen files to check behaviour. Dredda's screens are new
 - Delete is Dreda's hard delete: it cannot be undone. The design's "You can undo this for 30 days" is not used.
 - Rows are named as Dreda names them: the basket item, else the category, else the description.
 - New to Dredda and tested (`test/moneyLedger.test.ts`): the list rows, day totals, figures, one item's history and what a delete changes (`src/entities/Money/model/ledger.ts`).
+- The Basket filter has a "Not in a basket" choice (value `none`, as in Analytics): expenses with no basket. Income and transfers never match it. It can be ticked with named baskets.
 - Not built yet: filter groups (and/or), editing an entry (`/new?edit=`) and making a basket item from an entry (`/baskets?newItem=1`).
 
 ## Wallets (20 December 2026)

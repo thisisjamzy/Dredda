@@ -124,3 +124,13 @@ test('date choices and their labels', () => {
   assert.equal(new Date(window.from).getDate(), 15);
   assert.equal(dateWindow(LEDGER_DEFAULTS, now), null);
 });
+
+test('basket filter: "Not in a basket" finds expenses with no basket, never income or transfers', () => {
+  const fields = ledgerFields(SAMPLE_LOOKUPS);
+  const rows = sampleLedger();
+  const none = applyQuery(rows, { ...LEDGER_DEFAULTS, filters: [{ id: 'a', kind: 'rule', field: 'bucket', op: 'any_of', value: ['none'] }] }, fields, now);
+  assert.ok(none.length > 0);
+  assert.ok(none.every((r) => r.kind === 'expense' && !r.bucketId));
+  const unplanned = rows.filter((r) => r.kind === 'expense' && !r.bucketId);
+  assert.equal(none.length, unplanned.length);
+});

@@ -18,11 +18,21 @@ const TYPE_OF = { income: 'income', expense: 'expense', savings: 'savings', tran
 
 const byName = <X extends { name: string }>(list: X[]) => [...list].sort((a, b) => a.name.localeCompare(b.name));
 
+/** The Basket filter's choice for an expense in no basket (Analytics uses the same word). */
+export const NO_BASKET = 'none';
+
 /** In the order the design's Add filter menu lists them. */
 export function ledgerFields({ wallets, baskets, items, categories }: LedgerLookups): FieldDef<LedgerRow>[] {
   return [
     { id: 'method', label: 'Wallet', type: 'select', get: (r) => r.walletIds[0] ?? null, options: wallets.map((w) => ({ value: w.id, label: w.name })) },
-    { id: 'bucket', label: 'Basket', type: 'select', get: (r) => r.bucketId, options: byName(baskets).map((b) => ({ value: b.id, label: b.name })) },
+    // An expense with no basket answers "Not in a basket", as its row says; income and transfers never have one.
+    {
+      id: 'bucket',
+      label: 'Basket',
+      type: 'select',
+      get: (r) => r.bucketId ?? (r.kind === 'expense' ? NO_BASKET : null),
+      options: [...byName(baskets).map((b) => ({ value: b.id, label: b.name })), { value: NO_BASKET, label: 'Not in a basket' }],
+    },
     { id: 'item', label: 'Basket item', type: 'select', get: (r) => r.itemId, options: byName(items).map((i) => ({ value: i.id, label: i.name })) },
     { id: 'category', label: 'Category', type: 'select', get: (r) => r.categoryId, options: byName(categories).map((c) => ({ value: c.id, label: c.name })) },
     {
