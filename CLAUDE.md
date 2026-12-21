@@ -11,7 +11,7 @@ Dredda is a personal finance app that is planned to become a fully digital, mobi
 
 ## Rules that always apply
 
-- **Dredda's own data.** Dredda has its own database, separate from Dreda's. People bring their data across by CSV upload (Settings, Import data), never by sharing a database, so the layout under `users/{uid}/...` may change. Change it in the direction of the money logic brief, one phase at a time, with a migration that records what it changed. Keep Dreda's maths where the brief says keep (month figures, debt interest, coverage), fix it in place, and keep its tests passing until the brief retires that code.
+- **Dredda's own data.** Dredda has its own database, separate from Dreda's. People bring their data across by upload (Settings, Import data: a statement CSV, or the zip from Dreda's Move to Dredda), never by sharing a database, so the layout under `users/{uid}/...` may change. Change it in the direction of the money logic brief, one phase at a time, with a migration that records what it changed. Keep Dreda's maths where the brief says keep (month figures, debt interest, coverage), fix it in place, and keep its tests passing until the brief retires that code.
 - **Import and export match.** Every kind of record the export writes, the import reads back. When an entry's shape changes, change both and their tests together.
 - **Finance only.** Leave out everything about time, tasks, projects, areas, calendars and scheduling.
 - **Brand.** Black `#000000`, red `#E9041E`, white; Sora SemiBold for headings and amounts, Inter for the rest. Red never means an error. Full tokens are in the handover and the design file's variables.

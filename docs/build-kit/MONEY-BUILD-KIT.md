@@ -15,12 +15,13 @@ Every product decision is made in section 2. Do not stop to ask. Where something
 5. Every change to stored data is a **migration**: a script in `scripts/migrations/` named `NN-what.ts` (for example `03-entry-status.ts`). It records itself in `users/{uid}/migrations/{name}` with the date and the counts it changed, does nothing when run a second time, and has a test for its pure part. Run it against the test-drive account (`npm run seed:demo`) before committing.
 6. After each group from M3 onwards, run the balance audit (`src/core/shared/firestore/auditReport.ts`) on the test-drive account. Every wallet must agree before the next group starts.
 7. Keep every standing rule: UK English, no em dashes anywhere, tokens instead of raw values, Motion for movement, one main heading per page.
+8. **Every migration joins the upgrade chain.** Dreda's data comes in through Settings, Import data, Your Dreda data (`src/entities/Money/model/dredaTransfer/`), in Dreda's shape as it was exported. A new migration must also upgrade records brought in that way: add its ID and version to `KNOWN_MIGRATIONS` in `dredaTransfer/checks.ts`, make it run on imported records, and add a test that imports the golden package (`test/fixtures/dreda-transfer-v1/`), runs the migration and checks the proof still says everything matches. A shape change that the import or the Full backup does not follow is not finished.
 
 ### Before you start
 
 - **Commit the open work.** The folder holds uncommitted changes to `CLAUDE.md`, `docs/ARCHITECTURE.md` and the CSV import (transfers on import). Commit them on the current build branch first, with the message `CSV import reads transfers; Dredda has its own data`.
 - **Delete** the empty file `.claude-write-test` in the folder root.
-- **No compatibility with Dreda's database.** Dredda has its own database (`dredda-2bcb5`). Data comes across from Dreda by CSV upload only. Field names may change; each change has a migration.
+- **No compatibility with Dreda's database.** Dredda has its own database (`dredda-2bcb5`). Data comes across from Dreda by upload only (Settings, Import data: Your Dreda data). Field names may change; each change has a migration.
 - **Firebase plan.** Stay on Spark. The browser does the calculation when the user commits, inside a Firestore transaction, and the rules protect the ledger. Route handlers under `app/api/` with `firebase-admin` are used only where named (invite codes).
 
 ---

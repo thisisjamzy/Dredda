@@ -371,3 +371,53 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - Added to `firestore.rules`, owner only like the other blocks: `settings/onboarding` (read, write; `settings/{docId}` already allowed it), `checkins/{id}` (read, create; update only while `assignedBy` and `kind` stay as they were; no delete), `featureRequests/{id}` (read; create only as `received`; update only with `status` unchanged; no delete), `exchanges/{id}` and `rateHistory/{day}` (read, write). Top level: `emailCodes/{uid}` with no client access.
 - The em dashes in the comments that came from Dreda are now commas.
 - Deployed with `firebase deploy --only firestore` to `dredda-2bcb5` on 21 December 2026, after checking the project.
+
+## Bring your Dreda data (21 December 2026)
+
+Settings, Import data now asks what to import: **A bank or mobile money statement (CSV)** (the import as it was) or **Your Dreda data**, the zip Dreda's Settings, Export data, Move to Dredda makes (format `dreda-transfer` v1, `reference/dreda/DREDA-TRANSFER-FORMAT.md`). Four steps on the `StepBar`: File, Check, Bring in, Done.
+
+- **Code.** Pure: `src/entities/Money/model/dredaTransfer/` (`format`, `encode` and `csv` ported from Dreda as they are, `zipRead`, `package`, `controls` from Dreda's `manifest.ts`, `checks`, `plan`, `stats`, `prove`, `compare`, `build` from Dreda's `build.ts`). Firestore: `src/entities/Money/api/dredaTransferWrites.ts`. Screens: `src/screens/Settings/ImportData.tsx`, `DredaImport.tsx`; Full backup in `ExportSection.tsx`. Tests: `test/dredaTransfer.test.ts` (golden package), `test/rules/dredaImportRules.test.ts` (emulator, `npm run test:rules`).
+- **File.** The zip is read through its central directory (stored and deflate, through `DecompressionStream('deflate-raw')`). Format, version, the file list, every header, count, path and SHA-256 are checked; a changed file stops with "This file was changed after Dreda made it. Export it again from Dreda and use that file as it is." Zip bytes are never compared.
+- **Check.** Counts per collection, Dreda's warnings in words (unknown kinds show kind, path, field and detail), records in an older shape, the starter wallets and categories that will be archived, and what stops the import: a time zone or currency that differs while Dredda's account is in use, ledger records the rules refuse, missing links, an ID already used for a different record, a migration ID already used for a different fix, an earlier import that can still be undone. If Dredda already has records, "Bring them in alongside" must be ticked, with possible doubles (same day, amount and wallet) listed. Records already there and the same are skipped, so a second run writes nothing.
+- **Bring in.** In the format's write order, in batches of at most 400, with progress. Refs are claimed through `claims.ts` around each refs batch. Stats (`stats/home`, `statsMonthly`) are rebuilt from the records, then everything is read back and proved.
+- **Done.** "Everything matches", or each difference (Dreda's figure and Dredda's). The report downloads as CSV. Undo, or Keep this import (with differences, only after ticking that they were read). The run is recorded in `users/{uid}/migrations/00-dreda-import`; an earlier record moves to `00-dreda-import-<batchId>`.
+
+### Every field the import changes, and why
+
+| Field | Where | Why |
+| --- | --- | --- |
+| `dredaImport` | every record written | Set to the run's batch ID. Undo finds the batch by it, and the rules allow the older-shape creates and Undo's deletes only for this batch. |
+| `createdBy` | records that have it, and transactions, transfers, allocations and overspend explanations | Set to the signed-in user: the rules require it on those creates, and Dreda's uid is not Dredda's. |
+| `uid` | records that have it | Set to the signed-in user, for the same reason. |
+| `archived` | Dredda's starter wallets and categories with no entries and the same name as one from Dreda | Set to `true` so they are not kept twice; Undo sets it back to `false`. |
+| `settings/app`, `finance`, `moves`, `notifications` | settings | Merged with Dreda's keys. The values before are kept in the import record; Undo puts them back (or deletes a document that was not there). |
+| `accounts/unjustified` | the Unaccounted wallet | Dreda's replaces Dredda's when Dredda's has no entries; the one before is kept in the record and put back by Undo. |
+| `stats/home`, `statsMonthly/*` | stats | Rebuilt from all the records after the import and after Undo. |
+
+Nothing else is changed: every ID, amount, date (to the microsecond Firestore keeps) and link comes across as Dreda wrote it.
+
+### Rules (`firestore.rules`)
+
+- `importing()`: a create may skip the field checks when its `dredaImport` is the batch of `migrations/00-dreda-import` and that record's `status` is `running`. Only on allocations, overspendJustifications, transactionTemplates, plannedPayments, budgetMonths, paymentQueue, savingsGoals, incomeLines, moveResolutions and goals; never on the ledger (transactions, transfers, debts and their repayments, basket items, refs), whose records must pass the rules as they are.
+- `importUndo()`: a delete is allowed when the document's `dredaImport` is the record's batch and the record is still `undoable`. On accounts, categories, allocations, overspendJustifications, plannedPayments, budgetMonths, paymentQueue, migrations, goals, incomeLines, savingsGoals and refs (where deletes were refused), so Undo can take out everything it brought in.
+- `migrations/00-dreda-import` cannot go back from `undoable: false` to `true` for the same batch, so Keep is final.
+- Tested on the emulator: Undo deletes only the batch, ordinary edits still work, older-shape creates only for the running batch and never in the ledger, and Keep ends both exceptions.
+
+### Decisions
+
+- `budgetRules` and `budgetPlans` are counted and their figures checked, but not written: nothing in Dredda reads them and the rules refuse them. `statsBudgetProgress` is compared, not written.
+- Records in an older shape outside the ledger (the golden package has six) are listed on Check and brought in as they are, through `importing()`.
+- Dreda's migration records keep their IDs; one Dredda knows (`flowTypesV1`) at another version stops the import.
+- Times compare to the microsecond, because Firestore keeps no more.
+- Only the stats figures Dreda stored are compared; a category Dreda never stored a figure for is not.
+- The golden package proves everything except one figure: the September 2026 old budget rule `br-1` stores 150000 spent, but the package has no September entries behind it. It is shown as a difference to read.
+
+### Full backup
+
+Settings, Export data, **Make a full backup**: every money collection, all time, in the same format, with Dredda's three more collections (investments, exchanges, rateHistory; the Dredda section of `DREDA-TRANSFER-FORMAT.md`). It comes back through Your Dreda data. `test/dredaTransfer.test.ts` checks that Dredda's writer remakes the golden package's files byte for byte and that a backup round-trips.
+
+### Also in this branch
+
+- Statement import: a Type column, ID columns never guessed as anything else, an unknown wallet name is a problem, new categories can be created or left blank, savings transfers, rows on frozen wallets listed and left out.
+- Export stamps times in the Settings time zone.
+- Debts paid from another loan (Dreda's older `paidFrom` kind) show as "Paid from another loan" and keep the loan unless a wallet is chosen.
