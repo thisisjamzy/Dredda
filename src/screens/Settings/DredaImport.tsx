@@ -169,6 +169,10 @@ export function DredaImport() {
   };
 
   const total = pkg ? pkg.rows.length : 0;
+  const kept = check ? Object.values(check.notWritten).reduce((n, x) => n + x, 0) : 0;
+  const toWrite = total - kept - (check?.skip.length ?? 0);
+  // One line per older-shape record, its problems together.
+  const older = check ? [...new Set(check.older.map((o) => o.path))].map((path) => ({ path, what: check.older.filter((o) => o.path === path).map((o) => o.message.split('): ')[1]?.replace(/\.$/, '') ?? o.message) })) : [];
   return (
     <div className={styles.form}>
       <StepBar steps={STEPS} step={step} />
@@ -248,13 +252,15 @@ export function DredaImport() {
           {check.older.length > 0 && (
             <section aria-labelledby="dreda-older" className={styles.form}>
               <h3 id="dreda-older" className={styles.h3}>
-                {plural(new Set(check.older.map((o) => o.path)).size, 'record')} in an older shape
+                {plural(older.length, 'record')} in an older shape
               </h3>
               <ul className={styles.problemList}>
-                {check.older.slice(0, 20).map((o, i) => (
-                  <li key={i}>{o.message}</li>
+                {older.slice(0, 20).map((o) => (
+                  <li key={o.path}>
+                    {o.path}: {o.what.join('; ')}.
+                  </li>
                 ))}
-                {check.older.length > 20 && <li>And {check.older.length - 20} more.</li>}
+                {older.length > 20 && <li>And {older.length - 20} more.</li>}
               </ul>
               <p className={styles.caption}>They were made before Dreda asked for every field it asks for now. They come across as they are.</p>
             </section>
@@ -314,7 +320,7 @@ export function DredaImport() {
               Back
             </Button>
             <Button variant="accent" block={false} disabled={blocked} onClick={() => void bring()}>
-              {check.skip.length === total - Object.values(check.notWritten).reduce((s, n) => s + n, 0) ? 'Everything is already here' : `Bring in ${plural(total - check.skip.length, 'record')}`}
+              {toWrite === 0 ? 'Everything is already here' : `Bring in ${plural(toWrite, 'record')}`}
             </Button>
           </div>
         </>
