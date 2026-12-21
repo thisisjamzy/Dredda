@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { PlannedScreen } from '@/src/screens/Planned';
+import { HelpScreen } from '@/src/screens/Help';
 
 export const metadata: Metadata = { title: 'Help' };
 
 export default function HelpPage() {
-  return <PlannedScreen title="Help" />;
+  return <HelpScreen />;
 }
