@@ -15,6 +15,8 @@ import type { RefKind } from '@/src/core/shared/refs/format';
 import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
 import {
   batchesOf,
+  buildTransfer,
+  STATS_COLLECTIONS,
   decodeRows,
   decodeValue,
   encodeValue,
@@ -76,26 +78,39 @@ export async function readImportRecord(uid: string): Promise<ImportRecord | null
   return snap.exists() ? (snap.data() as ImportRecord) : null;
 }
 
-/** Every document Dredda holds in the format's collections, from the server, encoded like a Record. */
-export async function readDreddaHolds(uid: string): Promise<DreddaHolds & { record: ImportRecord | null }> {
-  const docs: HeldDoc[] = [];
+/** Every document in the format's collections (and the stats, when asked), from the server, as Firestore gives it. */
+export async function readMoneyDocs(uid: string, withStats = false): Promise<{ path: string; data: DocumentData }[]> {
+  const out: { path: string; data: DocumentData }[] = [];
   const all = async (q: Query<DocumentData>, prefix: string) => (await getDocsFromServer(q)).docs.map((d) => ({ path: `${prefix}/${d.id}`, data: d.data() }));
   const settings = TRANSFER_COLLECTIONS[0].docIds ?? [];
   for (const id of settings) {
     const snap = await getDocFromServer(pathRef(uid, `settings/${id}`));
-    if (snap.exists()) docs.push(heldOf(`settings/${id}`, snap.data()));
+    if (snap.exists()) out.push({ path: `settings/${id}`, data: snap.data() });
   }
-  for (const c of TRANSFER_COLLECTIONS) {
-    if (c.collection === 'settings' || c.collection.includes('/')) continue;
-    for (const d of await all(query(colRef(uid, c.collection)), c.collection)) {
-      docs.push(heldOf(d.path, d.data));
-      if (c.collection === 'goals') for (const i of await all(query(colRef(uid, `${d.path}/lineItems`)), `${d.path}/lineItems`)) docs.push(heldOf(i.path, i.data));
-      if (c.collection === 'debts') {
-        for (const r of await all(query(colRef(uid, `${d.path}/repayments`)), `${d.path}/repayments`)) docs.push(heldOf(r.path, r.data));
-        for (const a of await all(query(colRef(uid, `${d.path}/activity`)), `${d.path}/activity`)) docs.push(heldOf(a.path, a.data));
+  const tops = [...TRANSFER_COLLECTIONS.map((c) => c.collection), ...(withStats ? STATS_COLLECTIONS : [])];
+  for (const c of tops) {
+    if (c === 'settings' || c.includes('/')) continue;
+    for (const d of await all(query(colRef(uid, c)), c)) {
+      out.push(d);
+      if (c === 'goals') out.push(...(await all(query(colRef(uid, `${d.path}/lineItems`)), `${d.path}/lineItems`)));
+      if (c === 'debts') {
+        out.push(...(await all(query(colRef(uid, `${d.path}/repayments`)), `${d.path}/repayments`)));
+        out.push(...(await all(query(colRef(uid, `${d.path}/activity`)), `${d.path}/activity`)));
       }
     }
   }
+  return out;
+}
+
+/** Full backup: every Dredda money collection, in the same zip format as Dreda's Move to Dredda. */
+export async function fullBackup(uid: string, appVersion: string) {
+  const docs = await readMoneyDocs(uid, true);
+  return buildTransfer({ docs, exportId: crypto.randomUUID(), exportedAt: new Date(), appVersion, fallbackTimeZone: DEFAULT_TIME_ZONE, dredda: true });
+}
+
+/** Every document Dredda holds in the format's collections, from the server, encoded like a Record. */
+export async function readDreddaHolds(uid: string): Promise<DreddaHolds & { record: ImportRecord | null }> {
+  const docs: HeldDoc[] = (await readMoneyDocs(uid)).map((d) => heldOf(d.path, d.data));
   const app = docs.find((d) => d.path === 'settings/app')?.encoded;
   const record = await readImportRecord(uid);
   return { timeZone: typeof app?.timezone === 'string' ? app.timezone : null, currency: typeof app?.defaultCurrency === 'string' ? app.defaultCurrency : null, docs, record };

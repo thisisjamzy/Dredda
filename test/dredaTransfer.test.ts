@@ -10,6 +10,8 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { Timestamp } from 'firebase/firestore';
 import {
   BATCH_LIMIT,
+  buildTransfer,
+  decodeValue,
   batchesOf,
   canonical,
   CHANGED_FILE,
@@ -277,4 +279,35 @@ test("a data fix whose ID means another fix in Dredda stops the import; Dreda's 
   const b = checkImport(clash, EMPTY, DEFAULTS).blockers;
   assert.deepEqual(b.map((x) => x.kind), ['migration']);
   assert.match(b[0].message, /flowTypesV1 is version 2/);
+});
+
+test("Dredda's own writer remakes the golden package's files exactly, from the same records", async () => {
+  const source = JSON.parse(readFileSync(join(DIR, 'source.json'), 'utf8')) as { exportId: string; exportedAt: string; appVersion: string; docs: { path: string; data: Encoded }[] };
+  const docs = source.docs.map((d) => ({ path: d.path, data: decodeValue(d.data, makers) as Record<string, unknown> }));
+  const built = await buildTransfer({ docs, exportId: source.exportId, exportedAt: new Date(source.exportedAt), appVersion: source.appVersion });
+  assert.equal(built.fileName, 'dreda-transfer-2026-12-21.zip');
+  for (const f of built.files) assert.deepEqual(f.bytes, new Uint8Array(readFileSync(join(DIR, 'package', f.name))), f.name);
+});
+
+test('a Full backup holds the Dredda collections too and comes back through the import', async () => {
+  const pkg = await golden();
+  const docs = decodeRows(pkg.rows, makers).map((d) => ({ path: d.path, data: d.data }));
+  docs.push(
+    { path: 'investments/inv-1', data: { name: 'Njangi', startDate: new Timestamp(1790000000, 0), missed: [], amount: 50000 } },
+    { path: 'exchanges/x-1', data: { fromAmount: 100, fromCurrency: 'EUR', toAmount: 65000, toCurrency: 'XAF', date: new Timestamp(1790000000, 0) } },
+    { path: 'rateHistory/2026-12-20', data: { day: '2026-12-20', rates: { EUR: 655.96 } } },
+  );
+  const built = await buildTransfer({ docs, exportId: 'backup-1', exportedAt: new Date('2026-12-21T12:00:00Z'), appVersion: 'dredda', dredda: true });
+  assert.ok(built.fileName.startsWith('dredda-backup-'));
+  assert.deepEqual(built.manifest.files.slice(-4).map((f) => f.collection), ['investments', 'exchanges', 'rateHistory', 'refs']);
+  const read = await readTransferPackage(built.zip);
+  assert.ok(read.ok);
+  if (!read.ok) return;
+  assert.equal(read.pkg.rows.length, 58);
+  const check = checkImport(read.pkg, EMPTY, DEFAULTS);
+  assert.deepEqual(check.blockers, []);
+  const plan = planWrites(decodeRows(read.pkg.rows, makers), check, UID, BATCH);
+  assert.equal(plan.counts.investments, 1);
+  const proof = proveImport({ manifest: read.pkg.manifest, rows: read.pkg.rows, after: held(plan.writes), now: new Date('2026-12-21T12:00:00Z') });
+  assert.deepEqual(proof.differences.filter((d) => d.group !== 'stats'), []);
 });

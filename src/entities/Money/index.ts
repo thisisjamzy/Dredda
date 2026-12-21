@@ -82,3 +82,7 @@ export { CategoryField } from './ui/CategoryField';
 export { useCategoryRows, keepPreviewCategory, type CategoryRow } from './api/useCategoryChoices';
 export { seedCategories, setCategoryArchived, updateCategory } from './api/categoryWrites';
 export { CATEGORY_TYPES, categoryGroups, typeWord, type CategoryType, type CategoryChoice } from './model/categories';
+// Bring your Dreda data (dreda-transfer v1).
+export { buildTransfer, readTransferPackage, checkImport, planWrites, proveImport, proofCsv, decodeRows, encodeValue as encodeTransferValue, COLLECTION_LABEL, WRITE_ORDER } from './model/dredaTransfer';
+export type { ImportCheck, Proof, ProofLine, TransferPackage, DreddaHolds, HeldDoc, WritePlan } from './model/dredaTransfer';
+export { readDreddaHolds, fullBackup, decodeForFirestore, bringIn, rebuildStats, finishImport, keepImport, undoImport as undoDredaImport, firestoreMakers, type ImportRecord } from './api/dredaTransferWrites';

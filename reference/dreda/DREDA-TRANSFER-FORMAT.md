@@ -131,3 +131,18 @@ A reader should check that:
 ## Changing the format
 
 Any change to the bytes, however small, is a new version. Write it here first, then rebuild the golden package with `UPDATE_GOLDEN=1 npx tsx --tsconfig app/tsconfig.json --test test/dreddaTransfer.test.ts` and give it to Dredda.
+
+## Dredda section
+
+Added by Dredda on 21 December 2026. Everything above is Dreda's and unchanged. Dredda's **Settings > Export data > Full backup** writes the same format, version 1, with three more collections, so a Dredda backup comes back through **Settings > Import data > Your Dreda data** like a file from Dreda. Dreda never writes them, and a reader that does not know them reads every other file as before.
+
+| File | Collection | What goes in |
+| --- | --- | --- |
+| `investments.csv` | `investments` | Every investment: what it is and what it should pay back. Its money is in `transactions`. |
+| `exchanges.csv` | `exchanges` | Every money exchange between currencies, with the rate it was made at. |
+| `rateHistory.csv` | `rateHistory` | Each day's market rates, one document per day (`yyyy-mm-dd`). |
+
+- They come after `budgetPlans.csv` and before `refs.csv`, in the order above, and are always present in a Dredda backup (header only when empty).
+- The file is named `dredda-backup-YYYY-MM-DD.zip`. `appVersion` is Dredda's version.
+- `controls` and `warnings` are worked out exactly as above; the three collections add no controls.
+- Records Dredda brought in from Dreda keep their `dredaImport` field. A reader sets it again to its own import batch.

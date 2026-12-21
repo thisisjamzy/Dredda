@@ -12,3 +12,4 @@ export * from './checks';
 export * from './plan';
 export * from './stats';
 export * from './prove';
+export * from './build';

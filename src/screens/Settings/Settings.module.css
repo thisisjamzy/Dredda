@@ -825,3 +825,40 @@
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
+
+/* ---- Import data: statement or Dreda ---- */
+
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-3);
+}
+
+.source {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.sourceOn {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+
+.proofList {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-body-sm);
+}
+
+.proofList li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
