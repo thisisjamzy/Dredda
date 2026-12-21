@@ -32,6 +32,7 @@ The design file, the brand PDF and the photos are kept out of git (see `.gitigno
 
 - **Framework.** Decided 19 December 2026: Next.js 16 as a PWA, like Dreda. How the code is laid out: `docs/ARCHITECTURE.md`. What came from Dreda: `docs/PORTING.md`.
 - The handover's section 8 lists the other open product questions.
+- **Build next.** `docs/BUILD-BRIEF.md` lists every screen designed on 20 and 21 December 2026 (email code, avatar, entry kinds, New entry with preview, edit window, rows, wallet colours, filter groups, first start, check-ins, feature requests, currency, landing page) with frame IDs, data fields, rules, tests and the order to build them. Start there.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
