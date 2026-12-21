@@ -39,4 +39,5 @@ Web manifest entries:
 ```
 
 ## Social
-- `dredda-social-preview.png` (1200 x 630): link preview for the landing page.
+- `dredda-social-preview.png` (1200 x 630): the plain logo on red.
+- `dredda-social-preview-faces.png` (1200 x 630): the link preview in use, with the illustrated avatar faces (`public/avatars/illustrated-*.svg`). The app serves it as `app/opengraph-image.png` and `app/twitter-image.png`.

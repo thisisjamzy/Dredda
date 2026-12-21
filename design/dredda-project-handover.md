@@ -50,6 +50,12 @@ Elsewhere:
 
 These are James's decisions. Do not reverse them without asking.
 
+### Signing in and the PIN (20 December 2026)
+- Sign up (21 December 2026): Create account, then a 5-digit code sent by email (Confirm email: five boxes, Send a new code after 45 seconds, Change email; Wrong code and Code expired states), then Pick your avatar (12 illustrated avatars, the same set as Profile), then Create PIN, Confirm PIN, Home. The code works for 10 minutes.
+- Signing in on a phone or computer for the first time ends with setting a 5-digit PIN for that device: Sign in, Set a PIN for this device, Enter it once more, PIN set, then Home. Forgot PIN asks for the password and then sets a new PIN the same way.
+- First sign up continues from Confirm PIN to the walkthrough (Login section 8), not straight to Home.
+- Coming back always asks for the PIN: on opening Dredda (Splash, then Enter PIN), and when Dredda has been in the background for 5 minutes (Locked after time away). The time is a setting. 5 wrong tries lead to Too many tries and a fresh sign in with the password.
+
 ### Money and wallets
 - Money must come from somewhere. There is no "add money", only a new expense, income, savings entry or transfer.
 - Users can edit information, but not the figures Dredda calculates, such as a wallet's balance.
@@ -63,12 +69,18 @@ These are James's decisions. Do not reverse them without asking.
 
 ### Transactions
 - Every transaction has a date and a time, set to now but changeable.
-- Entry happens on one page (19 December 2026): a banner sums up the entry and opens a panel to change the type and details; the amount sits in the centre. Mobile and tablet use a number pad; desktop types the amount.
+- Entry happens on one page (19 December 2026). On mobile a banner sums up the entry and opens a panel to change the type and details; the amount sits in the centre over a number pad. On web and tablet (20 December 2026) nothing is hidden: the type tiles, the amount and every detail are on show, with a live **Preview** that shows the finished entry and **What changes** (wallet balances before and after, the basket or budget line, money to move, overdue). Web puts the preview in a column on the right; tablet puts the form and the number pad above and the preview below. **The custom number pad is for mobile and tablet only (confirmed 21 December 2026).** Web types the amount with the keyboard; a pad there makes typing harder. Changing a field opens a picker anchored to it, and the preview marks what changed in pale red.
 - For an expense: choose basket, item and wallet. The category fills in from the item. If it was not planned, the user picks a category instead.
 - Templates hold repeating transactions.
 - A transfer can have a charge, recorded as its cost. Wallets shown in a transfer carry no balance and no "From" or "To" tags.
-- Rows show item, description, basket, category, and planned or unplanned on the left; amount, date and time on the right.
+- **Recording the kind:** on web and tablet a "Was it planned?" (or "Did you expect it?") cell replaces the self-filled Category cell in New entry; choosing Not planned shows "This was an emergency". On mobile the same choice sits in the details panel. Forms section 16 has the screens and a "Where the kinds show" frame for rows, the Kind filter, Budget and Analytics.
+- **Kinds of entry (21 December 2026, James):** an expense is Planned or Unplanned. Urgent spending is unplanned with an asterisk ("This was an emergency"), so people can see how much of their unplanned money went on emergencies and plan for it. It has no budget line of its own. Income is Expected or Unexpected. People choose this when they record the entry.
+- **Transaction rows (21 December 2026, after James's Dreda screenshot):** on the left an icon circle, the item, a second line (the description, or the category) and the wallet in brand red (a transfer reads "MTN Mobile Money → Everyday"). On the right the amount with its sign (-6 500, +45 000; transfers have none), the date and time (or just the time under a day heading), and a grey basket chip; unplanned spending gets a pale red "Not planned" chip instead. On the Transactions page the page is off-white (#F7F7F5) and each day's rows sit together in one white rounded card with thin lines between them. Desktop tables keep their columns, with the wallet in red and signed amounts.
 - On mobile, only the colour of the arrow circle shows planned or unplanned. Web writes it out.
+
+- **New basket item from an entry (21 December 2026):** Add to a basket, then New basket item: pick a basket of the same kind, check the item filled in from the entry, then "Add item and the entry". A message confirms it and the entry counts as planned. Dead ends: already in a basket, entry deleted, no basket of that kind. Transactions section 9.
+- **Filter groups (21 December 2026):** "Add a filter group" adds a box of filters joined by "or"; filters outside it are joined by "and". Each joining word is a small menu. The bar shows the whole rule as one chip. Transactions section 10.
+- **Editing a transaction (21 December 2026):** Edit on the transaction details opens a side window from the right on web and tablet, with the form on the left (type, amount with the note, details; tablet adds the number pad) and a **Preview** column beside it: the row as it will look in the list, "Your changes" (old to new, such as 6 500 to 8 000) and "What it does" (wallets, the basket, money to move). Changed fields get a red outline and a "Was ..." chip, and changed rows in the preview turn pale red. Save changes stays grey until something changes. The preview can be hidden with its sidebar button. On mobile the window is full screen with Edit and Preview tabs.
 
 ### Baskets
 - **Baskets and Budget are two layers.** The Baskets page is an overview of every basket and is never limited to one month. Only the Budget page is tied to a month.
@@ -102,8 +114,8 @@ These are James's decisions. Do not reverse them without asking.
 
 | Size | How people move around |
 |---|---|
-| Web | A navigation drawer on the left (20 December 2026), 256 wide, open by default and collapsible to a 72 wide icon rail. Top to bottom: logo and collapse button, Add entry, Search (Ctrl K), Home, then Track, Plan and Review groups, with Settings and the profile (Ama) at the bottom. The top nav bar and its hover menus are gone |
-| Tablet | A 64 wide icon rail on the left: menu, Add entry, Search, the page icons, Settings and the profile. The menu button slides the full drawer over the page |
+| Web | A navigation drawer on the left (20 December 2026), 256 wide, open by default and collapsible to a 72 wide icon rail. Top to bottom: logo and collapse button, Search (Ctrl K), Home and Add entry (a plain item like the others, not a button), then Track, Plan and Review groups, with Settings and the profile (Ama) at the bottom. The items spread to fill the screen height so the drawer never scrolls, with at least 40 px and a line between Review and Settings. The top nav bar and its hover menus are gone |
+| Tablet | A 64 wide icon rail on the left: menu, Search, then Home, Add entry and the page icons spread down the screen, Settings and the profile. The menu button slides the full drawer over the page |
 | Mobile | A bottom bar fixed flush to the bottom of the screen, never floating: Home, Wallets, a plus button, Baskets, Budget. Home also keeps its row of quick actions and the menu drawer. The bar replaces the floating plus button, and should replace the button that scrolls back to quick actions |
 
 The menus group pages like this:
@@ -138,7 +150,18 @@ Home is the hub. It shows the total, spendable and savings, some wallets, recent
 - **Dredda cards (19 December):** label at the top, the amount, then the note (such as "Across 2 debts") just under the amount, then the line and the chip rows. The mixed debts card is labelled "Total Debt", as James set it.
 - Keep it simple, but never bare. Do not ask people for data the app already has.
 
+### First start, check-ins and feature requests (21 December 2026)
+- After Confirm PIN on a new account: a four-screen walkthrough (wallets, recording, baskets, what is coming), then Your categories (keep, rename by tapping, remove with the x, add; Undo after a removal), then the first money check-in. Every step can be skipped: Skip on the walkthrough goes to categories, Skip on categories goes to the check-in, Not now goes to Home.
+- **Money check-in:** 8 questions (agree scale, choices and one written answer), about 2 minutes, at the start, after 3 months and after 6 months. When one is due a dialog shows after sign in, with Start and Not now; it can also be found in Settings, Money check-in. After a later check-in, "Since you started" compares answers then and now. Who gets which survey is chosen by the team in the operations portal, which is built later and not designed here.
+- **Request a feature (Settings):** name it, how you wish it would work, how you do it today, optional place in Dredda, and permission to email. "Your requests" lists each one with its status: Received, Planned or Built.
+
+### Currency (21 December 2026)
+- Every amount shows in one chosen currency. Switching it (for example to naira in Lagos) converts every amount in the app, old records included, so 24 dollars never shows as 24 naira. A banner says which currency is showing, with a way back to the home currency.
+- Card and bank spending converts at the market rate on the day it happened. Cash converts at the rate of the exchange that produced it, which people record in Settings, Currency, Record an exchange (what they gave, what they got, the date; Dredda shows the rate and how it compares with the market).
+- Each wallet holds an amount and a currency. Temporary travel wallets are a separate feature for later.
+
 ### Wallet cards
+- **Twelve colours (21 December 2026):** Red, Wine, Black, Gunmetal, Slate, Silver, Off-white, Forest, Ocean, Plum, Ochre, Clay, each a variable `wallet/<name>`. White text on the dark ones, black text on Silver, Off-white and Ochre. The picker shows two rows of six beside a card, or one row of twelve when it starts at the left margin. The spec is on Components, frame 476608.
 From top to bottom: wallet type, the wallet's own name, the coin pattern, the amount, then WALLET NUMBER in small capitals with the number at the very bottom.
 
 - Always tall and narrow, one solid colour, with a soft shadow. Off-white is allowed, plain white is not.
@@ -211,7 +234,7 @@ The file has 319 variables with light and dark values. Use them instead of typin
 
 Frames are named `Mobile / ...`, `Tablet / ...` and `Desktop / ...`. The appendix lists every screen with its layer ID.
 
-**Prototype links.** The main paths through wallets, baskets, budget and forms were linked for preview as they were built. The Login page has no links. These were left unlinked: the month on the Shop sales and One-time baskets (the pop-up is drawn for Monthly bills), filters, cash flow periods, Undo, "See all" in wallet history and "Coming up", "Ways to make it fit", and the wallet selectors on income, savings and transfer.
+**Prototype links.** The main paths through wallets, baskets, budget and forms were linked for preview as they were built. The Login page was linked end to end on 20 December 2026: Welcome, sign up, sign in, setting a PIN, forgot password, forgot PIN, entering the PIN and too many tries. These were left unlinked: the month on the Shop sales and One-time baskets (the pop-up is drawn for Monthly bills), filters, cash flow periods, Undo, "See all" in wallet history and "Coming up", "Ways to make it fit", and the wallet selectors on income, savings and transfer.
 
 On 19 December 2026 the new pages were linked to Home and the web menus: Track to Debts, Plan to Payments calendar, Review to Analytics, the matching quick actions and drawer items, Home's Bills due to Ready to pay, the calendar's Open, Money to move, and the Budget card to the income plan. Add entry on every page opens the new step 1. Filters, Print, Undo and most "See all" links on the new pages are drawn but not linked.
 
@@ -253,21 +276,24 @@ Investments (open):
 
 Everyday holds 100 000 in Poultry farm returns. Profit so far is 15 000, from Market stall, which is closed. The menu already says Debts are **65 000 to pay**, so start the Debts page from that figure.
 
-### Landing (page 343068)
-A public page that explains Dredda and installs it. Dredda will be built with Expo and shipped as an installable web app (PWA). Rebuilt on 20 December 2026 in the style of monzo.com: a full-bleed photo hero with white type, short warm benefit-led headlines, photo cards, alternating feature rows with app screens, plain fine print. No video; images and light motion only.
+### Landing (page 424877)
+A public page that explains Dredda and installs it. Dredda will be built with Expo and shipped as an installable web app (PWA). Redesigned again on 20 December 2026 after James said the first version was not good enough: it follows monzo.com more closely (big rounded colour tiles, short punchy headlines, product screens everywhere) and borrows from James's reference shots (a dark hero with a product window and floating cards, three cards with live UI previews, tall photo cards for each audience, bento figures, numbered steps, a photo with a dark quote card, and a dark closing panel). No video; images and light motion only.
 
 | Section | Screen | Mobile | Tablet | Desktop |
 |---|---|---|---|---|
-| 1 Landing page | Landing page | 343071 | 344772 | 346482 |
-| 2 Installing | Install Dredda (Chrome, Edge, Android) | 348198 | 349914 | 351639 |
-| 2 Installing | Add to Home Screen (Safari; Add to Dock on a Mac) | 353368 | 355089 | 356819 |
-| 2 Installing | Installed (button reads Open Dredda) | 358553 | 360256 | 361968 |
-| 3 Install set-up | App icon and install set-up | | | 363686 |
-| 4 Scroll reveals and micro-interactions | Motion | | | 363781 |
+| 1 Landing page | Landing page | 424880 | 426560 | 428558 |
+| 2 Installing | Install Dredda (Chrome, Edge, Android) | 430571 | 432266 | 434279 |
+| 2 Installing | Add to Home Screen (Safari; Add to Dock on a Mac) | 436305 | 438005 | 440023 |
+| 2 Installing | Installed (button reads Open Dredda) | 442054 | 443734 | 445732 |
+| 3 Install set-up | App icon and install set-up | | | 447745 |
+| 4 Scroll reveals and micro-interactions | Motion | | | 447840 |
 
-- Order: hero ("Big plans start small.", Install Dredda, three plain badges); six photo cards (wallets, baskets, budget, debts, investments, forecast); five feature rows with phone screens (money to move, unplanned spending, payments calendar, forecast, balance checks); wallet types; three set-up steps; four control points; who it is for; install steps; questions as an accordion; red closing band; black footer with the line that Dredda is a planner, not a bank.
-- Desktop content is 1200 wide, centred. The header sits on the hero photo in white.
-- Motion (frame 363781): sections fade up 24 px over 450 ms when a fifth is on screen, cards 80 ms apart, feature-row phones slide in from their side, the hero photo settles from 106%, the header turns solid once the hero scrolls away, cards lift on hover, buttons press to 97%, questions open over 250 ms. Reduced motion leaves a plain fade.
+- Order: black hero with rings ("Big plans start small." in white, "Dredda helps them grow." in red, Install Dredda, a "Made for people who care about their spending" pill, the desktop Home screen in a browser window with two floating cards; mobile shows the phone Home screen); a strip of the places money lives; "Everything your money needs", three cards (Money to move preview, a photo card, Payment recorded preview); "Swap the notebook for something smarter", four Monzo style tiles (red: Bills sorted before payday; black: Payments calendar; ivory: Forecast; pink: Spend without the guilt, with a shop photo); "Your month, clear as day" bento (six month bars, 72% planned, savings card); "Made for the way you earn" with four tall photo cards (a sideways carousel on mobile, 2 by 2 on tablet); "Set up in about five minutes" steps beside the Welcome screen; "Built so you stay in control" photo and four tinted rows; a quote; four figures; install band; questions; black closing panel with the phone; black footer.
+- No small tag or badge above headings anywhere on the page (James, 20 December). Sections start with the heading.
+- The quote from "Mireille, Trader, Douala" is a placeholder. Its layer says so. Replace it with a real quote before launch. The four figures are product facts (6 months ahead, 5 kinds of wallet, 0 FCFA to install, 1 tap to hide amounts), not user numbers.
+- Desktop content is 1200 wide, centred, in a 1440 frame. The header sits on the black hero in white.
+- Built by `lp3.py` (lp2_head + lp3_body + the old install screens, motion and tail) in the scripts workspace.
+- Motion (frame 447840): sections fade up 24 px over 450 ms; the hero headline rises line by line, then the product window lifts and the floating cards drift in and gently bob; phones rise inside their tiles; audience cards snap sideways on mobile; figures count up and the forecast bars grow; the header turns solid once the hero scrolls away; buttons press to 97%; questions open over 250 ms. Reduced motion leaves a plain fade.
 - The hero says "Big plans start small." while the Welcome screen still says "Big plans need action." Pick one.
 
 ## 7. How to work in the file
@@ -313,7 +339,7 @@ A public page that explains Dredda and installs it. Dredda will be built with Ex
 - **Investments (19 Dec).** Under Track, next to Debts. Returns can be a fixed amount or a percentage, every day, week, month or year. Reinvesting happens later, from the wallet, not while recording a return. Spending uses free money first, then returns; savings stay put unless chosen. A new icon, `Icon/Growth` (a coin with a rising arrow), is in `Spec/Icons/Money` on Components.
 
 - **New entry, on one page (19 Dec).** Every add button now opens one page, after the Send Money reference. A banner at the top sums up the entry; tapping it opens a panel anchored under it to change the type (expense, income, savings, transfer, debt), basket, item, wallets, charge, and date and time. The amount sits in the middle with a wallet chip and a date chip. Mobile and tablet have a number pad with a 000 key; desktop types the amount, with no pad. The older step 1 and step 2 screens are still in Forms but are no longer linked; delete them once James agrees.
-- **New entry look (19 Dec).** The page is a very soft ivory (`bg/ivory`, #FAF9F6, a new variable) and everything you can tap is a white surface with a soft shadow: no borders and no grey. Choices open with a small arrow pointing up and right instead of a drop-down chevron. The chosen type is solid burgundy. Laid out like the Send Money reference: back button, centred title and templates button; a summary card (type and a one-line summary, with a Change link that opens the details panel); one white card with the amount, a dotted line and "Add a note..."; the number pad with white keys; Save. Wallets, date and time live in the details panel.
+- **New entry look (19 Dec).** The page is a very soft off-white (`bg/ivory`, #F7F7F5 since 21 December 2026, a new variable) and everything you can tap is a white surface with a soft shadow: no borders and no grey. Choices open with a small arrow pointing up and right instead of a drop-down chevron. The chosen type is solid burgundy. Laid out like the Send Money reference: back button, centred title and templates button; a summary card (type and a one-line summary, with a Change link that opens the details panel); one white card with the amount, a dotted line and "Add a note..."; the number pad with white keys; Save. Wallets, date and time live in the details panel.
 - **Title row.** Filter, print and every other page icon sit on the title row with the add button. On mobile Transactions the Select button was removed to make room; selecting starts with a long press on a row.
 
 ### Decisions James still needs to make
@@ -390,6 +416,10 @@ IDs are correct for the file saved on 17 December 2026. Each row lists the mobil
 | 4 Returning user | Wrong PIN | 59030 | 59757 | 60344 |
 | 4 Returning user | Forgot PIN | 58950 | 59827 | 60414 |
 | 4 Returning user | Too many tries | 58990 | 59858 | 60445 |
+| 5 Signing in on a device (20 Dec) | Set a PIN for this device | 447932 | 447974 | 448019 |
+| 5 Signing in on a device | Confirm PIN, this device | 448064 | 448107 | 448153 |
+| 5 Signing in on a device | PIN set | 448199 | 448213 | 448229 |
+| 6 Coming back after time away | Locked after time away | 448248 | 448294 | 448342 |
 
 ### Home (page 61436)
 
@@ -522,6 +552,14 @@ IDs are correct for the file saved on 19 December 2026. Each row lists the mobil
 |---|---|---|---|---|
 | 7 Add to a basket later | Not in a basket | 244148 | 244150 | 244149 |
 | 7 Add to a basket later | Choose a basket | 280519 | 280520 | 280521 |
+
+#### Transactions (page 161984), edit a transaction (21 Dec)
+
+| Section | Screen | Mobile | Tablet | Desktop |
+|---|---|---|---|---|
+| 8 Edit a transaction | Edit transaction | 464920 | 465008 | 465537 |
+| 8 Edit a transaction | Edit transaction, changed (mobile shows the Preview tab) | 466084 | 466175 | 466746 |
+| 8 Edit a transaction | Edit transaction, choose a wallet | 467335 | 467445 | 467996 |
 
 #### Debts (page 244155), new page
 
@@ -658,3 +696,66 @@ Home's Menu (88227) and tablet Menu (88469) include Investments, linked to the l
 | 8 Archived baskets | Delete an archived basket | 277953 | 277954 | 277955 |
 | 9 Notifications you can act on | Notifications with actions | 278557 | 278558 | 278559 |
 | 9 Notifications you can act on | Snooze or mute | 278560 | 278561 | 278562 |
+
+#### Components (page 3), added 21 Dec
+
+| Section | Screen | Mobile | Tablet | Desktop |
+|---|---|---|---|---|
+| Wallet colours | Wallet colours |  |  | 476608 |
+
+#### Login (page 58522), added 21 Dec
+
+| Section | Screen | Mobile | Tablet | Desktop |
+|---|---|---|---|---|
+| 7 Email code and avatar | Wrong code | 470006 | 470059 | 470112 |
+| 7 Email code and avatar | Code expired | 470165 | 470213 | 470261 |
+| 7 Email code and avatar | Pick your avatar | 470309 | 470504 | 470699 |
+
+#### Transactions (page 161984), added 21 Dec
+
+| Section | Screen | Mobile | Tablet | Desktop |
+|---|---|---|---|---|
+| 9 New basket item from an entry | New item, choose a basket | 476734 | 476809 | 477256 |
+| 9 New basket item from an entry | New item from the entry | 477754 | 477819 | 478255 |
+| 9 New basket item from an entry | Item added | 478742 | 478970 | 479271 |
+| 9 New basket item from an entry | Already in a basket | 479624 | 479651 | 480050 |
+| 9 New basket item from an entry | Entry deleted | 480500 | 480515 | 480902 |
+| 9 New basket item from an entry | No spending basket yet | 481340 | 481370 | 481772 |
+
+#### Transactions (page 161984), added 21 Dec
+
+| Section | Screen | Mobile | Tablet | Desktop |
+|---|---|---|---|---|
+| 10 Filter groups | Filter group | 482228 | 482542 | 482929 |
+
+#### Forms (page 112443), added 21 Dec
+
+| Section | Screen | Mobile | Tablet | Desktop |
+|---|---|---|---|---|
+| 16 Planned, unplanned or an emergency | Expense, an emergency | 474173 | 474314 | 474745 |
+| 16 Planned, unplanned or an emergency | Income, unexpected | 475134 | 475268 | 475692 |
+| 16 Planned, unplanned or an emergency | Where the kinds show |  |  | 476074 |
+
+#### Added on 21 December 2026, afternoon
+
+| Page | Section | Screen | Mobile | Tablet | Desktop |
+|---|---|---|---|---|---|
+| Login | 8 First start | Walkthrough 1 | 483371 | 483481 | 483596 |
+| Login | 8 First start | Walkthrough 2 | 483711 | 483801 | 483896 |
+| Login | 8 First start | Walkthrough 3 | 483991 | 484157 | 484328 |
+| Login | 8 First start | Walkthrough 4 | 484499 | 484810 | 485126 |
+| Login | 8 First start | Your categories | 485442 | 485562 | 485687 |
+| Login | 8 First start | Your categories, editing | 485812 | 485939 | 486071 |
+| Login | 9 Money check-in | Check-in, start | 486206 | 486229 | 486257 |
+| Login | 9 Money check-in | Check-in, a statement | 486285 | 486320 | 486360 |
+| Login | 9 Money check-in | Check-in, a choice | 486400 | 486435 | 486475 |
+| Login | 9 Money check-in | Check-in, in your words | 486515 | 486534 | 486558 |
+| Login | 9 Money check-in | Check-in done | 486582 | 486591 | 486605 |
+| Login | 9 Money check-in | Since you started | 486619 | 486673 | 486732 |
+| Login | 9 Money check-in | Check-in due | 487919 | 488090 | 488569 |
+| Settings | 10 Request a feature | Request a feature | 489119 | 489162 | 489490 |
+| Settings | 10 Request a feature | Your requests | 489844 | 489883 | 490207 |
+| Settings | 11 Currency | Currency | 490560 | 490614 | 490955 |
+| Settings | 11 Currency | Choose a currency | 491322 | 491411 | 491787 |
+| Settings | 11 Currency | Record an exchange | 492189 | 492230 | 492556 |
+| Settings | 11 Currency | Home, in naira | 492908 | 493072 | 493544 |
