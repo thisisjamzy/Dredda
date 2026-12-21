@@ -109,6 +109,14 @@
   fill: var(--color-part-2);
 }
 
+.pale {
+  fill: var(--color-accent-pale);
+}
+
+.solid {
+  fill: var(--color-accent);
+}
+
 .faint {
   opacity: 0.55;
 }
@@ -182,6 +190,14 @@
 
 .greyKey {
   background: var(--color-part-2);
+}
+
+.paleKey {
+  background: var(--color-accent-pale);
+}
+
+.solidKey {
+  background: var(--color-accent);
 }
 
 .blackKey {

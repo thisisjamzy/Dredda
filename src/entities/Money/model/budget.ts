@@ -9,6 +9,7 @@ import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
 import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
 import { amount, shortMonth } from './format';
 import { monthWord } from './baskets';
+import { unplannedSplit } from './budgetKind';
 import { keptForLater, type BudgetMove } from './budgetMoves';
 import { pairsOf, type Resolution, type WalletTransfer } from './monthMoves';
 import type { HomeWallet } from './home';
@@ -34,6 +35,8 @@ export interface BudgetTx {
   type: string;
   /** Paid for a basket item. */
   linked: boolean;
+  /** Dredda's own: a not planned expense that was an emergency (build brief B2). */
+  emergency?: boolean;
   /** The basket item it paid, when it says so. */
   itemId?: string | null;
 }
@@ -173,6 +176,8 @@ export interface BudgetFigure {
   /** A plain line, or a link when href is set. */
   sub: string;
   href: string | null;
+  /** Unplanned spending: the part that was an emergency, and its share for the split bar. */
+  emergency?: { value: number; share: number };
 }
 
 /** Expenses that are not unplanned: what the baskets paid. */
@@ -185,7 +190,17 @@ function figuresOf(input: BudgetInput, when: MonthWhen): BudgetFigure[] {
     t.leftToPlan >= -0.5
       ? { key: 'not-planned', icon: 'notPlanned', label: 'Not planned yet', value: Math.max(0, t.leftToPlan), sub: t.leftToPlan <= 0.5 ? 'Every franc has a basket' : when === 'past' ? 'In no basket' : 'Plan it', href: t.leftToPlan > 0.5 && when !== 'past' ? `/budget?month=${month}&plan=1` : null }
       : { key: 'over', icon: 'over', label: 'Over by', value: -t.leftToPlan, sub: 'More than you expect', href: null };
-  const unplanned: BudgetFigure = { key: 'unplanned', icon: 'unplanned', label: 'Unplanned spending', short: 'Unplanned', value: b.flows.unplannedSpent, sub: 'See what it was', href: unplannedHref };
+  const split = unplannedSplit(unplannedOf(input));
+  const unplanned: BudgetFigure = {
+    key: 'unplanned',
+    icon: 'unplanned',
+    label: 'Unplanned spending',
+    short: 'Unplanned',
+    value: b.flows.unplannedSpent,
+    sub: 'See what it was',
+    href: unplannedHref,
+    ...(split.emergency > 0.5 ? { emergency: { value: split.emergency, share: b.flows.unplannedSpent > 0 ? Math.min(1, split.emergency / b.flows.unplannedSpent) : split.share } } : {}),
+  };
 
   if (when === 'this') return [notPlanned, unplanned];
 
@@ -637,6 +652,8 @@ export function unplannedFields(rows: BudgetTx[], walletName: (id: string) => st
   return [
     { id: 'wallet', label: 'Wallet', type: 'select', get: (t) => t.walletId, options: uniq(rows.map((t) => t.walletId)).map((id) => ({ value: id, label: walletName(id) })) },
     { id: 'category', label: 'Category', type: 'select', get: (t) => t.categoryId, options: uniq(rows.map((t) => t.categoryId)).map((id) => ({ value: id, label: categoryName(id) || 'No category' })) },
+    // Build brief B2: the list can be narrowed to emergencies.
+    { id: 'kind', label: 'Kind', type: 'select', get: (t) => (t.emergency ? 'emergencies' : 'ordinary'), options: [{ value: 'emergencies', label: 'Emergencies only' }, { value: 'ordinary', label: 'Not an emergency' }] },
     { id: 'amount', label: 'Amount', type: 'currency', get: (t) => t.amount },
     { id: 'date', label: 'Date', type: 'date', get: (t) => t.date },
     { id: 'name', label: 'Name', type: 'text', get: (t) => t.name, searchable: true },

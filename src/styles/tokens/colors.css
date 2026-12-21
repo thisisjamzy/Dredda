@@ -59,6 +59,8 @@
   --color-accent-hover: color-mix(in srgb, var(--red-700) 80%, var(--ink-500));
   --color-on-accent: var(--white);
   --color-accent-subtle: var(--red-100);
+  /* The lighter half of a split bar: not planned beside emergencies. */
+  --color-accent-pale: var(--red-300);
   --color-pin-empty: var(--mist-300);
   /* Login: the pale card on a photo (tablet) and the photo's red fade. */
   --color-auth-card: rgb(255 255 255 / 0.8);

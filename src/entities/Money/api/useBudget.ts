@@ -124,6 +124,7 @@ export function useBudget(monthOrNull: string | null): BudgetData {
           type: t.type,
           linked: Boolean(t.bucketItem),
           itemId: t.bucketItem?.itemId ?? null,
+          emergency: !t.bucketItem && Boolean(t.emergency),
         };
       });
     const moves: BudgetMove[] = cur.allocations

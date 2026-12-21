@@ -69,7 +69,7 @@ function PhoneEntryForm({ draft, look, now, busy, error, onChange, onSave, types
         </AnimatePresence>
       </div>
 
-      <AmountCard amount={draft.amount} note={draft.note} onAmount={(amount) => onChange({ ...draft, amount })} onNote={(note) => onChange({ ...draft, note })} />
+      <AmountCard amount={draft.amount} note={draft.note} noNote={(draft.type === 'expense' || draft.type === 'income') && draft.notPlanned} onAmount={(amount) => onChange({ ...draft, amount })} onNote={(note) => onChange({ ...draft, note })} />
 
       {(tried && problem) || error ? (
         <p className={styles.problem} role="alert">

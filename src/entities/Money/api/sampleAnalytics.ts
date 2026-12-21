@@ -46,7 +46,7 @@ const charge = (id: string, month: number, day: number, charges: number) => ({ i
 export function sampleAnalytics(): AnalyticsInput {
   const txs: AnalyticsTx[] = SAMPLE_BUDGET_TXS.filter((t) => t.type === 'Income' || t.type === 'Expense').map((t) => {
     const basketId = t.itemId ? (basketOfItem.get(t.itemId) ?? null) : null;
-    return { id: t.id, date: t.date, kind: t.type === 'Income' ? 'income' : 'expense', amount: t.amount, name: t.name, walletId: t.walletId, basketId, basketName: basketId ? basketName.get(basketId)! : null, itemId: t.itemId ?? null, categoryId: t.categoryId, categoryName: SAMPLE_CATEGORY_NAMES[t.categoryId ?? ''] ?? '' };
+    return { id: t.id, date: t.date, kind: t.type === 'Income' ? 'income' : 'expense', amount: t.amount, name: t.name, walletId: t.walletId, basketId, basketName: basketId ? basketName.get(basketId)! : null, itemId: t.itemId ?? null, categoryId: t.categoryId, categoryName: SAMPLE_CATEGORY_NAMES[t.categoryId ?? ''] ?? '', emergency: Boolean(t.emergency) };
   });
   // June has only its bills, so the story starts in July.
   const all = [...txs.filter((t) => t.date >= new Date(2026, 6, 1)), ...history];

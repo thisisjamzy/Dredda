@@ -85,3 +85,12 @@ test('the chip: Planned for a basket item, none for a debt repayment', () => {
   assert.equal(previewOf(electricity, look, now).chip?.label, 'Planned');
   assert.equal(previewOf({ ...emptyEntry(now, 'debt'), amount: '1000', debtId: 'loan' }, look, now).chip, null);
 });
+
+test('an emergency adds to unplanned spending and says how much was an emergency (design: Medicine)', () => {
+  const d: EntryDraft = { ...emptyEntry(now), amount: '15000', notPlanned: true, emergency: true, categoryId: 'cat-eating', fromId: 'mtn', note: 'Medicine' };
+  const p = previewOf(d, { ...look, unplanned: { total: 26000, emergency: 0 } }, now);
+  const u = p.changes.find((c) => c.key === 'unplanned')!;
+  assert.deepEqual([u.label, u.before, u.after, u.note], ['Unplanned in December', 26000, 41000, '15\u202f000* of it was an emergency']);
+  assert.equal(p.chip?.label, 'Not planned*');
+  assert.equal(p.row.title, 'Medicine');
+});

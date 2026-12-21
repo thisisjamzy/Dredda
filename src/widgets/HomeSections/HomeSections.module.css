@@ -420,25 +420,7 @@
 
 /* Recent transactions */
 .planKey {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   margin: calc(-1 * var(--space-3)) 0 var(--space-4);
-  font-size: var(--text-caption);
-  color: var(--color-text-muted);
-}
-
-.planKey .key + .key,
-.planKey .keyUnplanned {
-  margin-left: var(--space-3);
-}
-
-.keyPlanned {
-  background: var(--color-border);
-}
-
-.keyUnplanned {
-  background: var(--color-accent);
 }
 
 .txText {

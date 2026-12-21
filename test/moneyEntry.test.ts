@@ -13,6 +13,8 @@ import {
   summaryOf,
   typedAmount,
   whenLabel,
+  withPlanned,
+  draftOfStored as storedDraft,
   withBasket,
   withItem,
   withType,
@@ -102,7 +104,7 @@ test('not planned asks for a category', () => {
   assert.equal(entryProblem(d, LOOK), 'Choose a category.');
   const done = { ...d, categoryId: 'eating' };
   assert.equal(entryProblem(done, LOOK), null);
-  assert.equal(summaryOf(done, LOOK), 'Eating out, not planned');
+  assert.equal(summaryOf(done, LOOK), 'Not planned, Eating out');
 });
 
 test('changing the type keeps the amount and the wallet', () => {
@@ -159,4 +161,14 @@ test('a link fills the form', () => {
   assert.equal(entryFromLink(new URLSearchParams('wallet=mtn'), NOW).fromId, 'mtn');
   assert.equal(entryFromLink(new URLSearchParams('type=income&wallet=mtn'), NOW).toId, 'mtn');
   assert.equal(entryFromLink(new URLSearchParams('type=nonsense'), NOW).type, 'expense');
+});
+
+test('was it planned: Not planned may be an emergency; Planned takes it away (build brief B2)', () => {
+  const d = withPlanned(emptyEntry(new Date(2026, 11, 15)), false);
+  assert.equal(d.notPlanned, true);
+  const urgent = { ...d, emergency: true, categoryId: 'cat-health' };
+  assert.equal(withPlanned(urgent, true).emergency, false);
+  assert.equal(withPlanned(urgent, true).notPlanned, false);
+  assert.equal(withPlanned(urgent, false), urgent, 'choosing the same answer changes nothing');
+  assert.equal(storedDraft({ id: 'x', record: 'transaction', date: new Date(2026, 11, 12), amount: 15000, direction: 'Outflow', type: 'Expense', accountId: 'mtn', categoryId: 'cat-health', bucketItem: null, emergency: true } as never, null).emergency, true);
 });

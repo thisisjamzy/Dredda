@@ -187,3 +187,14 @@ li:last-child .rowBody {
     display: inline;
   }
 }
+
+.asterisk {
+  margin-left: var(--space-1);
+  color: var(--color-accent);
+}
+
+.key {
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}

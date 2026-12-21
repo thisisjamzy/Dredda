@@ -24,7 +24,8 @@ type Props = {
 
 /** A field of the entry: its label and value; tapping opens its choices right under it. */
 function Row({ field, open, onToggle }: { field: EntryField; open: boolean; onToggle: (id: EntryField['id']) => void }) {
-  const { id, label, value, fixed, body: children } = field;
+  const { id, label, value, fixed, body: children, inline } = field;
+  if (inline) return <div className={`${styles.row} ${styles.rowInline}`}>{inline}</div>;
   if (fixed)
     return (
       <div className={`${styles.row} ${styles.rowFixed}`}>
@@ -61,6 +62,8 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem, type
         What kind of entry
       </p>
       <KindTiles kinds={f.kinds} type={draft.type} onPick={f.setType} />
+      {f.planned}
+      {f.emergency}
       <div className={styles.rows}>
         {f.fields.map((field) => (
           <Row key={field.key} field={field} open={f.open === field.id && !field.fixed} onToggle={f.toggle} />

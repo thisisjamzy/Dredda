@@ -245,6 +245,9 @@ export interface FirestoreTransaction {
   // other Savings entry, and still shows up in Transaction History; only
   // its effect on the account's own balance differs.
   isFrozenSavings?: boolean;
+  // Dredda's own (build brief B2): a not planned expense that was an
+  // emergency. Only ever true, and only with no bucketItem. Dreda ignores it.
+  emergency?: boolean;
   // PRD-BUDGETS-V2.md section 4.3: which basket item this transaction pays
   // for. The single source of truth for "spent against item X in month M"
   // (src/shared/budget/monthBudget.ts); nothing on the item itself is

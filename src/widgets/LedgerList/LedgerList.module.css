@@ -97,3 +97,8 @@
     display: none;
   }
 }
+
+/* The key under the list (build brief B2). */
+.key {
+  padding-block: var(--space-3);
+}

@@ -4,7 +4,8 @@
 // amount, direction, bucket, category, method, date), so a sort or filter
 // saved in Dreda still applies. Pure.
 
-import { dateRange, type DateValue, type FieldDef, type ListQuery } from '@/src/core/shared/listQuery/engine';
+import { dateRange, type DateValue, type FieldDef, type Group, type ListQuery, type Rule } from '@/src/core/shared/listQuery/engine';
+import { budgetKindOf, KIND_FILTERS } from './budgetKind';
 import type { LedgerRow } from './ledger';
 
 export interface LedgerLookups {
@@ -47,15 +48,17 @@ export function ledgerFields({ wallets, baskets, items, categories }: LedgerLook
         { value: 'transfer', label: 'Transfer' },
       ],
     },
+    // Kind (build brief B2): an emergency answers both Not planned and
+    // Emergencies only; narrowKinds makes the second narrow the first.
     {
-      id: 'budget',
-      label: 'In the budget',
+      id: 'kind',
+      label: 'Kind',
       type: 'select',
-      get: (r) => (r.plan === 'Planned' ? 'planned' : r.plan === 'Unplanned' ? 'not_planned' : null),
-      options: [
-        { value: 'planned', label: 'Planned' },
-        { value: 'not_planned', label: 'Not planned' },
-      ],
+      get: (r) => {
+        const k = budgetKindOf(r);
+        return k === 'emergency' ? ['notPlanned', 'emergencies'] : k;
+      },
+      options: KIND_FILTERS,
     },
     { id: 'date', label: 'Date', type: 'date', get: (r) => r.date },
     { id: 'amount', label: 'Amount', type: 'currency', get: (r) => Math.abs(r.amount) },
@@ -90,4 +93,16 @@ export function dateWindow(query: ListQuery, now: Date): { from: number; to: num
   if (rule.op === 'is' || rule.op === 'within') return { from: start.getTime(), to: end.getTime() };
   if (rule.op === 'after' || rule.op === 'on_or_after') return { from: start.getTime(), to: now.getTime() + 366 * 86400000 };
   return null;
+}
+
+/** "Emergencies only" sits under Not planned and narrows it: where a Kind
+ *  rule has both, only emergencies pass. Other rules are left as they are. */
+export function narrowKinds(query: ListQuery, field = 'kind', broad = 'notPlanned'): ListQuery {
+  const narrow = <R extends Rule | Group>(r: R): R => {
+    if (r.kind === 'group') return { ...r, rules: r.rules.map(narrow) };
+    const v = r.value;
+    if (r.field !== field || !Array.isArray(v) || !v.includes('emergencies') || !v.includes(broad)) return r;
+    return { ...r, value: v.filter((x) => x !== broad) };
+  };
+  return { ...query, filters: query.filters.map(narrow), advanced: query.advanced ? narrow(query.advanced) : null };
 }

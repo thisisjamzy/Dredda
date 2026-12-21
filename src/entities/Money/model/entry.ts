@@ -110,6 +110,8 @@ export interface EntryLookups {
   goals: EntryGoal[];
   debts: EntryDebt[];
   investments?: EntryInvestment[];
+  /** The month's unplanned spending so far, and the part that was an emergency. For the preview. */
+  unplanned?: { total: number; emergency: number };
 }
 
 export interface EntryDraft {
@@ -121,6 +123,8 @@ export interface EntryDraft {
   bucketId: string | null;
   itemId: string | null;
   notPlanned: boolean;
+  /** A not planned expense that was an emergency (build brief B2). */
+  emergency: boolean;
   categoryId: string | null;
   fromId: string | null;
   toId: string | null;
@@ -154,7 +158,7 @@ const dateOfDay = (day: string) => {
 };
 
 export function emptyEntry(now: Date, type: EntryType = 'expense'): EntryDraft {
-  return { type, amount: '', note: '', bucketId: null, itemId: null, notPlanned: false, categoryId: null, fromId: null, toId: null, charge: '', goalId: null, debtId: null, borrowed: false, investmentId: null, investmentDue: null, lender: '', repayBy: '', planEach: '', planOften: 'monthly', day: dayOf(now), time: null };
+  return { type, amount: '', note: '', bucketId: null, itemId: null, notPlanned: false, emergency: false, categoryId: null, fromId: null, toId: null, charge: '', goalId: null, debtId: null, borrowed: false, investmentId: null, investmentDue: null, lender: '', repayBy: '', planEach: '', planOften: 'monthly', day: dayOf(now), time: null };
 }
 
 // ---- The amount ----
@@ -216,14 +220,21 @@ export function withType(d: EntryDraft, type: EntryType): EntryDraft {
 
 export function withBasket(d: EntryDraft, bucketId: string | null): EntryDraft {
   d = { ...d, investmentId: null, investmentDue: null };
-  if (bucketId === null) return { ...d, bucketId: null, itemId: null, notPlanned: true };
-  return { ...d, bucketId, itemId: d.bucketId === bucketId ? d.itemId : null, notPlanned: false, categoryId: d.bucketId === bucketId ? d.categoryId : null };
+  if (bucketId === null) return { ...d, bucketId: null, itemId: null, notPlanned: true, categoryId: d.notPlanned ? d.categoryId : null };
+  return { ...d, bucketId, itemId: d.bucketId === bucketId ? d.itemId : null, notPlanned: false, emergency: false, categoryId: d.bucketId === bucketId ? d.categoryId : null };
+}
+
+/** "Was it planned?" or "Did you expect it?": Planned (Expected) asks for the
+ *  basket and item; Not planned (Unexpected) for what it was and a category. */
+export function withPlanned(d: EntryDraft, planned: boolean): EntryDraft {
+  if (planned === !d.notPlanned) return d;
+  return planned ? { ...d, notPlanned: false, emergency: false, categoryId: null, bucketId: null, itemId: null } : withBasket(d, null);
 }
 
 /** Choosing an item sets its category, and its wallet when none is chosen yet. */
 export function withItem(d: EntryDraft, item: EntryItem): EntryDraft {
   const walletKey = d.type === 'income' ? 'toId' : 'fromId';
-  return { ...d, bucketId: item.bucketId, itemId: item.itemId, notPlanned: false, categoryId: item.categoryId, [walletKey]: d[walletKey] ?? item.accountId, amount: d.amount || (item.left > 0 ? String(Math.round(item.left)) : '') };
+  return { ...d, bucketId: item.bucketId, itemId: item.itemId, notPlanned: false, emergency: false, categoryId: item.categoryId, [walletKey]: d[walletKey] ?? item.accountId, amount: d.amount || (item.left > 0 ? String(Math.round(item.left)) : '') };
 }
 
 /** A return from an investment: its own category, and the amount expected when none is typed. */
@@ -259,7 +270,7 @@ export function summaryOf(d: EntryDraft, look: EntryLookups): string {
     const inv = investmentOf(d, look);
     if (inv) return `Return from ${inv.name}`;
     if (item) return `${item.name}, in ${item.bucketName}`;
-    if (d.notPlanned) return `${nameIn(look.categories, d.categoryId) ?? 'No category yet'}, not planned`;
+    if (d.notPlanned) return `${d.type === 'income' ? 'Unexpected' : d.emergency ? 'Not planned, an emergency' : 'Not planned'}, ${nameIn(look.categories, d.categoryId) ?? 'no category yet'}`;
     return 'Choose what it is for';
   }
   if (d.type === 'savings') {
@@ -307,7 +318,7 @@ export function entryProblem(d: EntryDraft, look: EntryLookups): string | null {
   if (borrowed && !d.lender.trim()) return 'Say who lent it to you.';
   if (borrowed && d.repayBy && d.repayBy < d.day) return '"Repay by" is before the date it came in.';
   if ((d.type === 'expense' || d.type === 'income') && !borrowed && !investmentOf(d, look)) {
-    if (!d.itemId && !d.notPlanned) return d.type === 'expense' ? 'Choose the basket it is paid from, or Not planned.' : 'Choose what it is for, or Not planned.';
+    if (!d.itemId && !d.notPlanned) return d.type === 'expense' ? 'Choose the basket it is paid from, or Not planned.' : 'Choose what it is for, or Unexpected.';
     if (d.notPlanned && !d.categoryId) return 'Choose a category.';
   }
   if (d.type === 'debt' && !d.debtId) return 'Choose the debt.';
@@ -382,6 +393,8 @@ export interface StoredEntry {
   timeSource?: 'user' | 'recorded' | null;
   amount: number;
   description?: string;
+  /** Dredda's own: a not planned expense that was an emergency. */
+  emergency?: boolean;
   // A transaction
   type?: string;
   direction?: 'Inflow' | 'Outflow';
@@ -433,5 +446,6 @@ export function draftOfStored(s: StoredEntry, time: number | null): EntryDraft {
     bucketId: link?.bucketId ?? null,
     itemId: link?.itemId ?? null,
     notPlanned: !link,
+    emergency: !income && !link && Boolean(s.emergency),
   };
 }

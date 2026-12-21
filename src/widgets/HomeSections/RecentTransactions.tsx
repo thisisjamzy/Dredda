@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { EntryRow, EntryRowHead, entryRowClass, shortMonth, type RecentRow } from '@/src/entities/Money';
+import { EntryRow, EntryRowHead, entryRowClass, KindKey, shortMonth, type RecentRow } from '@/src/entities/Money';
 import { clockTime } from '@/src/shared/lib/dates';
 import styles from './HomeSections.module.css';
 
@@ -17,9 +17,7 @@ export function RecentTransactions({ rows }: { rows: RecentRow[] }) {
           See all
         </Link>
       </div>
-      <p className={styles.planKey}>
-        <span className={`${styles.key} ${styles.keyPlanned}`} /> Planned <span className={`${styles.key} ${styles.keyUnplanned}`} /> Unplanned
-      </p>
+      <KindKey className={styles.planKey} />
 
       {rows.length === 0 ? (
         <p className={styles.empty}>Nothing recorded yet. Entries you add show up here.</p>

@@ -60,6 +60,12 @@ export function useEntryOptions(day: string) {
             due: i.due,
           })),
         categories: categories.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
+        unplanned: {
+          total: cur.budget.flows.unplannedSpent,
+          emergency: [...cur.transactionsById.values()]
+            .filter((t) => t.emergency && !t.bucketItem && t.type === 'Expense')
+            .reduce((sum, t) => sum + toDisplay(ctx, t.amount, accounts.find((a) => a.id === t.accountId)?.currency ?? ctx.base), 0),
+        },
         goals: goals.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name })),
         investments: investmentChoices(invest.investments, invest.now),
         debts: owed.map((d) => ({ id: d.id, name: d.name, lender: d.lender ?? '', balance: toDisplay(ctx, d.currentBalance, d.currency), side: d.direction ?? ('owe' as const) })),
@@ -69,5 +75,5 @@ export function useEntryOptions(day: string) {
         return d ? { id: d.id, name: d.name, debtType: d.debtType, principalAmount: d.principalAmount, paymentPlan: d.paymentPlan } : null;
       },
     };
-  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget.items, categories, goals, debts, settings, invest.investments, invest.now]);
+  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget.items, cur.budget.flows.unplannedSpent, cur.transactionsById, categories, goals, debts, settings, invest.investments, invest.now]);
 }

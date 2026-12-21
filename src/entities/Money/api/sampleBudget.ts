@@ -19,7 +19,7 @@ const UNPLANNED_CATEGORIES: Record<string, string> = {
   'cat-snacks': 'Snacks',
 };
 
-type Spend = [month: number, day: number, name: string, amount: number, wallet: string, category: string];
+type Spend = [month: number, day: number, name: string, amount: number, wallet: string, category: string, emergency?: boolean];
 
 /** Spending with no basket: December as the design lists it, November's
  *  biggest surprises, and the months before adding up to the design's bars. */
@@ -30,8 +30,8 @@ const UNPLANNED: Spend[] = [
   [11, 8, 'Shoe repair', 2000, 'cash', 'cat-repairs'],
   [11, 6, 'Airtime', 2000, 'cash', 'cat-phone'],
   [11, 5, 'Birthday gift', 6000, 'everyday', 'cat-gifts'],
-  [11, 3, 'Taxi at night', 4000, 'cash', 'cat-transport'],
-  [10, 12, 'Phone repair', 15000, 'everyday', 'cat-repairs'],
+  [11, 3, 'Taxi at night', 4000, 'cash', 'cat-transport', true],
+  [10, 12, 'Phone repair', 15000, 'everyday', 'cat-repairs', true],
   [10, 21, 'Eating out', 12000, 'mtn', 'cat-eating'],
   [10, 7, 'Wedding gift', 10000, 'everyday', 'cat-gifts'],
   [10, 25, 'Taxi at night', 5000, 'cash', 'cat-transport'],
@@ -73,9 +73,9 @@ export const SAMPLE_BUDGET_TXS: BudgetTx[] = [
       itemId: p.itemId,
     };
   }),
-  ...UNPLANNED.map(([m, d, name, amount, walletId, categoryId], n) => {
+  ...UNPLANNED.map(([m, d, name, amount, walletId, categoryId, emergency], n) => {
     const date = new Date(2026, m, d, 12, 0);
-    return { id: `spent-${n}`, date, month: monthKeyOf(date), name, amount, walletId, categoryId, type: 'Expense', linked: false };
+    return { id: `spent-${n}`, date, month: monthKeyOf(date), name, amount, walletId, categoryId, type: 'Expense', linked: false, emergency: Boolean(emergency) };
   }),
 ];
 

@@ -28,14 +28,14 @@ export function rowFigure(row: RecentRow): number {
 /** The chip under the amount on phones and tablets. */
 export function rowChip(row: RecentRow): RowChip | null {
   if (row.kind === 'transfer') return null;
-  if (row.kind === 'expense') return row.plan === 'Unplanned' ? { label: 'Not planned', tone: 'off' } : { label: row.basket, tone: 'plain' };
+  if (row.kind === 'expense') return row.plan === 'Unplanned' ? { label: row.emergency ? 'Not planned*' : 'Not planned', tone: 'off' } : { label: row.basket, tone: 'plain' };
   if (row.kind === 'income') return row.inBasket ? { label: row.basket, tone: 'plain' } : { label: 'Unexpected', tone: 'plain' };
   return row.inBasket ? { label: row.basket, tone: 'plain' } : null;
 }
 
 /** The "In the budget?" column on computers. */
 export function rowBudget(row: RecentRow): RowChip | null {
-  if (row.kind === 'expense') return row.plan === 'Unplanned' ? { label: 'Not planned', tone: 'off' } : { label: 'Planned', tone: 'plain' };
-  if (row.kind === 'income' && !row.inBasket) return { label: 'Unexpected', tone: 'plain' };
+  if (row.kind === 'expense') return row.plan === 'Unplanned' ? { label: row.emergency ? 'Not planned*' : 'Not planned', tone: 'off' } : { label: 'Planned', tone: 'plain' };
+  if (row.kind === 'income') return row.inBasket ? { label: 'Expected', tone: 'plain' } : { label: 'Unexpected', tone: 'plain' };
   return null;
 }

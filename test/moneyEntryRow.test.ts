@@ -30,5 +30,12 @@ test('the chip: basket, Not planned, or Unexpected', () => {
 test('the budget column on computers', () => {
   assert.deepEqual(rowBudget(base), { label: 'Planned', tone: 'plain' });
   assert.deepEqual(rowBudget({ ...base, plan: 'Unplanned' }), { label: 'Not planned', tone: 'off' });
-  assert.equal(rowBudget({ ...base, kind: 'income', plan: null }), null);
+  assert.deepEqual(rowBudget({ ...base, kind: 'income', plan: null }), { label: 'Expected', tone: 'plain' });
+  assert.deepEqual(rowBudget({ ...base, kind: 'income', plan: null, inBasket: false }), { label: 'Unexpected', tone: 'plain' });
+  assert.equal(rowBudget({ ...base, kind: 'transfer', plan: null }), null);
+});
+
+test('an emergency keeps Not planned, with an asterisk', () => {
+  assert.deepEqual(rowChip({ ...base, plan: 'Unplanned', inBasket: false, emergency: true }), { label: 'Not planned*', tone: 'off' });
+  assert.deepEqual(rowBudget({ ...base, plan: 'Unplanned', inBasket: false, emergency: true }), { label: 'Not planned*', tone: 'off' });
 });

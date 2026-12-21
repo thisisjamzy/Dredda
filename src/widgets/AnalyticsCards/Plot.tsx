@@ -281,16 +281,36 @@ export function Plot({ chart, label }: { chart: AnalyticsChart; label: string })
   if (chart.kind === 'trend') return <Trend chart={chart} label={label} />;
   if (chart.kind === 'shares') return <Shares rows={chart.rows} />;
   if (chart.kind === 'split') {
+    // Planned grey, not planned pale red, emergencies red (build brief B2).
+    const ordinary = Math.max(0, chart.unplanned - chart.emergency);
     const total = chart.planned + chart.unplanned;
-    const cut = total > 0 ? chart.planned / total : 0;
-    const gap = chart.planned > 0.5 && chart.unplanned > 0.5 ? 0.005 : 0;
+    const parts = [
+      { value: chart.planned, className: styles.grey },
+      { value: ordinary, className: chart.emergency > 0.5 ? styles.pale : styles.red },
+      { value: chart.emergency, className: styles.solid },
+    ].filter((x) => x.value > 0.5);
+    const gap = 0.005;
+    let at = 0;
+    const track =
+      total > 0
+        ? parts.map((x, i) => {
+            const from = at;
+            at += x.value / total;
+            return { from: i === 0 ? from : from + gap, to: i === parts.length - 1 ? at : at - gap, className: x.className };
+          })
+        : [];
     return (
       <div>
-        <Track parts={total > 0 ? [{ from: 0, to: cut - gap, className: styles.grey }, { from: cut + gap, to: 1, className: styles.red }] : []} />
+        <Track parts={track} />
         <Legend
           items={[
             { name: `Planned ${say(chart.planned)}`, mark: styles.greyKey },
-            { name: `Unplanned ${say(chart.unplanned)}`, mark: styles.redKey },
+            ...(chart.emergency > 0.5
+              ? [
+                  { name: `Not planned ${say(ordinary)}`, mark: styles.paleKey },
+                  { name: `Emergencies* ${say(chart.emergency)}`, mark: styles.solidKey },
+                ]
+              : [{ name: `Unplanned ${say(chart.unplanned)}`, mark: styles.redKey }]),
           ]}
         />
       </div>

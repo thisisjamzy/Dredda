@@ -85,19 +85,20 @@ export function previewRow(d: EntryDraft, look: EntryLookups, now: Date): Recent
   const goal = look.goals.find((g) => g.id === d.goalId)?.name ?? '';
   const into = comesIn(d, look);
   const title =
-    d.type === 'transfer' ? `Moved to ${nameOf(look.wallets, d.toId) || 'a wallet'}` : d.type === 'savings' ? goal || 'Savings' : d.type === 'debt' ? debt?.name || 'Debt repayment' : item?.name || inv?.name || category || d.note.trim() || ENTRY_TITLE[d.type];
+    d.type === 'transfer' ? `Moved to ${nameOf(look.wallets, d.toId) || 'a wallet'}` : d.type === 'savings' ? goal || 'Savings' : d.type === 'debt' ? debt?.name || 'Debt repayment' : item?.name || inv?.name || d.note.trim() || category || ENTRY_TITLE[d.type];
   const basket = item?.bucketName ?? (d.type === 'savings' ? 'Savings' : d.type === 'debt' ? 'Debts' : '');
   return {
     id: 'preview',
     kind: d.type === 'debt' ? (into ? 'income' : 'expense') : d.type,
     title,
-    note: [basket, category].filter(Boolean).join(', ') || d.note.trim(),
+    note: [d.notPlanned && (d.type === 'expense' || d.type === 'income') ? (d.type === 'income' ? 'Unexpected' : 'Not planned') : basket, category].filter(Boolean).join(', ') || d.note.trim(),
     basket,
     category,
     plan: d.type === 'expense' ? (item ? 'Planned' : 'Unplanned') : null,
     wallet: nameOf(look.wallets, d.type === 'income' ? d.toId : d.fromId) || 'Choose a wallet',
     toWallet: d.type === 'transfer' || d.type === 'savings' ? nameOf(look.wallets, d.toId) : '',
     inBasket: Boolean(item) || d.type === 'debt',
+    emergency: d.type === 'expense' && d.notPlanned && d.emergency,
     amount: into || d.type === 'income' ? amount : -amount,
     date: now,
     href: '',
@@ -121,7 +122,8 @@ function keysOf(d: EntryDraft, look: EntryLookups, now: Date): PreviewKey[] {
     if (d.type === 'savings') keys.push({ field: 'goal', label: 'Savings basket', value: look.goals.find((g) => g.id === d.goalId)?.name ?? 'None' });
   }
   keys.push({ field: 'when', label: 'Date and time', value: whenLabel(d.day, d.time, now) });
-  keys.push({ field: 'note', label: 'Note', value: d.note.trim() || 'No note yet' });
+  // Not planned and Unexpected: the note is what it was, already the row's name.
+  if (!((d.type === 'expense' || d.type === 'income') && d.notPlanned)) keys.push({ field: 'note', label: 'Note', value: d.note.trim() || 'No note yet' });
   return keys;
 }
 
@@ -158,6 +160,12 @@ function changesOf(d: EntryDraft, look: EntryLookups): PreviewChange[] {
     changes.push({ key: 'bills', field: 'item', label: 'Bills still due', note: n === 0 ? 'All paid' : `${n} ${n === 1 ? 'payment' : 'payments'} left`, before: sum(billsBefore), after: sum(billsAfter) });
   }
 
+  // Unplanned spending this month, and the emergency part of it (build brief B2).
+  if (d.type === 'expense' && d.notPlanned && look.unplanned && amount > 0) {
+    const emergency = look.unplanned.emergency + (d.emergency ? amount : 0);
+    changes.push({ key: 'unplanned', field: 'category', label: `Unplanned in ${monthName(d.day)}`, note: emergency > 0.5 ? `${fmt(emergency)}* of it was an emergency` : '', before: look.unplanned.total, after: look.unplanned.total + amount });
+  }
+
   // A debt paid back.
   const debt = debtOf(d, look);
   if (debt && amount > 0) {
@@ -166,10 +174,12 @@ function changesOf(d: EntryDraft, look: EntryLookups): PreviewChange[] {
   }
 
   // Money to move to cover the bills, as Home works it out.
-  const moveOf = (l: EntryLookups) => moneyToMove(homeWallets(l.wallets), billsOf(l.items))?.amount ?? 0;
+  const moveOf = (l: EntryLookups) => moneyToMove(homeWallets(l.wallets), billsOf(l.items));
   const moveBefore = moveOf(look);
   const moveAfter = moveOf(after);
-  if (Math.abs(moveBefore - moveAfter) >= 0.5) changes.push({ key: 'move', field: 'wallet', label: 'Money to move', note: '', before: moveBefore, after: moveAfter });
+  const short = moveAfter ?? moveBefore;
+  if (Math.abs((moveBefore?.amount ?? 0) - (moveAfter?.amount ?? 0)) >= 0.5)
+    changes.push({ key: 'move', field: 'wallet', label: 'Money to move', note: moveAfter ? `${nameOf(look.wallets, short!.toId)} needs ${fmt(moveAfter.billsDue)} for bills` : 'Every bill is covered', before: moveBefore?.amount ?? 0, after: moveAfter?.amount ?? 0 });
 
   return changes;
 }

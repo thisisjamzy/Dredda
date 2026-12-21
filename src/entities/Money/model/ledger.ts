@@ -38,6 +38,8 @@ export interface LedgerTx {
   /** Debt repayments and balance fixes never go in a basket. */
   fixed?: boolean;
   investment?: { id: string; part: InvestmentPart } | null;
+  /** Dredda's own: a not planned expense that was an emergency. */
+  emergency?: boolean;
 }
 
 export interface LedgerTransfer {
@@ -71,7 +73,8 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
     const kind = kindOf(t);
     const item = t.bucketItem ? names.item(t.bucketItem.bucketId, t.bucketItem.itemId) : null;
     const category = names.category(t.categoryId);
-    const title = item ?? (category || t.description || 'Entry');
+    // Not on a basket item: what it was (the description), else its category (build brief B2).
+    const title = item ?? (t.description.trim() || category || 'Entry');
     const value = names.display(t.amount, t.accountId);
     const inflow = t.direction === 'Inflow';
     return {
@@ -94,6 +97,7 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       route: '',
       toWallet: '',
       inBasket: Boolean(t.bucketItem),
+      emergency: kind === 'expense' && !t.bucketItem && Boolean(t.emergency),
       charge: 0,
       assignable: kind === 'expense' && !t.bucketItem && !t.fixed && Boolean(t.categoryId),
       investment: t.investment ?? null,

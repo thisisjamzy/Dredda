@@ -25,6 +25,7 @@ import {
   withBasket,
   withInvestment,
   withItem,
+  withPlanned,
   withType,
   type EntryDraft,
   type EntryLookups,
@@ -33,7 +34,7 @@ import {
   shortMonth as shortMonthOf,
 } from '@/src/entities/Money';
 import { spring } from '@/src/shared/motion/tokens';
-import { DateField, PressButton, RangeCalendar, Select, Switch, TextField } from '@/src/shared/ui';
+import { DateField, PressButton, RangeCalendar, Segmented, Select, Switch, TextField } from '@/src/shared/ui';
 import styles from '../NewEntry.module.css';
 
 export const TYPE_ICON: Record<EntryType, LucideIcon> = { expense: ArrowUpRight, income: ArrowDownLeft, savings: Vault, transfer: ArrowLeftRight, debt: HandCoins };
@@ -69,7 +70,7 @@ function Choice({ label, note, chosen, onPick }: { label: string; note?: string;
 }
 
 
-export type FieldId = 'return' | 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'loan' | 'when' | 'date' | 'time' | 'kind';
+export type FieldId = 'return' | 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'loan' | 'when' | 'date' | 'time' | 'kind' | 'planned' | 'what' | 'emergency';
 
 /** One field of the entry: what it shows, and the choices it opens. */
 export interface EntryField {
@@ -81,6 +82,8 @@ export interface EntryField {
   /** Filled in by the app: shown, never tapped. */
   fixed?: boolean;
   body?: ReactNode;
+  /** Typed or switched in place, not opened: What was it?, Was it planned?, the emergency switch. */
+  inline?: ReactNode;
 }
 
 type FieldProps = {
@@ -140,7 +143,36 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
   const fields: EntryField[] = [];
   const add = (f: Omit<EntryField, 'key'> & { key?: string }) => fields.push({ key: f.id, ...f });
 
-  if (d.type === 'expense' || d.type === 'income') {
+  const ei = d.type === 'expense' || d.type === 'income';
+  const plannedWord = d.type === 'income' ? { ask: 'Did you expect it?', yes: 'Expected', no: 'Unexpected' } : { ask: 'Was it planned?', yes: 'Planned', no: 'Not planned' };
+  const plannedControl = ei ? (
+    <div className={styles.plannedRow}>
+      <span className={styles.plannedAsk}>{plannedWord.ask}</span>
+      <Segmented quiet label={plannedWord.ask} value={d.notPlanned ? 'no' : 'yes'} options={[{ value: 'yes', label: plannedWord.yes }, { value: 'no', label: plannedWord.no }]} onChange={(v) => pick(withPlanned(d, v === 'yes'), v === 'yes' ? 'basket' : null)} />
+    </div>
+  ) : null;
+  const emergencyControl =
+    d.type === 'expense' && d.notPlanned ? (
+      <Switch
+        label={
+          <>
+            This was an emergency<span className={styles.asterisk}>*</span>
+          </>
+        }
+        checked={d.emergency}
+        onChange={(on) => onChange({ ...d, emergency: on })}
+        className={styles.emergencySwitch}
+      />
+    ) : null;
+  const whatField = (
+    <label className={styles.what}>
+      <span className={styles.whatLabel}>What was it?</span>
+      <input className={styles.whatInput} value={d.note} placeholder={d.type === 'income' ? 'A gift, a refund...' : 'Medicine, a repair...'} maxLength={200} autoComplete="off" onChange={(e) => onChange({ ...d, note: e.target.value })} />
+    </label>
+  );
+
+  if (ei && d.notPlanned) add({ id: 'what', label: 'What was it?', value: d.note, inline: whatField });
+  if (ei && !d.notPlanned) {
     add({
       id: 'basket',
       label: investments.length ? 'Basket or investment' : 'Basket',
@@ -154,9 +186,8 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
             {investments.map((i) => (
               <Choice key={i.id} label={i.name} note={i.due ? `A return, ${fcfa(i.due.amount)} expected ${shortDay(i.due.date)}` : 'A return from this investment'} chosen={d.investmentId === i.id} onPick={() => pick(withInvestment(d, i))} />
             ))}
-            <Choice label="Not planned" note={d.type === 'expense' ? 'Counts as unplanned spending' : 'Money you did not plan for'} chosen={d.notPlanned} onPick={() => pick(withBasket(d, null), 'category')} />
           </ul>
-          {baskets.length === 0 && <p className={styles.choiceNote}>No baskets this month. Make one on the Baskets page, or choose Not planned.</p>}
+          {baskets.length === 0 && <p className={styles.choiceNote}>{d.type === 'expense' ? 'No baskets this month. Make one on the Baskets page, or choose Not planned.' : 'No income baskets this month. Make one on the Baskets page, or choose Unexpected.'}</p>}
         </>
       ),
     });
@@ -185,8 +216,12 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
           </ul>
         ),
       });
+  }
+  if (ei) {
     const walletKey = d.type === 'income' ? 'toId' : 'fromId';
-    add({ id: d.type === 'income' ? 'to' : 'from', label: d.type === 'income' ? 'Into wallet' : 'From wallet', value: walletName(d[walletKey]), body: walletList(walletKey, usable, null) });
+    const walletField: EntryField = { id: d.type === 'income' ? 'to' : 'from', key: 'wallet', label: d.type === 'income' ? 'Into wallet' : 'From wallet', value: walletName(d[walletKey]), body: walletList(walletKey, usable, null) };
+    // Not planned: what it was and its category come first, as the design lists them.
+    if (!d.notPlanned) add(walletField);
     if (investment) add({ id: 'category', label: 'Category', value: 'Investment returns, set for you', fixed: true });
     else if (d.notPlanned)
       add({
@@ -216,7 +251,10 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
           </>
         ),
       });
-    else add({ id: 'category', label: 'Category', value: item ? `${item.categoryName || 'None'}, set by the item` : 'Set by the item', fixed: true });
+    else if (!split) add({ id: 'category', label: 'Category', value: item ? `${item.categoryName || 'None'}, set by the item` : 'Set by the item', fixed: true });
+    if (d.notPlanned) add(walletField);
+    // Web and tablet: Was it planned? takes the place of the category set by the item.
+    if (split && !d.notPlanned) add({ id: 'planned', label: plannedWord.ask, value: plannedWord.yes, inline: plannedControl });
   }
 
   if (d.type === 'savings') {
@@ -287,7 +325,7 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
       }}
     />
   );
-  if (split) {
+  if (split && !(ei && d.notPlanned)) {
     add({ id: 'date', label: 'Date', value: longDay(d.day), body: calendar });
     add({ id: 'time', label: 'Time', value: clockOf(d.time ?? now.getHours() * 60 + now.getMinutes()), body: <div className={styles.timeRow}>{timeField}</div> });
   } else
@@ -333,5 +371,10 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
   const kinds = ENTRY_TYPES.filter((t) => !types || types.includes(t.value));
   const setType = (t: EntryType) => pick(withType(d, t));
 
-  return { fields, open, setOpen, toggle, loan, dialogs, kinds, setType };
+  if (split && ei && d.notPlanned) {
+    add({ id: 'planned', label: plannedWord.ask, value: plannedWord.no, inline: plannedControl });
+    if (emergencyControl) add({ id: 'emergency', label: 'This was an emergency', value: d.emergency ? 'Yes' : 'No', inline: <div className={styles.emergencyCell}>{emergencyControl}</div> });
+  }
+
+  return { fields, open, setOpen, toggle, loan, dialogs, kinds, setType, planned: split ? null : plannedControl, emergency: split ? null : emergencyControl };
 }

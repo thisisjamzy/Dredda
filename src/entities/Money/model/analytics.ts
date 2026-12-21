@@ -12,6 +12,8 @@ import { applyQuery, hasValue, type FieldDef, type Group, type ListQuery, type R
 import { balanceOf, replayDebt } from '@/src/core/viewmodels/debtInterest';
 import { shortMonth } from '@/src/shared/lib/dates';
 import { monthWord } from './baskets';
+import { emergencyAverage } from './budgetKind';
+import { narrowKinds } from './ledgerFields';
 import { debtView, isDebt, type DebtSource } from './debts';
 import { investmentView, type InvestmentSource } from './investments';
 import { marked as m, shortDay } from './format';
@@ -40,6 +42,8 @@ export interface AnalyticsTx {
   itemId: string | null;
   categoryId: string | null;
   categoryName: string;
+  /** Dredda's own: a not planned expense that was an emergency (build brief B2). */
+  emergency?: boolean;
 }
 
 export interface AnalyticsIncome {
@@ -201,7 +205,18 @@ export function analyticsFields(input: Pick<AnalyticsInput, 'txs' | 'wallets'>):
     { id: 'wallet', label: 'Wallet', type: 'select', get: (t) => t.walletId, options: input.wallets.map((w) => ({ value: w.id, label: w.name })) },
     { id: 'basket', label: 'Basket', type: 'select', get: (t) => t.basketId ?? NO_BASKET, options: [...named((t) => [t.basketId, t.basketName]), { value: NO_BASKET, label: 'No basket' }] },
     { id: 'category', label: 'Category', type: 'select', get: (t) => t.categoryId, options: named((t) => [t.categoryId, t.categoryName]) },
-    { id: 'plan', label: 'In the budget', type: 'select', get: (t) => (t.basketId ? 'planned' : 'unplanned'), options: [{ value: 'planned', label: 'Planned' }, { value: 'unplanned', label: 'Not planned' }] },
+    // Emergencies only (build brief B2): a quick choice that narrows Not planned.
+    {
+      id: 'plan',
+      label: 'In the budget',
+      type: 'select',
+      get: (t) => (t.basketId ? 'planned' : t.emergency ? ['unplanned', 'emergencies'] : 'unplanned'),
+      options: [
+        { value: 'planned', label: 'Planned' },
+        { value: 'unplanned', label: 'Not planned' },
+        { value: 'emergencies', label: 'Emergencies only' },
+      ],
+    },
   ];
 }
 
@@ -220,7 +235,7 @@ export interface AnalyticsScope {
 export function analyticsScope(input: AnalyticsInput, query: ListQuery, fields = analyticsFields(input)): AnalyticsScope {
   const rules = [...query.filters, ...rulesOf(query.advanced)].filter(hasValue);
   if (!rules.length) return { txs: input.txs, walletIds: null, spendingOnly: false, from: '' };
-  const txs = applyQuery(input.txs, query, fields, input.now);
+  const txs = applyQuery(input.txs, narrowKinds(query, 'plan', 'unplanned'), fields, input.now);
   if (rules.some((r) => r.field !== 'wallet')) return { txs, walletIds: null, spendingOnly: true, from: '' };
   const blank: AnalyticsTx = { id: '', date: input.now, kind: 'expense', amount: 0, name: '', walletId: '', basketId: null, basketName: null, itemId: null, categoryId: null, categoryName: '' };
   const allowed = applyQuery(input.wallets.map((w) => ({ ...blank, id: w.id, walletId: w.id })), query, fields, input.now).map((t) => t.walletId);
@@ -238,7 +253,7 @@ export type AnalyticsChart =
   | { kind: 'bars'; names: string[]; tones: ('red' | 'grey')[]; slots: { label: string; long: string; current: boolean; values: number[] }[] }
   | { kind: 'trend'; name: string; points: { label: string; long: string; value: number }[] }
   | { kind: 'shares'; rows: { name: string; value: number }[] }
-  | { kind: 'split'; planned: number; unplanned: number }
+  | { kind: 'split'; planned: number; unplanned: number; emergency: number }
   | { kind: 'progress'; value: number; total: number; byNow: number; label: string };
 
 export interface AnalyticsCard {
@@ -409,21 +424,36 @@ function plannedCard(s: AnalyticsScope, p: AnalyticsPeriod): AnalyticsCard {
   for (const t of rows) names.set(t.name, (names.get(t.name) ?? 0) + t.amount);
   const most = [...names].sort((a, b) => b[1] - a[1]).slice(0, 2);
   const inHundred = spent > 0.5 ? Math.round((unplanned / spent) * 100) : 0;
+  const emergency = sum(rows.filter((t) => t.emergency), (t) => t.amount);
+  const rainy = emergency > 0.5 ? emergencyAverage(wholeMonthEmergencies(s.txs, p.soFar.end)) : 0;
+  const rainyWords = rainy > 0.5 ? ` Emergencies took about ${m(rainy)} a month. A rainy day basket of ${m(rainy)} would cover them.` : '';
   return {
     id: 'planned',
     title: 'Planned against unplanned spending',
     figure: unplanned,
     unit: 'not planned',
     change: moreOrLess(unplanned, sum(loose(p.previousSoFar), (t) => t.amount), p, 'less', hasPrevious(s.txs, p)),
-    chart: { kind: 'split', planned: r2(Math.max(0, spent - unplanned)), unplanned },
+    chart: { kind: 'split', planned: r2(Math.max(0, spent - unplanned)), unplanned, emergency: r2(Math.min(emergency, unplanned)) },
     sentence:
       unplanned <= 0.5
         ? spent > 0.5
           ? `Everything you spent${s.from} was planned.`
           : 'Spending you did not plan shows here.'
-        : `${inHundred < 1 ? 'Less than 1' : inHundred} in every 100 francs you spent ${inHundred === 1 ? 'was' : 'were'} not planned. ${most.length > 1 ? `${most[0][0]} and ${inSentence(most[1][0])} were` : `${most[0][0]} was`} ${names.size > 2 ? 'most' : 'all'} of it.`,
+        : `${inHundred < 1 ? 'Less than 1' : inHundred} in every 100 francs you spent ${inHundred === 1 ? 'was' : 'were'} not planned. ${most.length > 1 ? `${most[0][0]} and ${inSentence(most[1][0])} were` : `${most[0][0]} was`} ${names.size > 2 ? 'most' : 'all'} of it.${rainyWords}`,
     link: unplanned > 0.5 ? { href: '/budget/unplanned', label: 'See what it was' } : null,
   };
+}
+
+/** Emergency spending in each whole month before the one `now` is in, from
+ *  the first month with any spending; months with none count as nought. */
+export function wholeMonthEmergencies(txs: AnalyticsTx[], now: Date): number[] {
+  const current = monthKeyOf(now);
+  const spentMonths = txs.filter((t) => t.kind === 'expense').map((t) => monthKeyOf(t.date)).filter((k) => k < current);
+  if (spentMonths.length === 0) return [];
+  const first = spentMonths.reduce((a, b) => (a < b ? a : b));
+  const out: number[] = [];
+  for (let k = first; k < current; k = addMonths(k, 1)) out.push(sum(txs.filter((t) => t.emergency && t.kind === 'expense' && !t.basketId && monthKeyOf(t.date) === k), (t) => t.amount));
+  return out;
 }
 
 /** The months a range touches. */

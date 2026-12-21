@@ -22,7 +22,8 @@ const december = () => sampleLedger().filter((r) => r.date.getMonth() === 11);
 test('rows read as the design lists them', () => {
   const rows = december();
   const airtime = rows.find((r) => r.id === 'airtime-14')!;
-  assert.equal(airtime.title, 'Phone and internet', 'as in Dreda, an entry outside a basket is named by its category');
+  assert.equal(airtime.title, 'Extra data for a call', 'outside a basket an entry is named by what it was (build brief B2), else its category');
+  assert.equal(airtime.category, 'Phone and internet');
   assert.equal(basketLabel(airtime), 'Not planned');
   assert.equal(airtime.assignable, true);
   const groceries = rows.find((r) => r.id === 'groceries-15')!;
@@ -70,7 +71,7 @@ test('what deleting three transactions changes', () => {
   const chosen = december().filter((r) => ['groceries-15', 'taxi-15', 'airtime-14'].includes(r.id));
   const effects = deleteEffects(chosen);
   assert.equal(effects.total, 9500);
-  assert.equal(joinNames(effects.names), 'Groceries, Taxi fares and Phone and internet');
+  assert.equal(joinNames(effects.names), 'Groceries, Taxi fares and Extra data for a call');
   assert.deepEqual(effects.wallets, [
     { name: 'Cash bag', change: 7500 },
     { name: 'MTN Mobile Money', change: 2000 },
@@ -107,7 +108,7 @@ test('filters run through Dreda’s list engine', () => {
     ['sales-14', 'airtime-14', 'move-13', 'eating-13', 'customer-11', 'data-9'],
   );
   assert.deepEqual(ledgerTotals(mtnThisMonth), { moneyIn: 70000, moneyOut: 13000, moved: 50000, count: 6 });
-  const notPlanned = applyQuery(rows, { ...LEDGER_DEFAULTS, filters: [{ id: 'c', kind: 'rule', field: 'budget', op: 'any_of', value: ['not_planned'] }] }, fields, now);
+  const notPlanned = applyQuery(rows, { ...LEDGER_DEFAULTS, filters: [{ id: 'c', kind: 'rule', field: 'kind', op: 'any_of', value: ['notPlanned'] }] }, fields, now);
   assert.deepEqual(notPlanned.map((r) => r.id), ['airtime-14', 'eating-13']);
   const taxi = applyQuery(rows, { ...LEDGER_DEFAULTS, search: 'douala' }, fields, now);
   assert.deepEqual(taxi.map((r) => r.id), ['bus-11']);

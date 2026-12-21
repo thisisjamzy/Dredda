@@ -88,6 +88,7 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
         amount,
         direction: d.type === 'income' ? 'Inflow' : 'Outflow',
         createdBy: uid,
+        emergency: d.type === 'expense' && d.notPlanned && d.emergency,
       },
       ctx,
     );
@@ -167,6 +168,7 @@ export async function saveEdit(uid: string, original: StoredEntry, d: EntryDraft
       amount,
       direction: income ? 'Inflow' : 'Outflow',
       bucketItem: item ? { bucketId: item.bucketId, itemId: item.itemId } : null,
+      emergency: !income && !item && d.emergency,
     },
     ctx,
   );

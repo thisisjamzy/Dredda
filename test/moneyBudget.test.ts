@@ -75,3 +75,9 @@ test('unplanned spending in December, and airtime worth planning', () => {
 test('a past month offers nothing to plan', () => {
   assert.equal(unplannedView(inputOf('2026-11')).idea, null);
 });
+
+test('unplanned spending names the part that was an emergency (build brief B2)', () => {
+  const dec = view('2026-12').figures.find((f) => f.key === 'unplanned')!;
+  assert.equal(dec.emergency?.value, 4000, "December's taxi at night");
+  assert.ok(dec.emergency!.share > 0 && dec.emergency!.share < 1);
+});

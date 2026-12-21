@@ -20,6 +20,8 @@ export interface RecentRow {
   toWallet: string;
   /** Linked to a basket item: planned spending, expected income. */
   inBasket: boolean;
+  /** A not planned expense marked an emergency (build brief B2). */
+  emergency?: boolean;
   /** Signed: money in is positive. Display currency. */
   amount: number;
   date: Date;

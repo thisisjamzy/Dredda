@@ -6,7 +6,7 @@ import { ArrowLeft, BarChart3, CalendarDays, Check, List, ListChecks, MessageSqu
 import { filterCount, newId, type ListQuery } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
-import { amount, byDay, dateWindow, fcfa, itemTotals, LEDGER_DEFAULTS, LEDGER_LIST_ID, ledgerFields, ledgerTotals, useLedger, useLedgerLookups, type LedgerDay, type LedgerRow } from '@/src/entities/Money';
+import { amount, byDay, dateWindow, fcfa, itemTotals, LEDGER_DEFAULTS, LEDGER_LIST_ID, ledgerFields, ledgerTotals, narrowKinds, useLedger, useLedgerLookups, type LedgerDay, type LedgerRow } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { AddFilter, FilterChips, SearchControl, SortControl, type FieldLook } from '@/src/features/SortAndFilter';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
@@ -65,7 +65,8 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
   const fields = useMemo(() => ledgerFields(names.lookups), [names.lookups]);
   const list = useListQuery({ listId: override ? `${LEDGER_LIST_ID}-item` : LEDGER_LIST_ID, fields, defaults: override ?? LEDGER_DEFAULTS, override });
   const ledger = useLedger(dateWindow(list.query, now), names.names);
-  const shown = useQueried(ledger.rows, fields, list.query);
+  const query = useMemo(() => narrowKinds(list.query), [list.query]);
+  const shown = useQueried(ledger.rows, fields, query);
 
   const itemRule = list.query.filters.find((r) => r.field === 'item' && Array.isArray(r.value) && r.value.length === 1);
   const itemName = override && itemRule ? names.lookups.items.find((i) => i.id === (itemRule.value as string[])[0])?.name : undefined;

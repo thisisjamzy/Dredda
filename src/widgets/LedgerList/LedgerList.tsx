@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import { motion } from 'motion/react';
-import { amount, dayTitle, EntryRow, EntryRowHead, entryRowClass, listedAmount, signed, type LedgerDay, type LedgerRow } from '@/src/entities/Money';
+import { amount, dayTitle, EntryRow, EntryRowHead, entryRowClass, KindKey, listedAmount, signed, type LedgerDay, type LedgerRow } from '@/src/entities/Money';
 import { clockTime, dayMonthYear, shortDate } from '@/src/shared/lib/dates';
 import { useIsPhone } from '@/src/shared/lib/useIsPhone';
 import { staggerStep } from '@/src/shared/motion/tokens';
@@ -109,6 +109,7 @@ export function LedgerList({ days, grouped, now, choosing, chosen, onToggle, onO
           </ul>
         </section>
       ))}
+      {days.some((d) => d.rows.some((r) => r.kind === 'expense')) && <KindKey className={styles.key} />}
     </div>
   );
 }

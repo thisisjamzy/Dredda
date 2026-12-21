@@ -30,6 +30,7 @@ import {
   where,
   updateDoc,
   increment,
+  deleteField,
   serverTimestamp,
   writeBatch,
   limit,
@@ -166,6 +167,8 @@ export interface CreateTransactionInput {
   investment?: { id: string; part: InvestmentPart; due: string | null } | null;
   // Dredda's own: see FirestoreTransaction.importId.
   importId?: string | null;
+  // Dredda's own: see FirestoreTransaction.emergency.
+  emergency?: boolean;
   // PRD-AUDIT-RECONCILIATION.md, set only by createBackfillSpread (a
   // recurring transaction spread across a range of past months) and
   // recordTransactionExplainingUnjustifiedBalance/recordIncomeExplainingUnjustifiedBalance
@@ -285,6 +288,7 @@ export function writeTransactionContribution(
     ...(input.linkedDebtId && !input.isDebtRepayment ? { linkedDebtId: input.linkedDebtId } : {}),
     ...(input.investment ? { linkedInvestmentId: input.investment.id, investmentPart: input.investment.part, investmentDue: input.investment.due } : {}),
     ...(input.importId ? { importId: input.importId } : {}),
+    ...(input.emergency ? { emergency: true } : {}),
     ...(input.forMonth ? { forMonth: input.forMonth } : {}),
     ...(input.type === 'Income' && input.incomeLineId && input.incomeSubtype !== 'debt_financing' ? { incomeLineId: input.incomeLineId } : {}),
     bucketItem: storedLink(input.bucketItem),
@@ -413,6 +417,8 @@ export interface UpdateTransactionInput {
   direction: 'Inflow' | 'Outflow';
   // undefined leaves the existing link alone; null unlinks it.
   bucketItem?: BucketItemLink | null;
+  // Dredda's own: true marks it an emergency; false takes the mark away.
+  emergency?: boolean;
 }
 
 /**
@@ -488,6 +494,7 @@ export async function updateTransactionWithAggregation(
       signedAmount: newSignedAmount,
       month: newMonth,
       ...(input.bucketItem !== undefined ? { bucketItem: storedLink(input.bucketItem) } : {}),
+      ...(input.emergency !== undefined ? { emergency: input.emergency ? true : deleteField() } : {}),
       ...(input.fundingSource !== undefined ? { fundingLineId: input.fundingLineId ?? null, fundingSource: input.fundingSource } : {}),
       ...unaccountedFlag,
       updatedAt: dateTimestamp,

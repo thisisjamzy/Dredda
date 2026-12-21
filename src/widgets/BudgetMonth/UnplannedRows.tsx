@@ -41,7 +41,14 @@ export function UnplannedRows({ rows, walletName, categoryName, tools, chips, em
                   </span>
                   <span className={styles.rowBody}>
                     <span className={styles.rowText}>
-                      <span className={styles.rowName}>{t.name}</span>
+                      <span className={styles.rowName}>
+                        {t.name}
+                        {t.emergency && (
+                          <span className={styles.asterisk} aria-label=", an emergency">
+                            *
+                          </span>
+                        )}
+                      </span>
                       <span className={styles.rowDetail}>
                         {category && <span className={styles.category}>{category}, </span>}
                         {walletName(t.walletId)}
@@ -54,6 +61,11 @@ export function UnplannedRows({ rows, walletName, categoryName, tools, chips, em
             );
           })}
         </ul>
+      )}
+      {rows.some((t) => t.emergency) && (
+        <p className={styles.key}>
+          <span className={styles.asterisk}>*</span> An emergency
+        </p>
       )}
     </section>
   );

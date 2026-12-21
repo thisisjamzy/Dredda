@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Pencil, Share, Trash2, X } from 'lucide-react';
-import { amount, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow } from '@/src/entities/Money';
+import { amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow } from '@/src/entities/Money';
 import { AddToBasket } from '@/src/features/AddToBasket';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
 import { ShareDialog } from '@/src/features/ShareEntries';
@@ -81,6 +81,7 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
   }
 
   const { row, doc, basket, balanceAfter } = entry;
+  const kind = budgetKindOf(row);
   const figure = row.kind === 'income' ? signed(row.amount) : amount(listedAmount(row));
   const share = Math.min(1, basket && basket.planned > 0 ? basket.paid / basket.planned : 0);
 
@@ -99,7 +100,7 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
           {figure}
           <span className={styles.currency}>FCFA</span>
         </p>
-        {row.plan && <span className={`${styles.pill} ${row.plan === 'Unplanned' ? styles.pillOff : ''}`}>{row.plan === 'Planned' ? 'Planned' : 'Not planned'}</span>}
+        {kind && <span className={`${styles.pill} ${kind === 'notPlanned' || kind === 'emergency' ? styles.pillOff : ''}`}>{BUDGET_KIND_LONG[kind]}</span>}
       </div>
 
       <Fields row={row} balanceAfter={balanceAfter} />

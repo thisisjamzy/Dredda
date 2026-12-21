@@ -50,5 +50,7 @@ export const SAMPLE_ENTRY_LOOKUPS: EntryLookups = {
     { id: 'school-next', name: 'Next school year' },
   ],
   investments: investmentChoices(SAMPLE_INVESTMENTS, new Date(2026, 11, 15, 9, 12)),
+  // December's unplanned spending in the Budget sample: 26 000, 4 000 of it an emergency.
+  unplanned: { total: 26000, emergency: 4000 },
   debts: SAMPLE_DEBTS.map((d) => ({ id: d.id, name: d.name, lender: d.lender, balance: d.balance, side: d.side })),
 };

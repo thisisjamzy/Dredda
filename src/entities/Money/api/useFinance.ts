@@ -86,6 +86,7 @@ export function useFinance(from: Date): FinanceData {
           itemId: link?.itemId ?? null,
           categoryId: t.categoryId ?? null,
           categoryName: categoryName.get(t.categoryId ?? '') ?? '',
+          emergency: !income && !link && Boolean(t.emergency),
         };
       });
 

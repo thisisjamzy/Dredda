@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sampleAnalytics } from '../src/entities/Money/api/sampleAnalytics';
-import { ANALYTICS_DEFAULTS, analyticsCards, analyticsPeriod, analyticsScope, axisLabel, axisTicks, debtLeftAt, hasEnoughData, type AnalyticsCard, type AnalyticsInput, type PeriodKind } from '../src/entities/Money/model/analytics';
+import { ANALYTICS_DEFAULTS, analyticsCards, analyticsPeriod, analyticsScope, axisLabel, axisTicks, debtLeftAt, hasEnoughData, wholeMonthEmergencies, type AnalyticsCard, type AnalyticsInput, type PeriodKind } from '../src/entities/Money/model/analytics';
 import { plainWords, wordParts } from '../src/entities/Money/model/format';
 
 // The design's sample: Ama, Tuesday 15 December 2026.
@@ -118,4 +118,14 @@ test('returns card: only with investments; received against expected, late ones 
   assert.equal(c.chart.kind, 'bars');
   if (c.chart.kind === 'bars') for (const x of c.chart.slots) assert.ok(x.values[1] + 0.5 >= x.values[0], 'expected is never below received');
   assert.match(c.sentence, /has come back/);
+});
+
+test('planned against unplanned splits off emergencies and suggests a rainy day basket (build brief B2)', () => {
+  const planned = cards('month').get('planned')!;
+  assert.equal(planned.chart.kind, 'split');
+  if (planned.chart.kind === 'split') assert.equal(planned.chart.emergency, 4000);
+  // November's phone repair (15 000) is the only whole month emergency before December.
+  const months = wholeMonthEmergencies(input.txs, input.now);
+  assert.equal(months.at(-1), 15000);
+  assert.match(planned.sentence, /Emergencies took about .* a month\. A rainy day basket of .* would cover them\.$/);
 });

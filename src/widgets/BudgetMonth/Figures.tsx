@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AlertCircle, ArrowUpRight, CalendarDays, PieChart, Repeat, ShoppingBasket, Tag, Vault, Wallet, type LucideIcon } from 'lucide-react';
 import { Amount, type BudgetFigure, type StatIconName } from '@/src/entities/Money';
+import { SplitBar } from '@/src/shared/ui';
 import styles from './BudgetMonth.module.css';
 
 const ICONS: Record<StatIconName, LucideIcon> = {
@@ -38,6 +39,15 @@ export function Figures({ figures }: { figures: BudgetFigure[] }) {
             <dd className={styles.figureValue}>
               {f.text ?? <Amount value={f.value} />}
             </dd>
+            {f.emergency && (
+              <dd className={styles.emergency}>
+                <span>
+                  <Amount value={f.emergency.value} />
+                  <span className={styles.asterisk}>*</span> of it was an emergency
+                </span>
+                <SplitBar share={f.emergency.share} />
+              </dd>
+            )}
             <dd>
               {f.href ? (
                 <Link href={f.href} className={styles.figureLink}>

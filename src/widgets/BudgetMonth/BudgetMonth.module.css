@@ -528,3 +528,14 @@
     height: 16rem;
   }
 }
+
+/* Unplanned spending: the part that was an emergency (build brief B2). */
+.emergency {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-caption);
+}
+
+.asterisk {
+  color: var(--color-accent);
+}

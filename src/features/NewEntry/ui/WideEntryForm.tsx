@@ -42,6 +42,7 @@ function changeOf(before: EntryDraft, after: EntryDraft): Changed | null {
 
 /** One white cell of the details: tapping it opens its choices anchored under it. */
 function Cell({ field, open, marked, onToggle, onClose }: { field: EntryField; open: boolean; marked: boolean; onToggle: (id: FieldId) => void; onClose: () => void }) {
+  if (field.inline) return <div className={`${styles.cell} ${styles.cellInline} ${marked ? styles.cellMarked : ''}`}>{field.inline}</div>;
   if (field.fixed)
     return (
       <div className={`${styles.cell} ${styles.cellFixed}`}>
@@ -76,6 +77,8 @@ export function WideEntryForm({ draft, look, now, busy, error, onChange, onSave,
   };
   const f = useEntryFields({ draft, look, now, onChange: change, types, split: true });
   const problem = entryProblem(draft, look);
+  // Not planned and Unexpected ask "What was it?", which is the note.
+  const askWhat = (draft.type === 'expense' || draft.type === 'income') && draft.notPlanned;
   const preview = useMemo(() => previewOf(draft, look, now), [draft, look, now]);
 
   const save = () => {
@@ -93,7 +96,7 @@ export function WideEntryForm({ draft, look, now, busy, error, onChange, onSave,
           <KindTiles kinds={f.kinds} type={draft.type} onPick={f.setType} className={styles.wideTypes} />
         </div>
         <div className={styles.amountArea}>
-          <AmountCard amount={draft.amount} note={draft.note} labelled onAmount={(amount) => change({ ...draft, amount })} onNote={(note) => change({ ...draft, note })} />
+          <AmountCard amount={draft.amount} note={draft.note} noNote={askWhat} labelled onAmount={(amount) => change({ ...draft, amount })} onNote={(note) => change({ ...draft, note })} />
         </div>
         <div className={styles.wideGroup}>
           <p className={styles.detailsLabel}>Details</p>
