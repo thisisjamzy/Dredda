@@ -16,6 +16,7 @@ import { ExportSection } from './ExportSection';
 import { ImportSection } from './ImportSection';
 import { ChecksSection, UnaccountedSection } from './ChecksSection';
 import { ReconcileSection } from './ReconcileSection';
+import { SecuritySection } from './SecuritySection';
 import { PARENT, PHONE_GROUPS, SECTIONS, sectionOf, type SettingsSection } from './sections';
 import styles from './Settings.module.css';
 
@@ -88,6 +89,7 @@ function Section({ id }: { id: SettingsSection }) {
   if (id === 'categories') return <CategoriesSection />;
   if (id === 'import') return <ImportSection />;
   if (id === 'export') return <ExportSection />;
+  if (id === 'security') return <SecuritySection />;
   return <p className={styles.soon}>This section is being built.</p>;
 }
 

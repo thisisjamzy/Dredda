@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { clearSignedIn } from '@/src/entities/Session';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { useSessionFacts } from './useSessionFacts';
+import { useLockAfterAway } from './useLockAfterAway';
 import styles from './SessionGate.module.css';
 
 /** Wraps the app. Shows nothing but the logo until the visitor is signed
@@ -14,6 +15,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const gate = useSessionFacts();
   const preview = usePreview();
   const step = gate.status === 'ready' && preview === false ? gate.step : undefined;
+  const open = gate.status === 'ready' && gate.step === null && preview === false;
+  useLockAfterAway(open && gate.status === 'ready' ? (gate.user?.uid ?? null) : null);
 
   useEffect(() => {
     if (!step) return;

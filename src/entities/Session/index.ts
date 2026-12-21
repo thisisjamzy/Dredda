@@ -1,5 +1,5 @@
 export { nextStep, triesLeft, firstName, MAX_PIN_TRIES, MIN_PASSWORD, type Step, type SessionFacts } from './model/nextStep';
-export { markSignedIn, clearSignedIn, markUnlocked, isUnlocked, pinTries, addPinTry, resetPinTries, SIGNED_IN_COOKIE } from './model/sessionFlags';
+export { markSignedIn, clearSignedIn, markUnlocked, clearUnlocked, isUnlocked, pinTries, addPinTry, resetPinTries, SIGNED_IN_COOKIE } from './model/sessionFlags';
 export { useAuthUser, type AuthState } from './model/useAuthUser';
 export { usePerson } from './model/usePerson';
 export { useRecentSearches, rememberSearch } from './model/recentSearches';
@@ -11,3 +11,4 @@ export { afterPassword, sendConfirmEmail } from './model/afterSignIn';
 export { useFlowUser } from './model/useFlowUser';
 export { AVATARS, isAvatar, useProfile, saveProfile, sendPasswordLink, type AvatarId, type Profile, type ProfileDraft } from './api/profile';
 export { Avatar } from './ui/Avatar';
+export { LOCK_CHOICES, DEFAULT_LOCK_MINUTES, lockWords, isLockMinutes, lockMinutes, setLockMinutes, lockDue, markAway, awaySince, clearAway, rememberReturn, takeReturn, type LockMinutes } from './model/lockAfter';

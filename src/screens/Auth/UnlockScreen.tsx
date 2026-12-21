@@ -1,8 +1,9 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { greetingFor } from '@/src/core/viewmodels/home';
-import { firstName, PIN_LENGTH, signOut } from '@/src/entities/Session';
+import { firstName, lockMinutes, lockWords, PIN_LENGTH, signOut } from '@/src/entities/Session';
 import { useUnlock } from '@/src/features/UnlockWithPin';
 import { useFlowUser } from '@/src/entities/Session';
 import { PinDots, PinPad } from '@/src/shared/ui';
@@ -14,6 +15,13 @@ export function UnlockScreen() {
   const { user, ready, preview } = useFlowUser();
   const f = useUnlock(user?.uid ?? null);
   const name = firstName(user?.displayName) || (preview ? 'Ama' : '');
+  // Sent here after time away (Locked after time away): say why.
+  const [away, setAway] = useState<string | null>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('away') !== '1') return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only readable after mount
+    setAway(lockWords(user ? lockMinutes(user.uid) : 5));
+  }, [user]);
 
   async function switchAccount() {
     await signOut();
@@ -25,8 +33,8 @@ export function UnlockScreen() {
       photo="return"
       mobileTop="red"
       centred
-      title={ready ? greetingFor(new Date(), name) : 'Welcome back'}
-      lead="Enter your PIN to open Dredda."
+      title={away ? 'Dredda is locked' : ready ? greetingFor(new Date(), name) : 'Welcome back'}
+      lead={away ? `It locked after ${away} away. Enter your PIN to carry on.` : 'Enter your PIN to open Dredda.'}
       footer={
         name ? (
           <AuthQuestion question={`Not ${name}?`}>

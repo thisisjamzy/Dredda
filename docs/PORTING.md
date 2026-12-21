@@ -221,3 +221,9 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - Categories stay in `users/{uid}/categories` with Dreda's fields. What a category covers is saved in Dreda's `notes`.
 - `src/entities/Money/api/categoryWrites.ts` `createCategory` is Dreda's `createCategoryWrite` (with its short ID and write guard), keeping the notes as typed. Archiving sets Dreda's `archived`; nothing is deleted, so entries keep their category.
 - A category can be added or explained at any time: from Settings, and from every place one is picked (New entry, basket items, new baskets, one-time expenses), through the shared `CategoryField` and `CategoryDialog`. Two categories of the same type cannot share a name.
+
+## Security (Settings)
+
+- Change PIN asks for the current PIN, then the new one twice, and saves it where Dreda keeps it (`users/{uid}/private/pin`, a bcrypt hash). A wrong current PIN counts towards the 5 tries.
+- Locked after time away is new in Dredda (Dreda had no auto lock). The time (1, 5, 15, 30 or 60 minutes, 5 by default) is kept on each device in localStorage, like the PIN tries, so nothing is added to Firestore. `useLockAfterAway` in SessionGate notes when the app goes to the background and, on return after that time, ends the unlock and opens Enter PIN, which goes back to the same page.
+- Change password sends Firebase's reset link, as Profile does.

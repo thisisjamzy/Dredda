@@ -36,6 +36,11 @@ export function markUnlocked(uid: string): void {
   resetPinTries(uid);
 }
 
+/** Ends this tab's unlock, so the PIN is asked for again. */
+export function clearUnlocked(): void {
+  safe(() => sessionStorage.removeItem(UNLOCKED_KEY), undefined);
+}
+
 export function isUnlocked(uid: string): boolean {
   return safe(() => sessionStorage.getItem(UNLOCKED_KEY) === uid, false);
 }

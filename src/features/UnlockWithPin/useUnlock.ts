@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { addPinTry, checkPin, markUnlocked, MAX_PIN_TRIES, PIN_LENGTH, pinTries, triesLeft } from '@/src/entities/Session';
+import { addPinTry, checkPin, markUnlocked, MAX_PIN_TRIES, PIN_LENGTH, pinTries, takeReturn, triesLeft } from '@/src/entities/Session';
 
 /** The returning user's PIN. Each wrong PIN counts; after five the PIN is
  *  paused and the password is needed (handover section 7). */
@@ -20,7 +20,7 @@ export function useUnlock(uid: string | null) {
       const ok = await checkPin(uid, pin).catch(() => false);
       if (ok) {
         markUnlocked(uid);
-        router.replace('/home');
+        router.replace(takeReturn() ?? '/home');
         return;
       }
       const tries = addPinTry(uid);
