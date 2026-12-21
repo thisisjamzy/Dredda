@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
@@ -54,7 +54,6 @@ import {
   Toast,
 } from "@/src/shared/ui";
 import { usePreview } from "@/src/shared/lib/usePreview";
-import { ItemFromEntry } from "./ItemFromEntry";
 import styles from "./Baskets.module.css";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -120,30 +119,23 @@ export function BasketsScreen() {
   const writer = useWalletWriter();
   const onNew = () => setCreating(true);
 
-  // Add to a basket, "New basket item": /baskets?newItem=1&from={entry id}.
+  // The old address of New basket item from an entry now opens it over
+  // Transactions (build brief C2); "New basket" from its dead end opens the form here.
   const params = useSearchParams();
   const preview = usePreview();
   const fromEntry = params.get("newItem") === "1" ? params.get("from") : null;
-  const closeFromEntry = () => router.replace("/baskets", { scroll: false });
-  const fromEntryDialog =
-    fromEntry && !loading && preview !== null ? (
-      <ItemFromEntry
-        entryId={fromEntry}
-        preview={preview}
-        plans={plans}
-        wallets={wallets}
-        categories={categories}
-        onClose={closeFromEntry}
-        onDone={(m) => {
-          setToast(m);
-          closeFromEntry();
-        }}
-      />
-    ) : null;
+  useEffect(() => {
+    if (fromEntry) router.replace(`/transactions?newItem=1&from=${encodeURIComponent(fromEntry)}${preview ? "&preview" : ""}`);
+  }, [fromEntry, preview, router]);
+  const [creatingFromLink] = useState(() => params.get("new") === "1");
+  useEffect(() => {
+    if (!creatingFromLink) return;
+    const frame = requestAnimationFrame(() => setCreating(true));
+    return () => cancelAnimationFrame(frame);
+  }, [creatingFromLink]);
 
   const dialog = (
     <>
-      {fromEntryDialog}
       <CreateBasketDialog
         open={creating}
         onClose={() => setCreating(false)}

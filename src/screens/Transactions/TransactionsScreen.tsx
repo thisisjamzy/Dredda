@@ -6,7 +6,7 @@ import { ArrowLeft, BarChart3, CalendarDays, Check, List, ListChecks, MessageSqu
 import { filterCount, newId, type ListQuery } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
-import { amount, byDay, dateWindow, fcfa, itemTotals, LEDGER_DEFAULTS, LEDGER_LIST_ID, ledgerFields, ledgerTotals, narrowKinds, useLedger, useLedgerLookups, type LedgerDay, type LedgerRow } from '@/src/entities/Money';
+import { amount, byDay, dateWindow, fcfa, itemTotals, LEDGER_DEFAULTS, LEDGER_LIST_ID, ledgerFields, ledgerTotals, narrowKinds, undoItemFromEntry, useLedger, useLedgerLookups, useWalletWriter, type LedgerDay, type LedgerRow } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { AddFilter, FilterChips, SearchControl, SortControl, type FieldLook } from '@/src/features/SortAndFilter';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
@@ -15,7 +15,8 @@ import { EntryDetails } from '@/src/widgets/EntryDetails';
 import { LedgerFigures, type Figure } from '@/src/widgets/LedgerFigures';
 import { LedgerList } from '@/src/widgets/LedgerList';
 import { usePreview } from '@/src/shared/lib/usePreview';
-import { Button, ButtonLink, IconButton, PressButton, PressLink, SidePanel } from '@/src/shared/ui';
+import { Button, ButtonLink, IconButton, PressButton, PressLink, SidePanel, Toast } from '@/src/shared/ui';
+import { ItemFromEntry, type ItemAdded } from './ItemFromEntry';
 import styles from './Transactions.module.css';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -82,6 +83,25 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [sharing, setSharing] = useState<ShareWhat | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // New basket item from an entry (build brief C2): /transactions?newItem=1&from={id}.
+  const fromEntry = params.get('newItem') === '1' ? params.get('from') : null;
+  const [added, setAdded] = useState<ItemAdded | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const undoWriter = useWalletWriter();
+  const closeFromEntry = () => router.replace(preview ? '/transactions?preview' : '/transactions', { scroll: false });
+  const undoAdded = async () => {
+    const was = added;
+    setAdded(null);
+    setToast(null);
+    if (!was?.link) {
+      if (was) setToast('Undone. The preview keeps nothing.');
+      return;
+    }
+    const link = was.link;
+    const { ok } = await undoWriter.run((uid, ctx) => undoItemFromEntry(uid, was.entryId, link, ctx));
+    setToast(ok ? 'Undone. The item is gone and the entry is not planned again.' : (undoWriter.error ?? 'That could not be undone.'));
+  };
   const toggle = useCallback((id: string) => setChosen((c) => (c.has(id) ? new Set([...c].filter((x) => x !== id)) : new Set([...c, id]))), []);
   const stopChoosing = () => {
     setChoosing(false);
@@ -294,6 +314,21 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
           stopChoosing();
         }}
       />
+      {fromEntry && preview !== null && (
+        <ItemFromEntry
+          key={fromEntry}
+          entryId={fromEntry}
+          preview={preview}
+          names={names.names}
+          onClose={closeFromEntry}
+          onAdded={(a) => {
+            setAdded(a);
+            setToast(a.message);
+            closeFromEntry();
+          }}
+        />
+      )}
+      <Toast message={toast} onClose={() => setToast(null)} action={added && toast === added.message ? { label: 'Undo', run: undoAdded } : undefined} />
       <SidePanel open={Boolean(open)} onClose={closeDetails} title="Transaction" header={false}>
         {open && <EntryDetails id={open} names={names.names} owner={owner} now={now} onClose={closeDetails} onDeleted={closeDetails} />}
       </SidePanel>

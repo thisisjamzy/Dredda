@@ -1,0 +1,378 @@
+/* New basket item from an entry (build brief C2). */
+
+.window {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-5);
+  min-height: 100%;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+}
+
+.sub,
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.close {
+  flex-shrink: 0;
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+}
+
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+}
+
+.entryCard {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.sectionHead {
+  display: grid;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.baskets {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.basket {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-thin) solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.basketOn {
+  background: var(--color-accent-subtle);
+  box-shadow: none;
+}
+
+.basketIcon {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  color: var(--color-accent);
+}
+
+.basketText {
+  display: grid;
+  min-width: 0;
+}
+
+.basketLine {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.radio {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.radioOn {
+  border: 0.375rem solid var(--color-accent);
+  background: var(--color-bg-page);
+}
+
+.filled {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  font-size: var(--text-body-sm);
+}
+
+.filled svg {
+  flex-shrink: 0;
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.cellWrap {
+  position: relative;
+  min-width: 0;
+}
+
+.cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label arrow'
+    'value arrow';
+  align-items: center;
+  column-gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-lg);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-thin) solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cellInput {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'label'
+    'value';
+  cursor: text;
+}
+
+.cellInput:focus-within {
+  border-color: var(--color-text-primary);
+}
+
+.cellProblem {
+  border-color: var(--color-accent);
+}
+
+.cellLabel {
+  grid-area: label;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.cellValue {
+  grid-area: value;
+  overflow-wrap: anywhere;
+  font-size: var(--text-body-sm);
+}
+
+.cellField {
+  grid-area: value;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-body-sm);
+}
+
+.cellAmount {
+  display: flex;
+  grid-area: value;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-size: var(--text-body-sm);
+}
+
+.cellAmount .cellField {
+  width: auto;
+  field-sizing: content;
+  min-width: 2ch;
+}
+
+.cellArrow {
+  grid-area: arrow;
+  color: var(--color-accent);
+}
+
+.cellMenu {
+  width: max(100%, 18rem);
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.pickList {
+  display: grid;
+}
+
+.pickRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickOn {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.happens {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-body-sm);
+}
+
+.happens li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.happens svg {
+  flex-shrink: 0;
+  margin-top: 0.15em;
+}
+
+.red {
+  color: var(--color-accent);
+}
+
+.problem {
+  color: var(--color-accent);
+  font-size: var(--text-body-sm);
+}
+
+.deadEnd {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  text-align: center;
+}
+
+.deadIcon {
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+}
+
+.deadTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-semibold);
+}
+
+.deadEnd .muted {
+  max-width: 22rem;
+  font-size: var(--text-body-sm);
+}
+
+.deadActions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-3);
+}
+
+.deadActions > * {
+  max-width: 14rem;
+}
+
+.foot {
+  position: sticky;
+  bottom: 0;
+  padding-block: var(--space-3) var(--space-2);
+  background: var(--color-bg-ivory);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.actions:has(.backIcon) {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.backIcon {
+  display: none;
+}
+
+/* Phones: one column of fields, and Back as an arrow beside the one button. */
+@media (max-width: 639px) {
+  .cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .backWide {
+    display: none;
+  }
+
+  .backIcon {
+    display: grid;
+    place-items: center;
+    width: var(--control-lg);
+    height: var(--control-lg);
+    border-radius: var(--radius-full);
+    background: var(--color-bg-page);
+    box-shadow: var(--shadow-1);
+  }
+
+  .actions:has(.backIcon) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 640px) {
+  .actions:has(.backIcon) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -84,7 +84,7 @@ export function AddToBasket({ row, doc, onDone }: { row: LedgerRow; doc: Firesto
             ))}
             {shown.length === 0 && <li className={styles.empty}>No basket has an item for {row.category || 'this'} yet.</li>}
             <li>
-              <Link role="menuitem" className={styles.option} href={`/baskets?newItem=1&from=${encodeURIComponent(row.id)}`}>
+              <Link role="menuitem" className={styles.option} href={`/transactions?newItem=1&from=${encodeURIComponent(row.id)}${preview ? '&preview' : ''}`}>
                 <Plus size={20} aria-hidden className={styles.red} />
                 <span className={styles.text}>
                   <span>New basket item</span>
