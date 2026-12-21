@@ -56,8 +56,13 @@ const billsOf = (items: EntryItem[]): Payment[] =>
 
 /** The wallets and items as they will be once the entry is saved. */
 export function lookAfter(d: EntryDraft, look: EntryLookups): EntryLookups {
-  const amount = amountOfEntry(d.amount);
-  const charge = d.type === 'transfer' ? amountOfEntry(d.charge) : 0;
+  return applyEntry(d, look, 1);
+}
+
+/** The entry's effect added (1) or taken back (-1): an edit takes back the saved entry, then adds the new one. */
+export function applyEntry(d: EntryDraft, look: EntryLookups, sign: 1 | -1): EntryLookups {
+  const amount = sign * amountOfEntry(d.amount);
+  const charge = sign * (d.type === 'transfer' ? amountOfEntry(d.charge) : 0);
   const delta = new Map<string, number>();
   const add = (id: string | null, n: number) => id && delta.set(id, (delta.get(id) ?? 0) + n);
   if (d.type === 'income') add(d.toId, amount);
@@ -196,3 +201,104 @@ export function previewOf(d: EntryDraft, look: EntryLookups, now: Date): EntryPr
   };
 }
 
+
+// ---- Editing a saved entry (build brief B3) ----
+
+export interface EditChange {
+  key: string;
+  label: string;
+  before: string;
+  after: string;
+}
+
+export interface EditPreview {
+  row: RecentRow;
+  chip: RowChip | null;
+  keys: PreviewKey[];
+  /** "Your changes": each field that changed, old and new. */
+  yours: EditChange[];
+  /** "What it does": wallets, the basket, bills and money to move. */
+  does: PreviewChange[];
+  fine: string;
+}
+
+const LONG_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Tue 15 Dec 2026" */
+export function longDayOf(day: string): string {
+  const [y, m, dd] = day.split('-').map(Number);
+  const date = new Date(y, m - 1, dd);
+  return `${LONG_DAYS[date.getDay()]} ${dd} ${SHORT_MONTHS[m - 1]} ${y}`;
+}
+const clockOfMinutes = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+
+/** The fields that differ between the saved entry and the form, in words. */
+export function editChanges(original: EntryDraft, d: EntryDraft, look: EntryLookups): EditChange[] {
+  const out: EditChange[] = [];
+  const push = (key: string, label: string, before: string, after: string) => before !== after && out.push({ key, label, before: before || 'None', after: after || 'None' });
+  const wallet = (x: EntryDraft) => nameOf(look.wallets, x.type === 'income' ? x.toId : x.fromId);
+  push('type', 'Kind', ENTRY_TITLE[original.type], ENTRY_TITLE[d.type]);
+  if (amountOfEntry(original.amount) !== amountOfEntry(d.amount)) push('amount', 'Amount', fmt(amountOfEntry(original.amount)), fmt(amountOfEntry(d.amount)));
+  if (d.type === 'transfer' || d.type === 'savings') {
+    push('from', 'From', nameOf(look.wallets, original.fromId), nameOf(look.wallets, d.fromId));
+    push('to', 'To', nameOf(look.wallets, original.toId), nameOf(look.wallets, d.toId));
+  } else push('wallet', 'Wallet', wallet(original), wallet(d));
+  const itemName = (x: EntryDraft) => itemOf(x, look.items)?.name ?? '';
+  const basketName = (x: EntryDraft) => itemOf(x, look.items)?.bucketName ?? (x.notPlanned ? 'Not planned' : '');
+  push('basket', 'Basket', basketName(original), basketName(d));
+  push('item', 'Item', itemName(original), itemName(d));
+  const category = (x: EntryDraft) => look.categories.find((c) => c.id === x.categoryId)?.name ?? '';
+  if (d.notPlanned || original.notPlanned) push('category', 'Category', category(original), category(d));
+  push('emergency', 'An emergency', original.emergency ? 'Yes' : 'No', d.emergency ? 'Yes' : 'No');
+  push('date', 'Date', longDayOf(original.day), longDayOf(d.day));
+  if (original.time !== d.time && d.time !== null) push('time', 'Time', original.time === null ? '' : clockOfMinutes(original.time), clockOfMinutes(d.time));
+  push('note', d.notPlanned ? 'What it was' : 'Note', original.note.trim(), d.note.trim());
+  return out;
+}
+
+/** Whether anything would change: Save changes waits for this. */
+export const hasEdits = (original: EntryDraft, d: EntryDraft, look: EntryLookups) => editChanges(original, d, look).length > 0 || original.charge !== d.charge || original.goalId !== d.goalId;
+
+/** What the edit does: the saved entry taken back, the edited one added. */
+export function editPreviewOf(original: EntryDraft, d: EntryDraft, look: EntryLookups, now: Date): EditPreview {
+  const row = previewRow(d, look, now);
+  const after = applyEntry(d, applyEntry(original, look, -1), 1);
+  const does: PreviewChange[] = [];
+  const origWallets = new Set([original.fromId, original.toId].filter(Boolean));
+  const newWallets = new Set([d.fromId, d.toId].filter(Boolean));
+  const origAmount = amountOfEntry(original.amount);
+
+  for (const w of look.wallets) {
+    const next = after.wallets.find((x) => x.id === w.id)!;
+    if (Math.abs(next.balance - w.balance) < 0.5) continue;
+    const back = origWallets.has(w.id) && !newWallets.has(w.id) && original.type !== 'income' && next.balance > w.balance;
+    does.push({ key: `wallet:${w.id}`, field: 'wallet', label: w.name, note: back ? `Gets the ${fmt(origAmount)} back` : '', before: w.balance, after: next.balance });
+  }
+
+  // Each basket the entry was or is in: paid so far, of what was planned.
+  const buckets = [...new Set([itemOf(original, look.items)?.bucketId, itemOf(d, look.items)?.bucketId].filter((x): x is string => Boolean(x)))];
+  for (const id of buckets) {
+    const paid = (l: EntryLookups) => l.items.filter((i) => i.bucketId === id).reduce((s, i) => s + Math.max(0, (i.planned ?? i.left) - i.left), 0);
+    const planned = look.items.filter((i) => i.bucketId === id).reduce((s, i) => s + (i.planned ?? 0), 0);
+    const before = paid(look);
+    const next = paid(after);
+    if (Math.abs(before - next) < 0.5) continue;
+    const name = look.items.find((i) => i.bucketId === id)!.bucketName;
+    does.push({ key: `basket:${id}`, field: 'basket', label: `${name} basket`, note: planned > 0 ? `Of ${fmt(planned)} planned` : '', before, after: next, ...(planned > 0 ? { share: Math.min(1, next / planned) } : {}) });
+  }
+
+  const moveOf = (l: EntryLookups) => moneyToMove(homeWallets(l.wallets), billsOf(l.items));
+  const moveBefore = moveOf(look);
+  const moveAfter = moveOf(after);
+  if (Math.abs((moveBefore?.amount ?? 0) - (moveAfter?.amount ?? 0)) >= 0.5)
+    does.push({ key: 'move', field: 'wallet', label: 'Money to move', note: moveAfter ? `${nameOf(look.wallets, moveAfter.toId)} needs ${fmt(moveAfter.billsDue)} for bills` : 'Every bill is covered', before: moveBefore?.amount ?? 0, after: moveAfter?.amount ?? 0 });
+
+  return {
+    row,
+    chip: d.type === 'debt' ? null : (rowBudget(row) ?? rowChip(row)),
+    keys: keysOf(d, look, now),
+    yours: editChanges(original, d, look),
+    does,
+    fine: 'Nothing is saved until you press Save changes.',
+  };
+}

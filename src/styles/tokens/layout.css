@@ -26,6 +26,8 @@
   --dialog-top: 120px;
   --search-width: 640px;
   --panel-width: 520px;
+  /* Edit transaction: the form and its preview side by side. */
+  --panel-wide-width: 1040px;
   --filter-panel-width: 360px;
   --sheet-handle-width: 40px;
   --checkbox-size: 20px;

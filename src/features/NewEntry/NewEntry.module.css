@@ -933,3 +933,185 @@
 .cellInline:focus-within {
   border-color: var(--color-border);
 }
+
+/* ---- Editing (build brief B3) ---- */
+
+/* "Was Cash bag": what a changed field held before. */
+.wasChip {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  font-size: var(--text-caption);
+}
+
+.amountLabel {
+  display: flex;
+  justify-content: space-between;
+}
+
+.amountCard.cellMarked {
+  border: var(--border-thin) solid var(--color-accent);
+}
+
+.edit {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.editHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.editTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+}
+
+.editHeadTools {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.editClose,
+.hidePreview {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.hidePreview {
+  width: var(--control-sm);
+  height: var(--control-sm);
+  box-shadow: none;
+  color: var(--color-text-muted);
+}
+
+.editBody {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.editBodyTwo {
+  grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 1fr);
+}
+
+.editMain {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* Tablets: the number pad under the amount, inside the window. */
+.editAmount {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.editSide {
+  position: sticky;
+  top: 0;
+}
+
+.editPreview {
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-bg-page);
+}
+
+.editPreviewHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.editRow {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.editRow .previewFigure {
+  gap: var(--space-1);
+}
+
+.yours {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.your {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.yourAfter {
+  font-weight: var(--weight-semibold);
+}
+
+.editFoot {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.editActions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.bin {
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+/* The edit window lays the form out itself: no New entry page areas. */
+.editMain .wideForm {
+  grid-area: auto;
+}
+
+/* A narrow cell puts the question above its two answers. */
+.cellInline {
+  container-type: inline-size;
+}
+
+@container (max-width: 17rem) {
+  .plannedRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+  }
+}
+
+/* The edit window's preview is one column on every size. */
+.previewCard.editPreview {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Phones: Edit and Preview are tabs, so the window is one column. */
+.edit .editBody:not(.editBodyTwo) {
+  grid-template-columns: minmax(0, 1fr);
+}

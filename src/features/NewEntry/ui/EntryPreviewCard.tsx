@@ -19,7 +19,7 @@ export const CHANGED_WORD: Record<PreviewKey['field'], string> = {
   note: 'the note',
 };
 
-function Change({ c, marked }: { c: PreviewChange; marked: boolean }) {
+export function Change({ c, marked }: { c: PreviewChange; marked: boolean }) {
   return (
     <li className={`${styles.change} ${marked ? styles.marked : ''}`}>
       <span className={styles.changeLabel}>{c.label}</span>

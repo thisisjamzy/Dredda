@@ -4,6 +4,7 @@
 
 import { ledgerRows, type LedgerNames, type LedgerTransfer, type LedgerTx } from '../model/ledger';
 import type { LedgerLookups } from '../model/ledgerFields';
+import type { StoredEntry } from '../model/entry';
 import { SAMPLE_WALLETS } from './sampleHome';
 
 const at = (month: number, day: number, h: number, m: number) => new Date(2026, month, day, h, m);
@@ -81,6 +82,15 @@ export const SAMPLE_NAMES: LedgerNames = {
 
 export function sampleLedger() {
   return ledgerRows(SAMPLE_TXS, SAMPLE_TRANSFERS, SAMPLE_NAMES);
+}
+
+/** A sample entry as Edit transaction reads it (?preview only; it is never saved). */
+export function sampleStoredEntry(id: string): StoredEntry | null {
+  const t = SAMPLE_TXS.find((x) => x.id === id);
+  if (t) return { id, record: 'transaction', date: t.date, timeSource: 'user', amount: t.amount, description: t.description, type: t.type, direction: t.direction, accountId: t.accountId, categoryId: t.categoryId, bucketItem: t.bucketItem, emergency: t.emergency };
+  const m = SAMPLE_TRANSFERS.find((x) => x.id === id);
+  if (m) return { id, record: 'transfer', date: m.date, timeSource: 'user', amount: m.amount, description: m.description, fromAccountId: m.fromAccountId, toAccountId: m.toAccountId, charges: m.charges ?? 0, kind: 'Wallet to wallet' };
+  return null;
 }
 
 /** The sample's basket progress for the details panel: paid and planned this month. */

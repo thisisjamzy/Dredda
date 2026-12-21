@@ -35,6 +35,10 @@
   background: var(--color-bg-page);
 }
 
+.ivory {
+  background: var(--color-bg-ivory);
+}
+
 .dialog {
   width: min(100%, var(--dialog-width));
   padding: var(--space-8);
@@ -63,6 +67,12 @@
   padding: var(--space-8);
   border-radius: var(--radius-xl) 0 0 var(--radius-xl);
   box-shadow: var(--shadow-3);
+}
+
+/* Nearly the whole width on tablets, the rail still showing; a wide panel on computers. */
+.panelWide {
+  width: min(calc(100% - var(--rail-width)), var(--panel-wide-width));
+  padding: var(--space-6);
 }
 
 .header {

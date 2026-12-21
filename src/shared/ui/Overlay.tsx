@@ -17,19 +17,21 @@ type Props = {
   title: string;
   /** Show the title as a heading with a close button (false: the content brings its own). */
   header?: boolean;
-  /** Dialogs: the wide one holds a form and a preview side by side. */
+  /** The wide one holds a form and a preview side by side (a dialog, or the side panel). */
   wide?: boolean;
   /** Phones: a dialog rises from the bottom (sheet) or fills the screen (page).
    *  The side panel always fills the screen on phones. */
   phone?: 'sheet' | 'page';
   /** Dialogs: near the top of the screen with little padding, so a list that grows never jumps (Search). */
   top?: boolean;
+  /** The off-white page behind white cards (Edit transaction). */
+  ivory?: boolean;
   children: ReactNode;
 };
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
-function Overlay({ kind, open, onClose, title, header = true, wide = false, phone = 'sheet', top = false, children }: Props & { kind: Kind }) {
+function Overlay({ kind, open, onClose, title, header = true, wide = false, phone = 'sheet', top = false, ivory = false, children }: Props & { kind: Kind }) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const isPhone = useIsPhone();
@@ -63,7 +65,7 @@ function Overlay({ kind, open, onClose, title, header = true, wide = false, phon
   }, [open, onClose]);
 
   if (typeof document === 'undefined') return null;
-  const place = kind === 'panel' ? styles.panel : `${styles.dialog} ${wide ? styles.wide : ''} ${top ? styles.top : ''} ${phone === 'page' ? styles.phonePage : styles.phoneSheet}`;
+  const place = kind === 'panel' ? `${styles.panel} ${wide ? styles.panelWide : ''}` : `${styles.dialog} ${wide ? styles.wide : ''} ${top ? styles.top : ''} ${phone === 'page' ? styles.phonePage : styles.phoneSheet}`;
   // Where it comes in from: the side panel from the right, a phone sheet
   // from the bottom edge, everything else a short rise.
   const hidden = kind === 'panel' ? { opacity: 0, x: '100%' } : isPhone && phone === 'sheet' ? { opacity: 1, y: '100%' } : { opacity: 0, y: 8 };
@@ -78,7 +80,7 @@ function Overlay({ kind, open, onClose, title, header = true, wide = false, phon
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className={`${styles.box} ${place}`}
+            className={`${styles.box} ${place} ${ivory ? styles.ivory : ''}`}
             initial={hidden}
             animate={{ opacity: 1, x: 0, y: 0 }}
             exit={{ ...hidden, transition: exit }}
@@ -113,7 +115,8 @@ export function Dialog(props: Props) {
   return <Overlay kind="dialog" {...props} />;
 }
 
-/** A panel from the right on tablets and computers; the whole screen on phones. */
-export function SidePanel(props: Omit<Props, 'wide' | 'phone'>) {
+/** A panel from the right on tablets and computers; the whole screen on phones.
+ *  Wide: a form with its preview (Edit transaction), the rail still showing on tablets. */
+export function SidePanel(props: Omit<Props, 'phone'>) {
   return <Overlay kind="panel" {...props} />;
 }

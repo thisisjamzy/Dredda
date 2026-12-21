@@ -40,8 +40,15 @@ function changeOf(before: EntryDraft, after: EntryDraft): Changed | null {
   return null;
 }
 
-/** One white cell of the details: tapping it opens its choices anchored under it. */
-function Cell({ field, open, marked, onToggle, onClose }: { field: EntryField; open: boolean; marked: boolean; onToggle: (id: FieldId) => void; onClose: () => void }) {
+/** One white cell of the details: tapping it opens its choices anchored under it.
+ *  Editing: a changed cell says what it was ("Was Cash bag"). */
+export function Cell({ field, open, marked, onToggle, onClose, was }: { field: EntryField; open: boolean; marked: boolean; onToggle: (id: FieldId) => void; onClose: () => void; was?: string }) {
+  const label = (
+    <span className={styles.cellLabel}>
+      {field.label}
+      {was !== undefined && <span className={styles.wasChip}>Was {was}</span>}
+    </span>
+  );
   if (field.inline) return <div className={`${styles.cell} ${styles.cellInline} ${marked ? styles.cellMarked : ''}`}>{field.inline}</div>;
   if (field.fixed)
     return (
@@ -53,7 +60,7 @@ function Cell({ field, open, marked, onToggle, onClose }: { field: EntryField; o
   return (
     <div className={styles.cellWrap}>
       <PressButton className={`${styles.cell} ${marked ? styles.cellMarked : ''} ${open ? styles.cellOpen : ''}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => onToggle(field.id)}>
-        <span className={styles.cellLabel}>{field.label}</span>
+        {label}
         <span className={styles.cellValue}>{field.value}</span>
         <ArrowUpRight size={16} className={styles.cellArrow} aria-hidden />
       </PressButton>

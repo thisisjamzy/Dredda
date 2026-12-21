@@ -44,6 +44,8 @@ type Props = {
   labelled?: boolean;
   /** The note is asked for elsewhere ("What was it?"). */
   noNote?: boolean;
+  /** Editing: the saved amount, once it has been changed ("Was 6 500"). */
+  was?: string;
 };
 
 /** The amount and its note. Computers type it; phones and tablets use the number pad. */

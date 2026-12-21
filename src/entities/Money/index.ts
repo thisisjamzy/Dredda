@@ -8,6 +8,7 @@ export { WalletCard } from './ui/WalletCard';
 export * from './model/ledger';
 export * from './model/ledgerFields';
 export { useLedger, useLedgerLookups, PAGE_SIZE, type LedgerWallet } from './api/useLedger';
+export { sampleStoredEntry } from './api/sampleLedger';
 export { useLedgerEntry, type LedgerEntry } from './api/useLedgerEntry';
 export { EntryIcon } from './ui/EntryIcon';
 export { KindKey } from './ui/KindKey';

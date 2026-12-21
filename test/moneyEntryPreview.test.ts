@@ -94,3 +94,27 @@ test('an emergency adds to unplanned spending and says how much was an emergency
   assert.equal(p.chip?.label, 'Not planned*');
   assert.equal(p.row.title, 'Medicine');
 });
+
+test('editing: Groceries 6 500 from Cash bag becomes 8 000 from MTN Mobile Money (design: Edit transaction)', async () => {
+  const { editPreviewOf, hasEdits } = await import('../src/entities/Money/model/entryPreview');
+  const food = (itemId: string, name: string, left: number, planned: number): EntryItem => ({ key: `${itemId}@2026-12`, itemId, bucketId: 'food', bucketName: 'Food', name, type: 'Expense', categoryId: 'cat-cooking', categoryName: 'Home cooking', left, accountId: 'cash', planned, due: null });
+  const withFood: EntryLookups = { ...look, items: [...look.items, food('groceries', 'Groceries', 10000, 46000), food('market', 'Market', 18000, 30000)] };
+  const original: EntryDraft = { ...emptyEntry(now), amount: '6500', bucketId: 'food', itemId: 'groceries', categoryId: 'cat-cooking', fromId: 'cash', note: 'Tomatoes, rice and oil' };
+  const edited: EntryDraft = { ...original, amount: '8000', fromId: 'mtn' };
+  assert.equal(hasEdits(original, original, withFood), false, 'nothing changed: Save changes waits');
+  assert.equal(hasEdits(original, edited, withFood), true);
+  const p = editPreviewOf(original, edited, withFood, now);
+  assert.deepEqual(
+    p.yours.map((c) => [c.label, c.before, c.after]),
+    [
+      ['Amount', '6\u202f500', '8\u202f000'],
+      ['Wallet', 'Cash bag', 'MTN Mobile Money'],
+    ],
+  );
+  const by = new Map(p.does.map((c) => [c.key, c]));
+  assert.deepEqual([by.get('wallet:cash')!.before, by.get('wallet:cash')!.after, by.get('wallet:cash')!.note], [35000, 41500, 'Gets the 6\u202f500 back']);
+  assert.deepEqual([by.get('wallet:mtn')!.before, by.get('wallet:mtn')!.after], [45000, 37000]);
+  assert.deepEqual([by.get('basket:food')!.before, by.get('basket:food')!.after, by.get('basket:food')!.note], [48000, 49500, 'Of 76\u202f000 planned']);
+  assert.deepEqual([by.get('move')!.before, by.get('move')!.after, by.get('move')!.note], [26000, 34000, 'MTN Mobile Money needs 71\u202f000 for bills']);
+  assert.equal(p.fine, 'Nothing is saved until you press Save changes.');
+});
