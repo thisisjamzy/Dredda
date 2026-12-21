@@ -130,3 +130,11 @@ test('amountOf reads spaces and commas, and anything else as 0', async () => {
   assert.equal(amountOf('abc'), 0);
   assert.equal(amountOf('-5'), 0);
 });
+
+test('payments with no set day still count, with no date to show', () => {
+  const cover = coverOf(1000, [{ key: 'groceries@2026-12', bucketId: 'food', name: 'Groceries', basket: 'Food', due: null, amount: 5000 }]);
+  assert.equal(cover.count, 1);
+  assert.equal(cover.until, null);
+  assert.equal(cover.by, null);
+  assert.equal(cover.missing, 4000);
+});

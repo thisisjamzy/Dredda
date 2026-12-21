@@ -39,7 +39,7 @@ export function UpcomingCover({ walletId, inIt, spendable, cover, payments, move
           Upcoming payments
         </h2>
         <p className={styles.sub}>
-          {cover.count === 0 ? 'Nothing left to pay from it this month' : `${cover.count} ${cover.count === 1 ? 'payment' : 'payments'} until ${shortDay(cover.until!)}`}
+          {cover.count === 0 ? 'Nothing left to pay from it this month' : `${cover.count} ${cover.count === 1 ? 'payment' : 'payments'} ${cover.until ? `until ${shortDay(cover.until)}` : 'left this month'}`}
         </p>
         <dl className={styles.trio}>
           <div>
@@ -67,7 +67,7 @@ export function UpcomingCover({ walletId, inIt, spendable, cover, payments, move
         {cover.missing > 0 ? (
           <>
             <p className={styles.missing}>{fcfa(cover.missing)} is missing</p>
-            <p className={styles.sub}>Move it in by {shortDay(cover.by!)} so every payment can go out.</p>
+            <p className={styles.sub}>{cover.by ? `Move it in by ${shortDay(cover.by)} so every payment can go out.` : 'Move it in before these payments go out.'}</p>
             <ButtonLink href={moveHref} variant="accent" block={false} className={styles.smallButton}>
               Move money here
             </ButtonLink>
