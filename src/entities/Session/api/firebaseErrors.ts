@@ -21,9 +21,11 @@ const MESSAGES: Record<string, string> = {
   'permission-denied': 'Dredda could not open your records. Sign in again; if it keeps happening, tell us.',
 };
 
+export const UNKNOWN_ERROR = 'Something went wrong. Try again.';
+
 export function authErrorMessage(error: unknown): string {
-  if (error instanceof FirebaseError) return MESSAGES[error.code] ?? 'Something went wrong. Try again.';
+  if (error instanceof FirebaseError) return MESSAGES[error.code] ?? UNKNOWN_ERROR;
   // Dredda's own errors (a plain Error) are written in plain words: show them.
   if (error instanceof Error && error.name === 'Error' && error.message) return error.message;
-  return 'Something went wrong. Try again.';
+  return UNKNOWN_ERROR;
 }
