@@ -11,7 +11,7 @@ const PUBLIC = new Set(['/', '/privacy', '/terms', '/about', '/careers', '/conta
 /** For signed-out visitors; a signed-in one goes on to the app. */
 const SIGNED_OUT_ONLY = new Set(['/welcome', '/sign-in', '/sign-up', '/forgot-password']);
 /** Steps between sign in and the app; the browser decides who may stay. */
-const STEPS = new Set(['/confirm-email', '/create-pin', '/unlock', '/forgot-pin', '/locked', '/reset-password']);
+const STEPS = new Set(['/confirm-email', '/pick-avatar', '/create-pin', '/unlock', '/forgot-pin', '/locked', '/reset-password']);
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

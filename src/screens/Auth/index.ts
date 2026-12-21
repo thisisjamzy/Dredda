@@ -8,3 +8,4 @@ export { ResetPasswordScreen } from './ResetPasswordScreen';
 export { UnlockScreen } from './UnlockScreen';
 export { ForgotPinScreen } from './ForgotPinScreen';
 export { LockedScreen } from './LockedScreen';
+export { PickAvatarScreen } from './PickAvatarScreen';

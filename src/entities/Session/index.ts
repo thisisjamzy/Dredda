@@ -10,6 +10,6 @@ export { hasPin, setPin, checkPin, isValidPin, PIN_LENGTH } from './api/pin';
 export { afterPassword, confirmWay, requestEmailCode, sendConfirmEmail, sendConfirmLink, type ConfirmWay } from './model/afterSignIn';
 export * from './model/emailCode';
 export { useFlowUser } from './model/useFlowUser';
-export { AVATARS, isAvatar, useProfile, saveProfile, sendPasswordLink, type AvatarId, type Profile, type ProfileDraft } from './api/profile';
+export { AVATARS, FIRST_AVATAR, hasAvatar, isAvatar, saveAvatar, useProfile, saveProfile, sendPasswordLink, type AvatarId, type Profile, type ProfileDraft } from './api/profile';
 export { Avatar } from './ui/Avatar';
 export { LOCK_CHOICES, DEFAULT_LOCK_MINUTES, lockWords, isLockMinutes, lockMinutes, setLockMinutes, lockDue, markAway, awaySince, clearAway, rememberReturn, takeReturn, type LockMinutes } from './model/lockAfter';

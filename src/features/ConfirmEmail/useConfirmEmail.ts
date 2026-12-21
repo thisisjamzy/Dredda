@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { deleteUser, type User } from 'firebase/auth';
-import { authErrorMessage, confirmWay, DEAD_CODE, ensureUserDoc, isCode, requestEmailCode, RESEND_AFTER_S, sendConfirmLink, signOut, WRONG_CODE, type ConfirmWay } from '@/src/entities/Session';
+import { authErrorMessage, confirmWay, hasAvatar, DEAD_CODE, ensureUserDoc, isCode, requestEmailCode, RESEND_AFTER_S, sendConfirmLink, signOut, WRONG_CODE, type ConfirmWay } from '@/src/entities/Session';
 import { useCountdown } from '@/src/shared/lib/useCountdown';
 
 const CHECK_EVERY_MS = 4000;
@@ -51,7 +51,7 @@ export function useConfirmEmail(user: User | null, preview = false) {
   const moveOn = useCallback(async () => {
     if (!user) return;
     await ensureUserDoc(user);
-    router.replace('/create-pin');
+    router.replace((await hasAvatar(user.uid).catch(() => true)) ? '/create-pin' : '/pick-avatar');
   }, [user, router]);
 
   const check = useCallback(async () => {

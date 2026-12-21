@@ -7,17 +7,22 @@
 
 import { useMemo } from 'react';
 import { sendPasswordResetEmail, updateProfile, verifyBeforeUpdateEmail } from 'firebase/auth';
-import { doc, setDoc, updateDoc, type DocumentReference } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, type DocumentReference } from 'firebase/firestore';
 import { getFirebaseAuth, getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
 import { useFirestoreDoc } from '@/src/core/shared/firestore/hooks';
 import { userRef } from '@/src/core/shared/firestore/refs';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { useAuthUser } from '../model/useAuthUser';
 
-/** The avatars Dredda offers instead of photos (design: Avatar art). */
-export const AVATARS = ['woman-6', 'woman-1', 'woman-4', 'man-1', 'man-3'] as const;
-export type AvatarId = (typeof AVATARS)[number];
-export const isAvatar = (v: unknown): v is AvatarId => AVATARS.includes(v as AvatarId);
+/** The twelve avatars Dredda offers instead of photos (design: Avatar art,
+ *  Illustrated 1 to 12; Pick your avatar and Profile). */
+export const AVATARS = ['illustrated-1', 'illustrated-2', 'illustrated-3', 'illustrated-4', 'illustrated-5', 'illustrated-6', 'illustrated-7', 'illustrated-8', 'illustrated-9', 'illustrated-10', 'illustrated-11', 'illustrated-12'] as const;
+/** Chosen before there were twelve: still shown, no longer offered. */
+const EARLIER = ['woman-6', 'woman-1', 'woman-4', 'man-1', 'man-3'] as const;
+export type AvatarId = (typeof AVATARS)[number] | (typeof EARLIER)[number];
+export const isAvatar = (v: unknown): v is AvatarId => AVATARS.includes(v as (typeof AVATARS)[number]) || EARLIER.includes(v as (typeof EARLIER)[number]);
+/** The one already chosen on Pick your avatar. */
+export const FIRST_AVATAR: AvatarId = 'illustrated-3';
 
 interface StoredProfile {
   avatar?: string;
@@ -36,7 +41,7 @@ export interface Profile {
   avatar: AvatarId | null;
 }
 
-const SAMPLE: Profile = { loading: false, name: 'Ama Mbah', email: 'ama.mbah@mail.cm', username: 'ama.mbah', phone: '+237 670 000 000', avatar: 'woman-1' };
+const SAMPLE: Profile = { loading: false, name: 'Ama Mbah', email: 'ama.mbah@mail.cm', username: 'ama.mbah', phone: '+237 670 000 000', avatar: 'illustrated-3' };
 
 export function useProfile(): Profile {
   const preview = usePreview();
@@ -84,4 +89,15 @@ export async function saveProfile(before: Profile, d: ProfileDraft): Promise<{ e
 /** "Change your password": a link to the address signed in with. */
 export async function sendPasswordLink(email: string): Promise<void> {
   await sendPasswordResetEmail(getFirebaseAuth(), email);
+}
+
+/** Whether the account has chosen an avatar (the step after the email). */
+export async function hasAvatar(uid: string): Promise<boolean> {
+  const snap = await getDoc(profileRef(uid));
+  return isAvatar(snap.data()?.avatar);
+}
+
+/** Pick your avatar: saves the same field Profile does. */
+export async function saveAvatar(uid: string, avatar: AvatarId): Promise<void> {
+  await setDoc(profileRef(uid), { avatar }, { merge: true });
 }

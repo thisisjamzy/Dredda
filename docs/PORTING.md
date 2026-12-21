@@ -271,3 +271,9 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - The rules for the code (life, tries, wait) are pure, in `entities/Session/model/emailCode.ts`; the routes are in `app/api/email-code/`; `firebase-admin` is used only there and in `src/shared/server/`, and only with a service account whose `project_id` is `dredda-2bcb5`.
 - The page is five boxes over one real input (`shared/ui/CodeBoxes`), so typing, pasting a whole code and the phone's code suggestion all work; the fifth digit sends it.
 - **Fallback, in use now.** `GET /api/email-code/status` says whether this server can send codes. Without `FIREBASE_SERVICE_ACCOUNT`, `RESEND_API_KEY` and `EMAIL_FROM` (see `.env.local.example`) it says no, sign up sends Firebase's link as before, and the page is today's link page. `?preview` always shows the code page (48217 is the right code there).
+
+## A2. Pick your avatar
+
+- A step after the email is confirmed and before Create PIN: `/pick-avatar`. Twelve avatars (`public/avatars/illustrated-1.svg` to `-12`, exported from the design's Avatar art), the third already chosen; Continue saves `avatar` in `users/{uid}/settings/profile`, the field Profile saves (`saveAvatar`).
+- `nextStep` gains `hasAvatar`: signed in, email confirmed, avatar chosen, PIN, unlocked. An account with an avatar skips the step; a failed read counts as chosen, so a bad connection never loops back. Confirm email and sign in both check it before the PIN.
+- Profile offers the same twelve. The five avatars offered before stay readable, so a choice already saved still shows.

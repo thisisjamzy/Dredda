@@ -3,6 +3,7 @@
 import { sendEmailVerification, type User } from 'firebase/auth';
 import { ensureUserDoc } from '../api/ensureUserDoc';
 import { hasPin } from '../api/pin';
+import { hasAvatar } from '../api/profile';
 import { markSignedIn, markUnlocked } from './sessionFlags';
 
 export type ConfirmWay = 'code' | 'link';
@@ -82,5 +83,6 @@ export async function afterPassword(user: User): Promise<string> {
   }
   await ensureUserDoc(user);
   markUnlocked(user.uid);
+  if (!(await hasAvatar(user.uid).catch(() => true))) return '/pick-avatar';
   return (await hasPin(user.uid)) ? '/home' : '/create-pin';
 }

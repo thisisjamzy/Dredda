@@ -1,11 +1,14 @@
 // Where a visitor has to go before they can use the app. Pure, tested in
 // test/sessionNextStep.test.ts. Order matters: an account must confirm its
-// email before it makes a PIN (handover section 7), and five wrong PINs
+// email, then pick an avatar, before it makes a PIN (handover section 7;
+// build brief A2), and five wrong PINs
 // send it back to the password.
 
 export type SessionFacts = {
   signedIn: boolean;
   emailVerified: boolean;
+  /** Chosen on Pick your avatar (or in Profile). */
+  hasAvatar: boolean;
   hasPin: boolean;
   unlocked: boolean;
   pinTries: number;
@@ -13,11 +16,12 @@ export type SessionFacts = {
 
 export const MAX_PIN_TRIES = 5;
 
-export type Step = '/welcome' | '/confirm-email' | '/create-pin' | '/locked' | '/unlock' | null;
+export type Step = '/welcome' | '/confirm-email' | '/pick-avatar' | '/create-pin' | '/locked' | '/unlock' | null;
 
 export function nextStep(f: SessionFacts): Step {
   if (!f.signedIn) return '/welcome';
   if (!f.emailVerified) return '/confirm-email';
+  if (!f.hasAvatar) return '/pick-avatar';
   if (!f.hasPin) return '/create-pin';
   if (f.unlocked) return null;
   if (f.pinTries >= MAX_PIN_TRIES) return '/locked';

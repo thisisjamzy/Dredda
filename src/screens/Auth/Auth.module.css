@@ -63,3 +63,39 @@
   gap: var(--space-1);
   font-size: var(--text-caption);
 }
+
+/* Pick your avatar: four across, the chosen one ringed in red with a tick. */
+.avatarGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.avatarPick {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: var(--radius-full);
+}
+
+.avatarRing {
+  position: absolute;
+  inset: 0;
+  border: var(--border-thick) solid var(--color-accent);
+  border-radius: var(--radius-full);
+}
+
+.avatarTick {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  border: var(--border-thick) solid var(--color-bg-page);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
