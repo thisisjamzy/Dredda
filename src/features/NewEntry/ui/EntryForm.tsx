@@ -5,7 +5,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ENTRY_TITLE, entryProblem, SAVE_LABEL, summaryOf, type EntryDraft, type EntryLookups, type EntryType } from '@/src/entities/Money';
 import { menuEnter, menuFrom, snap, exit } from '@/src/shared/motion/tokens';
 import { Button, PressButton } from '@/src/shared/ui';
+import { useIsPhone } from '@/src/shared/lib/useIsPhone';
 import { AmountCard } from './AmountCard';
+import { WideEntryForm } from './WideEntryForm';
 import { EntryDetails, TYPE_ICON } from './EntryDetails';
 import styles from '../NewEntry.module.css';
 
@@ -21,9 +23,15 @@ type Props = {
   types?: EntryType[];
 };
 
-/** One page for every entry: the banner sums it up and opens its details;
- *  the amount and a note; then Save. */
-export function EntryForm({ draft, look, now, busy, error, onChange, onSave, types }: Props) {
+/** New entry: the phone's banner and panel, or every field on show with a
+ *  preview on tablets and computers (build brief B1). */
+export function EntryForm(props: Props) {
+  const phone = useIsPhone();
+  return phone ? <PhoneEntryForm {...props} /> : <WideEntryForm {...props} />;
+}
+
+/** Phones: the banner sums it up and opens its details; the amount and a note; then Save. */
+function PhoneEntryForm({ draft, look, now, busy, error, onChange, onSave, types }: Props) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [tried, setTried] = useState(false);
   const problem = entryProblem(draft, look);

@@ -7,7 +7,7 @@ import { investmentChoices } from '../model/investments';
 import { SAMPLE_WALLET_VIEWS } from './sampleWallets';
 import { countsAsSavings } from '../model/wallets';
 
-const item = (itemId: string, bucketId: string, bucketName: string, name: string, type: EntryItem['type'], categoryName: string, left: number, accountId: string | null): EntryItem => ({
+const item = (itemId: string, bucketId: string, bucketName: string, name: string, type: EntryItem['type'], categoryName: string, left: number, accountId: string | null, planned = left, dueDay: number | null = null): EntryItem => ({
   key: `${itemId}@2026-12`,
   itemId,
   bucketId,
@@ -18,19 +18,22 @@ const item = (itemId: string, bucketId: string, bucketName: string, name: string
   categoryName,
   left,
   accountId,
+  planned,
+  due: dueDay ? new Date(2026, 11, dueDay) : null,
 });
 
 export const SAMPLE_ENTRY_LOOKUPS: EntryLookups = {
   wallets: SAMPLE_WALLET_VIEWS.map((w) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen })),
   items: [
-    item('elec', 'bills', 'Monthly bills', 'Electricity', 'Expense', 'Bills', 12000, 'mtn'),
-    item('net', 'bills', 'Monthly bills', 'Internet', 'Expense', 'Bills', 15000, 'mtn'),
-    item('tv', 'bills', 'Monthly bills', 'TV subscription', 'Expense', 'Bills', 12000, 'mtn'),
-    item('rent', 'bills', 'Monthly bills', 'Rent', 'Expense', 'Bills', 0, 'everyday'),
-    item('groceries', 'food', 'Food', 'Groceries', 'Expense', 'Food', 23000, 'everyday'),
-    item('market', 'food', 'Food', 'Market', 'Expense', 'Food', 18000, 'cash'),
-    item('fees', 'school', 'School', 'School fees', 'Expense', 'School', 32000, 'mtn'),
-    item('taxi', 'transport', 'Transport', 'Taxi fares', 'Expense', 'Transport', 8000, 'cash'),
+    item('elec', 'bills', 'Monthly bills', 'Electricity', 'Expense', 'Bills', 12000, 'mtn', 12000, 18),
+    item('net', 'bills', 'Monthly bills', 'Internet', 'Expense', 'Bills', 15000, 'mtn', 15000, 20),
+    item('water', 'bills', 'Monthly bills', 'Water', 'Expense', 'Bills', 5000, 'cash', 5000, 22),
+    item('tv', 'bills', 'Monthly bills', 'TV subscription', 'Expense', 'Bills', 12000, 'mtn', 12000, 28),
+    item('rent', 'bills', 'Monthly bills', 'Rent', 'Expense', 'Bills', 0, 'everyday', 80000, 1),
+    item('groceries', 'food', 'Food', 'Groceries', 'Expense', 'Food', 23000, 'everyday', 80000),
+    item('market', 'food', 'Food', 'Market', 'Expense', 'Food', 18000, 'cash', 30000),
+    item('fees', 'school', 'School', 'School fees', 'Expense', 'School', 32000, 'mtn', 50000, 30),
+    item('taxi', 'transport', 'Transport', 'Taxi fares', 'Expense', 'Transport', 8000, 'cash', 30000),
     item('monday', 'shop', 'Shop sales', "Monday's takings", 'Income', 'Business', 45000, 'mtn'),
     item('customers', 'shop', 'Shop sales', 'Customer payments', 'Income', 'Business', 60000, 'everyday'),
   ],

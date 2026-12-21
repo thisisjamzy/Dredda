@@ -42,7 +42,7 @@ export function useEntryOptions(day: string) {
       loading: cur.loading,
       timeZone: settings?.timezone || DEFAULT_TIME_ZONE,
       look: {
-        wallets: views.map((w) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen })),
+        wallets: views.map((w) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen, locked: w.locked })),
         items: cur.budget.items
           .filter((i) => !i.archived && !i.closed && i.type !== 'Transfer')
           .map((i) => ({
@@ -56,6 +56,8 @@ export function useEntryOptions(day: string) {
             categoryName: i.categoryName,
             left: Math.max(0, i.available - i.actual),
             accountId: i.accountId,
+            planned: i.available,
+            due: i.due,
           })),
         categories: categories.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
         goals: goals.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name })),

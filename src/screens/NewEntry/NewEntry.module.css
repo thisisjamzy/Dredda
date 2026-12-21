@@ -59,6 +59,27 @@
   .h1 {
     font-size: var(--text-h3);
     line-height: var(--leading-h3);
+    text-align: left;
+  }
+
+  .header {
+    grid-template-columns: var(--touch-target) minmax(0, 1fr);
+    column-gap: var(--space-4);
+  }
+
+  .headerSpace {
+    display: none;
+  }
+
+  /* Every field and the preview on show (build brief B1). */
+  .inner {
+    max-width: 46rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .inner {
+    max-width: 76rem;
   }
 }
 

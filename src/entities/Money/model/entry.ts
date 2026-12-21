@@ -53,6 +53,8 @@ export interface EntryWallet {
   savings: boolean;
   /** Dreda's frozen: no entries in or out until it is unfrozen. */
   frozen: boolean;
+  /** Money blocked inside it, which bills cannot use. For the preview. */
+  locked?: number;
 }
 
 export interface EntryItem {
@@ -68,6 +70,9 @@ export interface EntryItem {
   /** What is still to pay (or to come in) this month. */
   left: number;
   accountId: string | null;
+  /** Planned for the month, and the next date it is due: a bill has one. For the preview. */
+  planned?: number;
+  due?: Date | null;
 }
 
 export interface EntryCategory {

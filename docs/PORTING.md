@@ -282,3 +282,11 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 
 - The PIN stays one per account, where Dreda keeps it (`users/{uid}/private/pin`). Signing in to an account with no PIN goes to `/create-pin?from=sign-in` (or `/pick-avatar?from=sign-in` first): "Set a PIN for this device", "Enter it once more", then "Your PIN is set" with Go to Home. An account with a PIN goes to Enter PIN as before.
 - Locked after time away now says "Welcome back, Ama" and "Locked after 5 minutes away." (the time chosen in Security).
+
+## B1. New entry on tablets and computers, with a live preview
+
+- Phones keep the banner and its details panel. From 640 px New entry shows everything: the five kind tiles, the amount card ("Amount", typed on computers, the number pad beside it on tablets), then every field as a white cell in two columns. A cell opens its choices in an `AnchoredMenu` under it. The category set by the item, and "What happened" on a debt, have a dotted outline and cannot be tapped. Computers put the preview on the right; tablets put it below, in two halves, with Save pinned to the foot of the screen.
+- Both layouts take their fields from one hook, `features/NewEntry/ui/entryFields.tsx` (`useEntryFields`), so a field's rules live in one place. On wide screens the date and the time are two cells.
+- **The preview** is pure: `entities/Money/model/entryPreview.ts` `previewOf(draft, look, now)` gives the row (Part A0's row), its chip, the key facts and **What changes**, each before and after: every wallet that moves, the basket item paid so far with its bar ("Paid in full", "7 000 left", "All in" for income), Bills still due and the payments left, a debt's balance, and Money to move worked out with Home's own `moneyToMove`. To do this, New entry's choices now carry each item's planned amount and due date, and each wallet's locked money (read, not stored).
+- Change a field that already had a value and that cell gets a red outline, the preview rows it moves turn pale red, and the fine print says "You changed the wallet. Everything above has been worked out again."
+- Not built: the copy button at the top right of the design's header (no brief rule says what it does). "Was it planned?" in place of the Category cell comes with B2.

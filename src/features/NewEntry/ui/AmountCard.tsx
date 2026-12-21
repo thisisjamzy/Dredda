@@ -1,6 +1,6 @@
 'use client';
 
-import { Delete } from 'lucide-react';
+import { Delete, Pencil } from 'lucide-react';
 import { amount as group, pressKey, typedAmount, type PadKey } from '@/src/entities/Money';
 import { useBelowLaptop } from '@/src/shared/lib/useBelowLaptop';
 import { PressButton } from '@/src/shared/ui';
@@ -20,14 +20,21 @@ type Props = {
   note: string;
   onAmount: (next: string) => void;
   onNote: (next: string) => void;
+  /** Tablets and computers: "Amount" above it and a pencil by the note. */
+  labelled?: boolean;
 };
 
 /** The amount and its note. Computers type it; phones and tablets use the number pad. */
-export function AmountCard({ amount, note, onAmount, onNote }: Props) {
+export function AmountCard({ amount, note, onAmount, onNote, labelled = false }: Props) {
   const pad = useBelowLaptop();
   return (
     <>
-      <div className={styles.amountCard}>
+      <div className={`${styles.amountCard} ${labelled ? styles.amountCardWide : ''}`}>
+        {labelled && (
+          <p className={styles.amountLabel} aria-hidden>
+            Amount
+          </p>
+        )}
         <label className={styles.amountRow}>
           <span className={styles.visuallyHidden}>Amount in FCFA</span>
           {pad ? (
@@ -47,8 +54,11 @@ export function AmountCard({ amount, note, onAmount, onNote }: Props) {
           )}
           <span className={styles.currency}>FCFA</span>
         </label>
-        <p className={styles.amountHint}>{pad ? 'Enter the amount' : 'Type the amount'}</p>
-        <input className={styles.note} value={note} placeholder="Add a note..." aria-label="Note" maxLength={200} onChange={(e) => onNote(e.target.value)} />
+        {!labelled && <p className={styles.amountHint}>{pad ? 'Enter the amount' : 'Type the amount'}</p>}
+        <span className={labelled ? styles.noteRow : styles.noteBare}>
+          {labelled && <Pencil size={16} aria-hidden className={styles.notePencil} />}
+          <input className={styles.note} value={note} placeholder="Add a note..." aria-label="Note" maxLength={200} onChange={(e) => onNote(e.target.value)} />
+        </span>
       </div>
       {pad && (
         <div className={styles.pad} role="group" aria-label="Number pad">

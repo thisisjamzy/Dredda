@@ -456,3 +456,401 @@
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
+
+/* ---- Tablets and computers: every field on show, with a preview (build brief B1) ---- */
+
+.noteBare {
+  display: contents;
+}
+
+.amountCardWide {
+  justify-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-5);
+}
+
+.amountLabel {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.amountCardWide .amountRow {
+  justify-content: flex-start;
+}
+
+.amountCardWide .amountInput {
+  text-align: left;
+}
+
+.noteRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+  color: var(--color-text-muted);
+}
+
+.noteRow .note {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+
+.notePencil {
+  flex-shrink: 0;
+}
+
+.wide {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.wideForm,
+.wideSide,
+.wideGroup {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.wideForm {
+  gap: var(--space-5);
+}
+
+.wideTypes .type {
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+}
+
+.amountArea {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.cellWrap {
+  position: relative;
+}
+
+.cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label arrow'
+    'value arrow';
+  align-items: center;
+  column-gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-lg);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-thin) solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Filled in by the app: a dotted outline, not tappable. */
+.cellFixed {
+  border: var(--border-thin) dashed var(--color-border);
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+.cellOpen {
+  border-color: var(--color-border);
+}
+
+/* The field changed last. */
+.cellMarked {
+  border-color: var(--color-accent);
+}
+
+.cellLabel {
+  grid-area: label;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.cellValue {
+  grid-area: value;
+  overflow: hidden;
+  font-size: var(--text-body-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cellFixed .cellValue {
+  color: var(--color-text-muted);
+}
+
+.cellArrow {
+  grid-area: arrow;
+  color: var(--color-accent);
+}
+
+.cellMenu {
+  width: max(100%, 18rem);
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+/* ---- The preview ---- */
+
+.previewHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.previewH2 {
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.previewSub {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.previewCard {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-2xl);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-2);
+}
+
+.previewFirst,
+.previewSecond {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.previewRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.previewText {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.previewTitle {
+  overflow: hidden;
+  max-width: 100%;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewNote {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.previewChip {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-canvas);
+  font-size: var(--text-caption);
+}
+
+.previewChipOff {
+  background: var(--color-accent-subtle);
+}
+
+.previewFigure {
+  display: grid;
+  justify-items: end;
+}
+
+.previewAmount {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+}
+
+.previewCurrency {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.keys {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.key2 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  margin-inline: calc(-1 * var(--space-2));
+  border-radius: var(--radius-sm);
+  font-size: var(--text-body-sm);
+}
+
+.key2 dt {
+  color: var(--color-text-muted);
+}
+
+.key2 dd {
+  text-align: right;
+}
+
+.keyEmpty {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+/* A row the last change moved: pale red. */
+.marked {
+  background: var(--color-accent-subtle);
+}
+
+.changesHead {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.changes {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  padding: var(--space-2);
+  margin-inline: calc(-1 * var(--space-2));
+  border-radius: var(--radius-sm);
+}
+
+.changeLabel {
+  font-size: var(--text-body-sm);
+}
+
+.changeFigures {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.changeBefore {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.changeAfter {
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+}
+
+.changeBar {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-canvas);
+}
+
+.changeFill {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  transform-origin: left center;
+}
+
+.changeNote {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.fine {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.wideSave {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Tablets: the number pad beside the amount; the preview below, its two
+   halves side by side; Save pinned to the foot of the screen. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .amountArea {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .previewCard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+
+  .wideSave {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-bar);
+    padding-block: var(--space-3) var(--space-4);
+    background: var(--color-bg-ivory);
+  }
+}
+
+/* Computers: the form on the left, the preview on the right. */
+@media (min-width: 1024px) {
+  .wide {
+    grid-template-columns: minmax(0, 1.4fr) minmax(20rem, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'form side'
+      'save side';
+    column-gap: var(--space-8);
+    align-items: start;
+  }
+
+  .wideForm {
+    grid-area: form;
+  }
+
+  .wideSave {
+    grid-area: save;
+    align-self: start;
+  }
+
+  .wideSide {
+    grid-area: side;
+    position: sticky;
+    top: var(--space-6);
+  }
+}
