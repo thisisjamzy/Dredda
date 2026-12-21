@@ -27,6 +27,8 @@ export function useSignIn(initialEmail = '') {
       const { user } = await signInWithEmailAndPassword(auth, email.trim(), password);
       router.replace(await afterPassword(user));
     } catch (err) {
+      // Logged so a failure on the live site can be read in the browser console.
+      console.error('Sign in failed:', err);
       setError(authErrorMessage(err));
       setSubmitting(false);
     }

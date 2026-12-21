@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { deleteUser, type User } from 'firebase/auth';
-import { authErrorMessage, confirmWay, hasAvatar, DEAD_CODE, ensureUserDoc, isCode, requestEmailCode, RESEND_AFTER_S, sendConfirmLink, signOut, WRONG_CODE, type ConfirmWay } from '@/src/entities/Session';
+import { authErrorMessage, confirmWay, EMAIL_CODES_ON, hasAvatar, DEAD_CODE, ensureUserDoc, isCode, requestEmailCode, RESEND_AFTER_S, sendConfirmLink, signOut, WRONG_CODE, type ConfirmWay } from '@/src/entities/Session';
 import { useCountdown } from '@/src/shared/lib/useCountdown';
 
 const CHECK_EVERY_MS = 4000;
@@ -12,7 +12,7 @@ const CHECK_EVERY_MS = 4000;
 function useWay(preview: boolean): ConfirmWay | null {
   const [way, setWay] = useState<ConfirmWay | null>(null);
   useEffect(() => {
-    if (preview) return;
+    if (preview || !EMAIL_CODES_ON) return;
     let live = true;
     fetch('/api/email-code/status', { cache: 'no-store' })
       .then((r) => r.json() as Promise<{ codes?: boolean }>)
@@ -22,7 +22,8 @@ function useWay(preview: boolean): ConfirmWay | null {
       live = false;
     };
   }, [preview]);
-  // The preview shows the code page whatever this server can do.
+  // Codes off: always the link. Else the preview shows the code page whatever this server can do.
+  if (!EMAIL_CODES_ON) return 'link';
   return preview ? 'code' : way;
 }
 

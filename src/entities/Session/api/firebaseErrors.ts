@@ -16,9 +16,14 @@ const MESSAGES: Record<string, string> = {
   'auth/expired-action-code': 'This link has expired. Ask for a new one.',
   'auth/invalid-action-code': 'This link has already been used or is not complete. Ask for a new one.',
   'auth/requires-recent-login': 'Sign in again, then try once more.',
+  // Firestore, after the password was checked.
+  unavailable: 'Dredda could not reach the internet. Check your connection and try again.',
+  'permission-denied': 'Dredda could not open your records. Sign in again; if it keeps happening, tell us.',
 };
 
 export function authErrorMessage(error: unknown): string {
   if (error instanceof FirebaseError) return MESSAGES[error.code] ?? 'Something went wrong. Try again.';
+  // Dredda's own errors (a plain Error) are written in plain words: show them.
+  if (error instanceof Error && error.name === 'Error' && error.message) return error.message;
   return 'Something went wrong. Try again.';
 }

@@ -4,6 +4,7 @@ import { sendEmailVerification, type User } from 'firebase/auth';
 import { ensureUserDoc } from '../api/ensureUserDoc';
 import { hasPin } from '../api/pin';
 import { hasAvatar } from '../api/profile';
+import { EMAIL_CODES_ON } from './emailCode';
 import { markSignedIn, markUnlocked } from './sessionFlags';
 
 export type ConfirmWay = 'code' | 'link';
@@ -30,6 +31,7 @@ function rememberWay(way: ConfirmWay) {
 /** Asks the server for a 5-digit code (build brief A1). Says 'link' when
  *  this server cannot send codes, so the caller sends the link instead. */
 export async function requestEmailCode(user: User): Promise<{ way: 'code'; wait: number } | { way: 'link' } | { way: 'code'; error: string }> {
+  if (!EMAIL_CODES_ON) return { way: 'link' };
   let res: Response;
   try {
     res = await fetch('/api/email-code/send', { method: 'POST', headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
