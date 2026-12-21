@@ -1,0 +1,2 @@
+# The dreda-transfer golden package is checked by SHA-256 (CRLF, BOM): never touch its line ends.
+test/fixtures/dreda-transfer-v1/** -text
