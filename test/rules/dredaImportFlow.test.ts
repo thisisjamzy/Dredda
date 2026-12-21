@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { initializeApp } from 'firebase/app';
-import { collection, connectFirestoreEmulator, getDocs, Timestamp } from 'firebase/firestore';
+import type { User } from 'firebase/auth';
+import { collection, connectFirestoreEmulator, doc, getDocs, setDoc, Timestamp } from 'firebase/firestore';
 import { getFirebaseFirestore } from '../../src/core/shared/config/firebaseClient';
 import { bringIn, decodeForFirestore, finishImport, fullBackup, keepImport, readDreddaHolds, rebuildStats, undoImport } from '../../src/entities/Money/api/dredaTransferWrites';
+import { ensureUserDoc } from '../../src/entities/Session/api/ensureUserDoc';
 import { buildTransfer, checkImport, planWrites, proveImport, readTransferPackage, type TransferPackage } from '../../src/entities/Money/model/dredaTransfer';
 
 const PROJECT = 'demo-dredda-flow';
@@ -31,7 +33,7 @@ before(() => {
 });
 
 let pkg: TransferPackage;
-/** Each test starts with a new account: the starter wallet and category, and no entries. */
+/** Each test starts with a new account, made by Dredda's own sign up (settings, exchange rates, Unaccounted), with a starter wallet and category and no entries. */
 beforeEach(async () => {
   await fetch(`http://${HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
   const read = await readTransferPackage(new Uint8Array(readFileSync(join(__dirname, '..', 'fixtures', 'dreda-transfer-v1', 'dreda-transfer-2026-12-21.zip'))));
@@ -39,11 +41,10 @@ beforeEach(async () => {
   pkg = read.pkg;
   const wallet = pkg.rows.find((r) => r.collection === 'accounts' && r.id !== 'unjustified')!;
   const category = pkg.rows.find((r) => r.collection === 'categories')!;
-  await seed(`users/${UID}`, { archived: { booleanValue: false } });
+  await ensureUserDoc({ uid: UID, email: 'alice@dredda.test', displayName: 'Alice' } as User);
+  await setDoc(doc(getFirebaseFirestore(), 'users', UID, 'settings', 'app'), { theme: 'dark' }, { merge: true });
   await seed(`users/${UID}/accounts/starter`, { name: text(String(wallet.encoded.name)), archived: { booleanValue: false }, currentBalance: { integerValue: '0' } });
   await seed(`users/${UID}/categories/starter`, { name: text(String(category.encoded.name)), archived: { booleanValue: false }, transactionType: text(String(category.encoded.transactionType)) });
-  await seed(`users/${UID}/accounts/unjustified`, { name: text('Unaccounted'), currentBalance: { integerValue: '0' } });
-  await seed(`users/${UID}/settings/app`, { theme: text('dark') });
 });
 
 const holds = async () => (await readDreddaHolds(UID)).docs.filter((d) => !d.path.startsWith('migrations/00-dreda-import')).map((d) => [d.path, d.encoded]);
@@ -64,6 +65,7 @@ test('the golden package: brought in, proved, then undone to exactly what was th
   const start = await holds();
   const { check, plan, proof } = await importIt(pkg, 'b1');
   assert.equal(check.mergeUnaccounted, true);
+  assert.deepEqual(check.replaced, ['exchangeRates/USD']);
   assert.deepEqual(plan.archive.map((a) => a.path).sort(), ['accounts/starter', 'categories/starter']);
   // The one figure the fixture itself has wrong (docs/PORTING.md): an old budget rule's stored spending.
   assert.deepEqual(proof.differences.map((d) => d.label), ['2026-09 old budget rule br-1, spent']);

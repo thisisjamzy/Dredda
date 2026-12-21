@@ -22,6 +22,7 @@ import {
   encodeValue,
   KNOWN_MIGRATIONS,
   rebuildStatsFrom,
+  REPLACED,
   TRANSFER_COLLECTIONS,
   WRITE_ORDER,
   type DreddaHolds,
@@ -71,6 +72,8 @@ export interface ImportRecord {
   settingsBefore: Record<string, { [k: string]: Encoded } | null>;
   /** Dredda's own Unaccounted wallet, when Dreda's took its place (encoded). */
   unaccountedBefore: { [k: string]: Encoded } | null;
+  /** Dredda's own exchange rates, where Dreda's took their place (encoded). */
+  ratesBefore: Record<string, { [k: string]: Encoded }>;
 }
 
 export async function readImportRecord(uid: string): Promise<ImportRecord | null> {
@@ -132,6 +135,7 @@ export async function bringIn(uid: string, pkg: TransferPackage, plan: WritePlan
   const before = (path: string) => held.docs.find((d) => d.path === path)?.encoded ?? null;
   const settingsBefore = Object.fromEntries(plan.writes.filter((w) => w.collection === 'settings').map((w) => [w.path, before(w.path)]));
   const replacesUnaccounted = plan.writes.some((w) => w.path === 'accounts/unjustified') && Boolean(before('accounts/unjustified'));
+  const ratesBefore = Object.fromEntries(plan.writes.flatMap((w) => (REPLACED.has(w.collection) && before(w.path) ? [[w.path, before(w.path)!]] : [])));
   const record: ImportRecord & { startedAt: unknown; appVersion: string; timeZone: string } = {
     exportId: pkg.manifest.exportId,
     batchId,
@@ -142,6 +146,7 @@ export async function bringIn(uid: string, pkg: TransferPackage, plan: WritePlan
     archived: plan.archive.map((a) => a.path),
     settingsBefore,
     unaccountedBefore: replacesUnaccounted ? before('accounts/unjustified') : null,
+    ratesBefore,
     startedAt: serverTimestamp(),
     appVersion: pkg.manifest.appVersion,
     timeZone: pkg.manifest.timeZone,
@@ -262,7 +267,12 @@ export async function undoImport(uid: string, record: ImportRecord, onProgress?:
   }
   for (const c of claimed) dropClaim(c.path, c.ref);
 
+  // A rate the daily update has written since is newer than both: it stays.
+  const rates: [string, { [k: string]: Encoded }][] = [];
+  for (const [p, data] of Object.entries(record.ratesBefore ?? {})) if (!(await getDocFromServer(pathRef(uid, p))).exists()) rates.push([p, data]);
+
   const back = writeBatch(db());
+  for (const [p, data] of rates) back.set(pathRef(uid, p), decodeValue(data, firestoreMakers) as DocumentData);
   for (const p of record.archived ?? []) back.update(pathRef(uid, p), { archived: false });
   for (const [p, data] of Object.entries(record.settingsBefore ?? {})) {
     if (data) back.set(pathRef(uid, p), decodeValue(data, firestoreMakers) as DocumentData);

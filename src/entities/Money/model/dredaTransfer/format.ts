@@ -54,6 +54,9 @@ export const STATS_COLLECTIONS = ['stats', 'statsMonthly', 'statsBudgetProgress'
 /** Legacy: Dredda reads neither and its rules refuse writes, so they are counted and reported, not written. */
 export const NOT_WRITTEN = new Set(['budgetRules', 'budgetPlans']);
 
+/** Rates every account already has and the daily update writes again: the file's take their place, and Undo puts the ones before back. */
+export const REPLACED = new Set(['exchangeRates', 'rateHistory']);
+
 /** The order the import writes in (the brief's list): settings first, refs last. */
 export const WRITE_ORDER = [
   'settings',

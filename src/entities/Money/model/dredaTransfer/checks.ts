@@ -9,7 +9,7 @@
 import { transferWarnings, type TransferDoc, type TransferWarning } from './controls';
 import type { Encoded } from './encode';
 import { sameRecord } from './compare';
-import { COLLECTION_LABEL, MONEY_RECORDS, NOT_WRITTEN } from './format';
+import { COLLECTION_LABEL, MONEY_RECORDS, NOT_WRITTEN, REPLACED } from './format';
 import { countsOf, type PackageRow, type TransferPackage } from './package';
 
 /** A document Dredda already holds, encoded the same way as a Record. */
@@ -94,6 +94,8 @@ export interface ImportCheck {
   fresh: boolean;
   /** Dredda's Unaccounted wallet has no entries: Dreda's takes its place. */
   mergeUnaccounted: boolean;
+  /** Rates Dredda already has with other figures: the file's take their place (Undo puts them back). */
+  replaced: string[];
   /** Legacy collections Dredda does not read: counted and reported, not written. */
   notWritten: Record<string, number>;
 }
@@ -263,6 +265,7 @@ export function checkImport(pkg: TransferPackage, held: DreddaHolds, defaults: {
 
   // Records already in Dredda.
   const skip: string[] = [];
+  const replaced: string[] = [];
   let mergeUnaccounted = false;
   for (const r of rows) {
     const h = heldByPath.get(r.path);
@@ -274,6 +277,10 @@ export function checkImport(pkg: TransferPackage, held: DreddaHolds, defaults: {
     }
     if (sameRecord(r.encoded, h.encoded)) {
       skip.push(r.path);
+      continue;
+    }
+    if (REPLACED.has(r.collection)) {
+      replaced.push(r.path);
       continue;
     }
     if (r.path === 'accounts/unjustified') {
@@ -315,7 +322,7 @@ export function checkImport(pkg: TransferPackage, held: DreddaHolds, defaults: {
   }
 
   const notWritten = Object.fromEntries([...NOT_WRITTEN].filter((c) => counts[c]).map((c) => [c, counts[c]]));
-  return { counts, warnings: m.warnings.map((w) => ({ ...w, words: warningWords(w) })), blockers, older, skip, alongside, doubles, archive, fresh, mergeUnaccounted, notWritten };
+  return { counts, warnings: m.warnings.map((w) => ({ ...w, words: warningWords(w) })), blockers, older, skip, alongside, doubles, archive, fresh, mergeUnaccounted, replaced, notWritten };
 }
 
 /** "8 transactions" with the Check step's label. */

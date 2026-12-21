@@ -393,6 +393,7 @@ Settings, Import data now asks what to import: **A bank or mobile money statemen
 | `archived` | Dredda's starter wallets and categories with no entries and the same name as one from Dreda | Set to `true` so they are not kept twice; Undo sets it back to `false`. |
 | `settings/app`, `finance`, `moves`, `notifications` | settings | Merged with Dreda's keys. The values before are kept in the import record; Undo puts them back (or deletes a document that was not there). |
 | `accounts/unjustified` | the Unaccounted wallet | Dreda's replaces Dredda's when Dredda's has no entries; the one before is kept in the record and put back by Undo. |
+| `exchangeRates/*`, `rateHistory/*` | rates Dredda already has | Every account has rates from sign up and the daily update, so the file's take their place rather than stop the import. The ones before are kept in the record; Undo puts them back unless a newer daily update has written over them. |
 | `stats/home`, `statsMonthly/*` | stats | Rebuilt from all the records after the import and after Undo. |
 
 Nothing else is changed: every ID, amount, date (to the microsecond Firestore keeps) and link comes across as Dreda wrote it.

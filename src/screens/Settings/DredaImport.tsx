@@ -309,6 +309,13 @@ export function DredaImport() {
             </p>
           )}
 
+          {check.replaced.length > 0 && (
+            <p className={styles.note}>
+              <Info size={18} aria-hidden />
+              <span>Dreda&apos;s exchange rates take the place of Dredda&apos;s for {check.replaced.map((p) => p.split('/')[1]).join(', ')}. The next daily update brings today&apos;s rates again, and Undo puts back the ones from before.</span>
+            </p>
+          )}
+
           {check.alongside && (
             <section aria-labelledby="dreda-alongside" className={styles.form}>
               <h3 id="dreda-alongside" className={styles.h3}>

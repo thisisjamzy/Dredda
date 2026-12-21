@@ -241,6 +241,15 @@ test('a record already in Dredda with other content stops the import', async () 
   assert.deepEqual(check.blockers.map((b) => [b.kind, b.path]), [['clash', 'transactions/t-rent']]);
 });
 
+test("exchange rates every account already has never stop the import: Dreda's take their place", async () => {
+  const pkg = await golden();
+  const usd: HeldDoc = { path: 'exchangeRates/USD', collection: 'exchangeRates', id: 'USD', parentId: null, encoded: { rateToBase: 605, notes: 'Market rate' } };
+  const check = checkImport(pkg, { timeZone: 'Africa/Douala', currency: 'XAF', docs: [usd] }, DEFAULTS);
+  assert.deepEqual(check.blockers, []);
+  assert.deepEqual(check.replaced, ['exchangeRates/USD']);
+  assert.ok(planWrites(decodeRows(pkg.rows, makers), check, UID, BATCH).writes.some((w) => w.path === 'exchangeRates/USD'));
+});
+
 test('an account in use with another time zone or currency stops; a record the rules refuse is listed', async () => {
   const pkg = await golden();
   const mine: HeldDoc = { path: 'transactions/mine', collection: 'transactions', id: 'mine', parentId: null, encoded: { amount: 500, accountId: 'w1', direction: 'Outflow', date: { $ts: '2026-12-01T10:00:00.000Z' } } };
