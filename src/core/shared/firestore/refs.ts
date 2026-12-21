@@ -14,7 +14,7 @@
 // other way, an explicit, impossible-to-forget parameter, and it keeps
 // this module free of any dependency on auth state or React.
 
-import { collection, doc, type CollectionReference, type DocumentReference } from 'firebase/firestore';
+import { collection, doc, type CollectionReference, type DocumentData, type DocumentReference } from 'firebase/firestore';
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
 import type {
   FirestoreIncomeLine,
@@ -361,4 +361,32 @@ export function moveResolutionRef(uid: string, id: string): DocumentReference<Om
 /** settings/moves: each wallet pair's way (Appendix A4). */
 export function moveSettingsRef(uid: string): DocumentReference<FirestoreMoveSettings> {
   return subDoc(uid, 'settings', 'moves') as DocumentReference<FirestoreMoveSettings>;
+}
+
+// ---- Dredda's own (build brief D1 to D4) ----
+
+/** First start: which steps are done (settings/onboarding). */
+export function onboardingRef(uid: string): DocumentReference<DocumentData> {
+  return subDoc(uid, 'settings', 'onboarding');
+}
+/** Money check-ins (the survey). */
+export function checkInsRef(uid: string): CollectionReference<DocumentData> {
+  return collection(getFirebaseFirestore(), 'users', uid, 'checkins');
+}
+export function checkInRef(uid: string, id: string): DocumentReference<DocumentData> {
+  return subDoc(uid, 'checkins', id);
+}
+/** Feature requests, read by the team. */
+export function featureRequestsRef(uid: string): CollectionReference<DocumentData> {
+  return collection(getFirebaseFirestore(), 'users', uid, 'featureRequests');
+}
+/** Currency exchanges and the day's market rates. */
+export function exchangesRef(uid: string): CollectionReference<DocumentData> {
+  return collection(getFirebaseFirestore(), 'users', uid, 'exchanges');
+}
+export function rateHistoryRef(uid: string, day: string): DocumentReference<DocumentData> {
+  return subDoc(uid, 'rateHistory', day);
+}
+export function rateHistoryCol(uid: string): CollectionReference<DocumentData> {
+  return collection(getFirebaseFirestore(), 'users', uid, 'rateHistory');
 }

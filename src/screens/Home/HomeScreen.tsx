@@ -5,6 +5,7 @@ import { Avatar, firstName, useProfile } from '@/src/entities/Session';
 import { longDate, monthName, useHome } from '@/src/entities/Money';
 import { PhoneMenu } from '@/src/widgets/AppShell';
 import { Balance, MoneyToMove, NextBill, NextReturn, PaymentsCalendar, QuickLinks, RecentTransactions, UnaccountedFor, UpcomingPayments, Wallets, WhereItWent } from '@/src/widgets/HomeSections';
+import { CheckInDue } from './CheckInDue';
 import styles from './Home.module.css';
 
 /** Home (design page 61436): the money at a glance. */
@@ -18,6 +19,7 @@ export function HomeScreen() {
 
   return (
     <div className={`container ${styles.grid}`} aria-busy={home.loading}>
+      <CheckInDue />
       <header className={styles.header}>
         <Avatar id={avatar} className={styles.avatar} />
         <div className={styles.greeting}>

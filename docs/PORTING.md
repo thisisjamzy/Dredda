@@ -324,3 +324,20 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - On save it closes on Transactions with "Eating out added to One-time. It now counts as planned." and **Undo**. Undo (`undoItemFromEntry`) is Dreda's `assignTransactionToItem` with no item, then `deleteBucketLineItem` on the item, now empty. An emergency mark on the entry is left as it was throughout.
 - The three dead ends as designed: already in a basket (Open the entry), entry deleted (Back to transactions; a transfer or a debt payment counts as this too), and no basket of that kind yet (Cancel, New basket). The step is chosen by the pure `fromEntryState`; `test/moneyItemFromEntry.test.ts` covers all three, the choices and What happens.
 - In `?preview` the sample's categories are named differently from the ledger's, so the category falls back to the entry's own category name; with real data the ids are the same.
+
+## D1. First start
+
+- Once per account, after the PIN: four walkthrough screens (`/start/tour/1` to `4`), then Your categories (`/start/categories`), then the first money check-in (`/check-in`). Skip on the walkthrough goes to the categories, Skip on the categories to the check-in, Not now on the check-in to Home.
+- State is a new document, `users/{uid}/settings/onboarding` `{ tourDoneAt, tourSkippedAt, categoriesDoneAt, checkInSeenAt }`. `nextStep` gained a `firstStart` fact: an unlocked account goes to `/start/tour/1` while `needsFirstStart(createdAt, onboarding)` holds, that is, the account was made on or after `FIRST_START_FROM` (21 December 2026) and has neither `tourDoneAt` nor `tourSkippedAt`. A read that fails counts as done, so nobody is held at the walkthrough. The start pages send a locked session to unlock first.
+- The walkthrough's phones are the design's own screens, exported from the design file to `public/start/`.
+- **Fallback:** Dreda's `ensureUserDoc` makes no categories, so "the categories the account starts with" would be none. Your categories therefore gives an account with no categories at all (archived ones included) the design's starter list (12 spending, 4 income) through `seedCategories`, which writes them as any other category (`createCategory`'s fields). Rename in place uses `updateCategory`; × sets Dreda's `archived` with an Undo; "Add a category" is `CategoryDialog`.
+- Tests: `test/sessionNextStep.test.ts` (first start in `nextStep`, `needsFirstStart`, the steps).
+
+## D2. Money check-in (survey)
+
+- Eight questions, version `v1`, in `src/entities/CheckIn/model/checkIn.ts`; scale answers stored 0 to 4, the written one optional and up to 300 characters. The fourth question names 50 000 FCFA through the app's amount format; D4 converts it with the rest.
+- Data: `users/{uid}/checkins/{id}` `{ kind, version, dueAt, status, answers, doneAt, snoozedUntil, assignedBy }`. The `start` one is made at first start (Keep these or Skip on the categories). When one is done or skipped the next is made: account creation + 3 months, + 6 months, + 12 months, then 6 months after each (`nextCheckIn`). One with `assignedBy: 'team'` shows the same way but does not move the schedule.
+- Due: Home shows "Your 3-month check-in" over itself when one is `due`, its day has come and it is not put off; Not now sets `snoozedUntil` three days on. Skip inside the survey sets `skipped`. In `?preview` the dialog shows with `&checkin`.
+- Since you started (`/check-in/since`) compares the latest done check-in with the start for questions 1, 2, 3 and 5, Then and Now bars, an arrow when it got better (for question 3, lower is better).
+- Settings, Money check-in opens `/check-in`: the due one (even if put off), or the last results when none is due.
+- Tests: `test/checkInSchedule.test.ts`.

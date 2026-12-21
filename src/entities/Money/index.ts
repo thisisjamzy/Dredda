@@ -80,5 +80,5 @@ export { muteGroupOf, MUTE_GROUPS, stampWords, MAX_NOTIFICATIONS } from './model
 export { CategoryDialog } from './ui/CategoryDialog';
 export { CategoryField } from './ui/CategoryField';
 export { useCategoryRows, keepPreviewCategory, type CategoryRow } from './api/useCategoryChoices';
-export { setCategoryArchived } from './api/categoryWrites';
+export { seedCategories, setCategoryArchived, updateCategory } from './api/categoryWrites';
 export { CATEGORY_TYPES, categoryGroups, typeWord, type CategoryType, type CategoryChoice } from './model/categories';

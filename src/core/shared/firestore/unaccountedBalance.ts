@@ -1,8 +1,8 @@
 'use client';
 
-// PRD-AUDIT-RECONCILIATION.md — Historic Transaction Backfill (section 1)
+// PRD-AUDIT-RECONCILIATION.md, Historic Transaction Backfill (section 1)
 // and Balance Reconciliation via the Unjustified wallet (section 2). Named
-// distinctly from src/shared/firestore/reconciliation.ts on purpose — that
+// distinctly from src/shared/firestore/reconciliation.ts on purpose, that
 // module is a DIFFERENT feature (Settings > Audit & reconcile balances: a
 // data-integrity check comparing each wallet's stored currentBalance
 // against what its own transaction history sums to). This module is about
@@ -51,7 +51,7 @@ type TransferKind = FirestoreTransfer['kind'];
 
 /**
  * Creates the one household-wide Unjustified wallet if it doesn't already
- * exist — called both from ensureUserDoc.ts (a brand new account) and
+ * exist, called both from ensureUserDoc.ts (a brand new account) and
  * lazily from the Reconciliation screen's own load (an existing account
  * that predates this feature), so either path is safe to call repeatedly.
  */
@@ -90,11 +90,11 @@ export interface ReconciliationResult {
 
 /**
  * Snaps every real wallet's own currentBalance to what was reported for it
- * — reconciliation is the household's authoritative re-check of the truth,
+ * reconciliation is the household's authoritative re-check of the truth,
  * so the ledger should end up actually agreeing with reality, not just
  * recording the size of the disagreement. The Unjustified wallet's own
  * balance is INCREMENTED by this reconciliation's freshly measured gap, not
- * overwritten by it — a household that ends every week with a fresh, say,
+ * overwritten by it, a household that ends every week with a fresh, say,
  * 50k gap sees that 50k compound week over week (100k, 150k, ...) rather
  * than being quietly reset back down to 50k on every check, which used to
  * hide just how much total drift had never actually been explained. Any
@@ -104,8 +104,8 @@ export interface ReconciliationResult {
  * this running total the normal way. Total Balance and Spendable on Home
  * are both derived live from each account's currentBalance (see
  * src/logic/home/useLogic.ts), so updating the accounts here is enough to
- * correct those too — no separate write for either. One batch, not a
- * runTransaction — a household's real wallet count comfortably fits a
+ * correct those too, no separate write for either. One batch, not a
+ * runTransaction, a household's real wallet count comfortably fits a
  * single batch's 500-write cap, and this app's existing "no locking,
  * last-write-wins" trust model already accepts the same plain-read-then-write
  * tradeoff everywhere else.
@@ -390,7 +390,7 @@ export async function revertReconciliation(
 }
 
 // ---------------------------------------------------------------------------
-// The "explain a historic entry" toggle (section 2.5) — routes to whichever
+// The "explain a historic entry" toggle (section 2.5), routes to whichever
 // of aggregation.ts's two wrapped writes matches the direction the person
 // already picked on the Add Transaction / Backfill screen.
 // ---------------------------------------------------------------------------
@@ -401,7 +401,7 @@ export interface ExplainHistoricEntryInput {
   occurredAt?: Date;
   timeSource?: 'user' | 'recorded';
   type: string;
-  // Income only — see FirestoreTransaction.incomeSubtype.
+  // Income only, see FirestoreTransaction.incomeSubtype.
   incomeSubtype?: import('./types').IncomeSubtype | null;
   description: string;
   accountId: string;
@@ -412,7 +412,7 @@ export interface ExplainHistoricEntryInput {
   isHistoricBackfill?: boolean;
   backfillBatchId?: string | null;
   // Only ever set alongside a Savings entry that stays in its own account
-  // rather than moving anywhere — mutually exclusive with
+  // rather than moving anywhere, mutually exclusive with
   // explainsUnjustifiedBalance below (that path always moves money
   // into/out of the Unjustified wallet via a real transfer, which
   // "frozen, never moved" directly contradicts; callers don't offer both
@@ -459,9 +459,9 @@ interface BackfillSpreadCommon {
   amount: number;
   frequency: BackfillFrequency;
   startDate: string; // yyyy-MM-dd
-  endDate: string; // yyyy-MM-dd, inclusive — ignored when frequency is 'once'
-  dayOfWeek: number; // 0 (Sun) - 6 (Sat) — only used when frequency is 'weekly'
-  dayOfMonth: number; // 1-28, kept low enough to exist in every month — 'monthly'/'quarterly' only
+  endDate: string; // yyyy-MM-dd, inclusive, ignored when frequency is 'once'
+  dayOfWeek: number; // 0 (Sun) - 6 (Sat), only used when frequency is 'weekly'
+  dayOfMonth: number; // 1-28, kept low enough to exist in every month, 'monthly'/'quarterly' only
   createdBy: string;
 }
 
@@ -471,7 +471,7 @@ export interface BackfillTransactionSpreadInput extends BackfillSpreadCommon {
   categoryId: string | null;
   accountId: string;
   direction: 'Inflow' | 'Outflow';
-  // Only for type 'Savings' — see ExplainHistoricEntryInput's own doc comment
+  // Only for type 'Savings', see ExplainHistoricEntryInput's own doc comment
   // for the mutual-exclusion rule with the Unjustified-balance toggle.
   isFrozenSavings?: boolean;
 }
@@ -560,13 +560,13 @@ export function previewBackfillSpread(input: BackfillSpreadInput): BackfillOccur
 }
 
 /**
- * Writes one real transaction or transfer per previewed occurrence —
+ * Writes one real transaction or transfer per previewed occurrence:
  * sequential, not concurrent, same reasoning as every other bulk write in
  * this codebase (e.g. deleteBackfillBatch below): a dozen simultaneous
  * writes to the same account/statsMonthly/stats-home docs would just
  * contend with each other for no benefit. `fundFromUnjustified` applies the
  * same explain-the-gap choice to every occurrence in the spread as one
- * decision (section 2.5) rather than asking per-occurrence — it only ever
+ * decision (section 2.5) rather than asking per-occurrence, it only ever
  * applies to the 'transaction' branch, since a transfer never touches the
  * Unjustified wallet.
  */
@@ -632,7 +632,7 @@ export interface BackfillBatch {
 export async function listBackfillBatches(uid: string): Promise<BackfillBatch[]> {
   // where + orderBy on different fields needs a composite index Firestore
   // won't auto-create; every doc here gets merged into a batch summary
-  // regardless of order, so the orderBy buys nothing — drop it.
+  // regardless of order, so the orderBy buys nothing, drop it.
   const [transactionsSnap, transfersSnap] = await Promise.all([
     getDocs(query(transactionsRef(uid), where('isHistoricBackfill', '==', true))),
     getDocs(query(transfersRef(uid), where('isHistoricBackfill', '==', true))),
@@ -667,7 +667,7 @@ export async function deleteBackfillBatch(uid: string, batchId: string, ctx: Cur
 }
 
 // ---------------------------------------------------------------------------
-// Explained transactions list (section 3 / 5) — every transaction created
+// Explained transactions list (section 3 / 5), every transaction created
 // through the "explains part of my unaccounted balance" toggle.
 // ---------------------------------------------------------------------------
 

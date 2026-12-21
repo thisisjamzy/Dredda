@@ -1,0 +1,262 @@
+/* The money check-in (build brief D2). */
+
+.stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.centre {
+  justify-items: center;
+  text-align: center;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  font-weight: var(--weight-semibold);
+  line-height: 1.1;
+}
+
+.lead,
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.muted {
+  font-size: var(--text-caption);
+}
+
+.picture {
+  display: grid;
+  place-items: center;
+  height: 8.5rem;
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-ivory);
+}
+
+.heart,
+.tick {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  color: var(--color-accent);
+}
+
+.tick {
+  background: var(--color-accent);
+  box-shadow: none;
+  color: var(--color-on-accent);
+}
+
+.promises {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-caption);
+}
+
+.promises li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.promises svg {
+  color: var(--color-accent);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.progressRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.track {
+  overflow: hidden;
+  height: 0.25rem;
+  border-radius: var(--radius-full);
+  background: var(--color-border-subtle);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transform-origin: left;
+}
+
+.question {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+}
+
+.options {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--control-md);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font-size: var(--text-body-sm);
+  text-align: left;
+}
+
+.optionOn {
+  border-color: var(--color-accent);
+}
+
+.radio {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.radioOn {
+  border: 0.375rem solid var(--color-accent);
+}
+
+.written {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.textarea {
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--border-thin) solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-body-sm);
+  resize: vertical;
+}
+
+.count {
+  justify-self: end;
+  margin-top: calc(-1 * var(--space-6));
+  margin-right: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-label-3);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.actions > :last-child {
+  flex: 1;
+}
+
+.back {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+}
+
+/* ---- Since you started ---- */
+
+.since {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.sinceRow {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  font-size: var(--text-body-sm);
+}
+
+.sinceHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+}
+
+.better {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: var(--border-thin) solid var(--color-accent);
+  border-radius: var(--radius-full);
+  color: var(--color-accent);
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.barLabel {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.barTrack {
+  overflow: hidden;
+  height: 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--color-border-subtle);
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left;
+}
+
+.barThen {
+  background: var(--color-border);
+}
+
+.barNow {
+  background: var(--color-accent);
+}
+
+@media (max-width: 639px) {
+  .title {
+    font-size: var(--text-h3);
+  }
+}

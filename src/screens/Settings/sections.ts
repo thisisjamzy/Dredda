@@ -1,6 +1,6 @@
-import { Bell, Check, Download, Lock, LogOut, ShoppingBasket, SlidersHorizontal, Tag, Upload, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, Check, Download, Heart, Lock, LogOut, ShoppingBasket, SlidersHorizontal, Tag, Upload, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 
-export type SettingsSection = 'profile' | 'preferences' | 'notifications' | 'categories' | 'reconcile' | 'checks' | 'archived' | 'import' | 'export' | 'security' | 'unaccounted';
+export type SettingsSection = 'profile' | 'preferences' | 'notifications' | 'categories' | 'reconcile' | 'checks' | 'archived' | 'import' | 'export' | 'security' | 'unaccounted' | 'checkin';
 
 export interface SectionInfo {
   id: SettingsSection;
@@ -23,6 +23,7 @@ export const SECTIONS: SectionInfo[] = [
   s('archived', 'Archived baskets', '/settings/archived-baskets', ShoppingBasket, 'Baskets you no longer use. Their history stays in your records.'),
   s('import', 'Import data', '/settings/import', Upload, 'Bring in entries from a spreadsheet.'),
   s('export', 'Export data', '/settings/export', Download, 'Download your records to keep, to share with an accountant, or to import again.'),
+  s('checkin', 'Money check-in', '/check-in', Heart, 'Eight questions on how you feel about money, and what has changed since you started.'),
   s('security', 'Security', '/settings/security', Lock, 'Your PIN and how you sign in.'),
 ];
 
@@ -35,7 +36,7 @@ export const sectionOf = (id: SettingsSection) => [...SECTIONS, ...INSIDE].find(
 /** The phone's list, in its groups. */
 export const PHONE_GROUPS: { label: string; ids: SettingsSection[] }[] = [
   { label: 'Your money', ids: ['preferences', 'notifications', 'categories'] },
-  { label: 'Your data', ids: ['reconcile', 'checks', 'archived', 'import', 'export'] },
+  { label: 'Your data', ids: ['reconcile', 'checks', 'archived', 'import', 'export', 'checkin'] },
   { label: 'Account', ids: ['security'] },
 ];
 

@@ -261,3 +261,37 @@
     column-gap: var(--space-8);
   }
 }
+
+/* Check-in due (build brief D2). */
+.checkIn {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.checkInIcon {
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.checkInTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-semibold);
+}
+
+.checkInLead {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.checkInActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}

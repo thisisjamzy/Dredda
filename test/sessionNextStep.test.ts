@@ -35,3 +35,18 @@ test('first name for the greeting', () => {
   assert.equal(firstName('Ama Mensah'), 'Ama');
   assert.equal(firstName(null), '');
 });
+
+test('first start (build brief D1): an unlocked new account goes to the walkthrough once', async () => {
+  const { needsFirstStart, FIRST_START_FROM, tourIndex } = await import('../src/entities/Session/model/firstStart');
+  assert.equal(nextStep({ ...ready, unlocked: true, firstStart: true }), '/start/tour/1');
+  assert.equal(nextStep({ ...ready, unlocked: false, firstStart: true }), '/unlock');
+  assert.equal(nextStep({ ...ready, hasAvatar: false, unlocked: true, firstStart: true }), '/pick-avatar');
+  const fresh = new Date(FIRST_START_FROM.getTime() + 86400000);
+  assert.equal(needsFirstStart(fresh, null), true);
+  assert.equal(needsFirstStart(fresh, { tourSkippedAt: fresh }), false);
+  assert.equal(needsFirstStart(fresh, { tourDoneAt: fresh }), false);
+  assert.equal(needsFirstStart(new Date(2026, 0, 1), null), false, 'older accounts never see it');
+  assert.equal(needsFirstStart(null, null), false);
+  assert.equal(tourIndex('2'), 1);
+  assert.equal(tourIndex('5'), null);
+});

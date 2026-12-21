@@ -1,0 +1,221 @@
+/* First start and the money check-in (build brief D1, D2). */
+
+.stack {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.tour {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.picture {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  height: 18rem;
+  padding-block: var(--space-2);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-ivory);
+}
+
+.phone {
+  width: auto;
+  /* The picture carries its shadow around the phone: only the shadow is cut. */
+  height: 22rem;
+  max-width: none;
+  object-fit: contain;
+}
+
+.words {
+  display: grid;
+  align-content: center;
+  gap: var(--space-3);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  font-weight: var(--weight-semibold);
+  line-height: 1.1;
+}
+
+.lead {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+
+.dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.dotOn {
+  background: var(--color-accent);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.actions > :last-child {
+  flex: 1;
+}
+
+.back {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+}
+
+/* Computers: the walkthrough's picture beside its words. */
+@media (min-width: 1024px) {
+  .tour {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .tour .dots {
+    justify-content: flex-start;
+  }
+
+  .phone {
+    height: 20rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .title {
+    font-size: var(--text-h3);
+  }
+
+  .picture {
+    background: transparent;
+  }
+}
+
+/* ---- Your categories ---- */
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.groupLabel {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-1);
+  font-size: var(--text-body-sm);
+}
+
+.chipName {
+  height: 100%;
+  padding-inline: var(--space-3) var(--space-1);
+}
+
+.chipRemove {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding-inline: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.chipRemove:hover {
+  color: var(--color-text-primary);
+}
+
+.chipEditing {
+  gap: var(--space-1);
+  padding-inline: var(--space-3) var(--space-1);
+  border: var(--border-thin) solid var(--color-accent);
+  box-shadow: none;
+}
+
+.chipInput {
+  min-width: 4ch;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.chipSave {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.addChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-sm);
+  padding-inline: var(--space-3);
+  border: var(--border-thin) dashed var(--color-accent-pale);
+  border-radius: var(--radius-full);
+  color: var(--color-accent);
+  font-size: var(--text-body-sm);
+}
+
+.removed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-action-primary);
+  color: var(--color-text-on-dark);
+  font-size: var(--text-body-sm);
+}
+
+.removed span {
+  flex: 1;
+}
+
+.undo {
+  color: var(--color-accent-pale);
+  font-weight: var(--weight-semibold);
+}
+
+.problem {
+  color: var(--color-accent);
+  font-size: var(--text-body-sm);
+}

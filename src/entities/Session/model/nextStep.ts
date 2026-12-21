@@ -12,18 +12,20 @@ export type SessionFacts = {
   hasPin: boolean;
   unlocked: boolean;
   pinTries: number;
+  /** A new account that has not yet seen or skipped the first start (build brief D1). */
+  firstStart?: boolean;
 };
 
 export const MAX_PIN_TRIES = 5;
 
-export type Step = '/welcome' | '/confirm-email' | '/pick-avatar' | '/create-pin' | '/locked' | '/unlock' | null;
+export type Step = '/welcome' | '/confirm-email' | '/pick-avatar' | '/create-pin' | '/locked' | '/unlock' | '/start/tour/1' | null;
 
 export function nextStep(f: SessionFacts): Step {
   if (!f.signedIn) return '/welcome';
   if (!f.emailVerified) return '/confirm-email';
   if (!f.hasAvatar) return '/pick-avatar';
   if (!f.hasPin) return '/create-pin';
-  if (f.unlocked) return null;
+  if (f.unlocked) return f.firstStart ? '/start/tour/1' : null;
   if (f.pinTries >= MAX_PIN_TRIES) return '/locked';
   return '/unlock';
 }

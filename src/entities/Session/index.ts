@@ -13,3 +13,5 @@ export { useFlowUser } from './model/useFlowUser';
 export { AVATARS, FIRST_AVATAR, hasAvatar, isAvatar, saveAvatar, useProfile, saveProfile, sendPasswordLink, type AvatarId, type Profile, type ProfileDraft } from './api/profile';
 export { Avatar } from './ui/Avatar';
 export { LOCK_CHOICES, DEFAULT_LOCK_MINUTES, lockWords, isLockMinutes, lockMinutes, setLockMinutes, lockDue, markAway, awaySince, clearAway, rememberReturn, takeReturn, type LockMinutes } from './model/lockAfter';
+export * from './model/firstStart';
+export { readOnboarding, accountCreatedAt, markOnboarding } from './api/onboarding';
