@@ -104,10 +104,10 @@ export function LoanCameInDialog({ onClose, now, loan, wallets, onDone }: { onCl
           It came in
         </Actions>
         <div className={styles.pair}>
-          <PressButton className={styles.link} disabled={busy} onClick={() => void finish(`${loan.name} will not come`, (uid) => loanNotComing(uid, loan.id))}>
+          <PressButton className={styles.link} disabled={busy} onClick={() => finish(`${loan.name} will not come`, (uid) => loanNotComing(uid, loan.id))}>
             It is not coming
           </PressButton>
-          <PressButton className={styles.link} disabled={busy} onClick={() => void finish(`${loan.name} removed`, (uid, ctx) => removeExpectedLoan(uid, loan.id, ctx, linked))}>
+          <PressButton className={styles.link} disabled={busy} onClick={() => finish(`${loan.name} removed`, (uid, ctx) => removeExpectedLoan(uid, loan.id, ctx, linked))}>
             Remove it
           </PressButton>
         </div>

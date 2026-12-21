@@ -92,7 +92,7 @@ export function SecuritySection() {
             <span className={styles.caption}>{email ? `You sign in with ${email}. Dredda sends a link there to set a new password.` : 'Dredda sends a link to your email to set a new password.'}</span>
           </span>
           <span className={styles.archivedActions}>
-            <PressButton className={styles.restore} onClick={() => void changePassword()} disabled={sending || !email}>
+            <PressButton className={styles.restore} onClick={() => changePassword()} disabled={sending || !email}>
               Change password
             </PressButton>
           </span>

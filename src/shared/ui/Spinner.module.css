@@ -1,0 +1,19 @@
+/* The parent of a busy circle keeps its size; its own content is hidden
+   under the circle, which takes the text colour. */
+*:has(> .spinner) {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+  pointer-events: none;
+}
+
+*:has(> .spinner) > :not(.spinner) {
+  visibility: hidden;
+}
+
+.spinner {
+  position: absolute;
+  inset: 0;
+  width: var(--space-5);
+  height: var(--space-5);
+  margin: auto;
+}

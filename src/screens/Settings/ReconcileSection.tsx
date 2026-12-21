@@ -130,8 +130,8 @@ export function ReconcileSection() {
             <Button variant="secondary" block={false} onClick={() => setStep('count')}>
               Back
             </Button>
-            <Button variant="accent" block={false} disabled={busy} onClick={() => void save()}>
-              {busy ? 'Saving...' : recorded > 0 ? `Reconcile ${recorded} ${recorded === 1 ? 'wallet' : 'wallets'}` : 'Done'}
+            <Button variant="accent" block={false} loading={busy} onClick={save}>
+              {recorded > 0 ? `Reconcile ${recorded} ${recorded === 1 ? 'wallet' : 'wallets'}` : 'Done'}
             </Button>
           </div>
         </>

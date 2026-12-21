@@ -1,8 +1,9 @@
 'use client';
 
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { PressButton } from './PressButton';
 import { PressLink } from './PressLink';
+import { LinkSpinner } from './Spinner';
 import styles from './Button.module.css';
 
 type Variant = 'primary' | 'secondary' | 'light' | 'ghostLight' | 'outline' | 'accent';
@@ -17,12 +18,18 @@ function cls(variant: Variant, block: boolean, extra?: string) {
  *  outline on white, accent is red (one main action, never an error). */
 export function Button({ variant = 'primary', block = true, loading = false, className, children, disabled, ...props }: Common & ComponentPropsWithoutRef<typeof PressButton>) {
   return (
-    <PressButton className={cls(variant, block, className)} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
+    <PressButton className={cls(variant, block, className)} disabled={disabled} loading={loading} {...props}>
       {children}
     </PressButton>
   );
 }
 
-export function ButtonLink({ variant = 'primary', block = true, className, ...props }: Omit<Common, 'loading'> & ComponentPropsWithoutRef<typeof PressLink>) {
-  return <PressLink className={cls(variant, block, className)} {...props} />;
+/** A link that looks like a button: the same busy circle while its page loads. */
+export function ButtonLink({ variant = 'primary', block = true, className, children, ...props }: Omit<Common, 'loading'> & ComponentPropsWithoutRef<typeof PressLink>) {
+  return (
+    <PressLink className={cls(variant, block, className)} {...props}>
+      {children as ReactNode}
+      <LinkSpinner />
+    </PressLink>
+  );
 }

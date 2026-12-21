@@ -237,8 +237,8 @@ export function ImportSection() {
             <Button variant="secondary" block={false} onClick={() => setStep('file')}>
               Back
             </Button>
-            <Button variant="accent" block={false} disabled={Boolean(problem) || reading} onClick={() => void check()}>
-              {reading ? 'Reading...' : 'Check the rows'}
+            <Button variant="accent" block={false} disabled={Boolean(problem)} loading={reading} onClick={check}>
+              Check the rows
             </Button>
           </div>
         </>
@@ -344,7 +344,7 @@ export function ImportSection() {
             <Button variant="secondary" block={false} disabled={busy} onClick={() => setStep('match')}>
               Back
             </Button>
-            <Button variant="accent" block={false} disabled={busy || toAdd.length === 0} onClick={() => void save()}>
+            <Button variant="accent" block={false} disabled={busy || toAdd.length === 0} onClick={() => save()}>
               {toAdd.length === 0 ? 'Nothing to import' : `Import ${plural(toAdd.length, 'transaction')}`}
             </Button>
           </div>
@@ -409,8 +409,8 @@ function DoneStep({
           {error}
         </p>
       )}
-      <PressButton className={styles.redLink} disabled={busy} onClick={onUndo}>
-        {busy ? 'Undoing...' : 'Undo this import'}
+      <PressButton className={styles.redLink} loading={busy} onClick={onUndo}>
+        Undo this import
       </PressButton>
       <div className={styles.buttons}>
         <ButtonLink href="/transactions" variant="accent" block={false}>

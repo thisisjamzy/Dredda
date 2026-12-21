@@ -44,8 +44,8 @@ export function ConfirmDialog({ open, onClose, icon: Icon, title, lead, children
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {cancelLabel}
           </Button>
-          <Button variant={tone === 'accent' ? 'accent' : 'primary'} className={styles.confirm} onClick={onConfirm} disabled={busy}>
-            {busy ? 'One moment...' : confirmLabel}
+          <Button variant={tone === 'accent' ? 'accent' : 'primary'} className={styles.confirm} onClick={onConfirm} loading={busy}>
+            {confirmLabel}
           </Button>
         </div>
       </div>

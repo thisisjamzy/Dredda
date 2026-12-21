@@ -171,7 +171,7 @@ export function InvestmentScreen({ id }: { id: string }) {
                     </span>
                     <span className={styles.caption}>
                       Record it, or{' '}
-                      <PressButton className={styles.inline} disabled={busy} onClick={() => void miss(late)}>
+                      <PressButton className={styles.inline} disabled={busy} onClick={() => miss(late)}>
                         mark it as missed
                       </PressButton>
                       {moreLate > 0 && `. ${moreLate} more ${moreLate === 1 ? 'is' : 'are'} late`}

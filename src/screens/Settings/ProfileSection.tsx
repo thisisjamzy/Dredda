@@ -77,7 +77,7 @@ function ProfileForm({ p }: { p: Profile }) {
         <TextField label="Email" type="email" value={email} autoComplete="email" hint={email.trim() !== p.email ? 'Dredda sends a link to the new address. It changes once you open it.' : undefined} onChange={(e) => setEmail(e.target.value)} />
         <TextField label="Phone" type="tel" value={phone} autoComplete="tel" placeholder="+237" onChange={(e) => setPhone(e.target.value)} />
       </div>
-      <PressButton className={styles.redLink} onClick={() => void changePassword()}>
+      <PressButton className={styles.redLink} onClick={() => changePassword()}>
         <Lock size={16} aria-hidden /> Change your password
       </PressButton>
       {error && (
@@ -85,8 +85,8 @@ function ProfileForm({ p }: { p: Profile }) {
           {error}
         </p>
       )}
-      <Button variant="accent" block={false} className={styles.save} disabled={busy} onClick={() => void save()}>
-        {busy ? 'Saving...' : 'Save changes'}
+      <Button variant="accent" block={false} className={styles.save} loading={busy} onClick={save}>
+        Save changes
       </Button>
       {toast}
     </div>

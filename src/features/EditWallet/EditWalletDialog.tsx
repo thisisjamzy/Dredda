@@ -123,8 +123,8 @@ function EditForm({ open, onClose, wallet, wallets, onSaved, onDelete }: Props) 
           <Button variant="secondary" block={false} onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button block={false} onClick={save} disabled={busy}>
-            {busy ? 'Saving...' : 'Save changes'}
+          <Button block={false} onClick={save} loading={busy}>
+            Save changes
           </Button>
         </div>
       </div>

@@ -11,7 +11,7 @@
   white-space: nowrap;
 }
 
-.button:disabled {
+.button:disabled:not([aria-busy]) {
   opacity: var(--opacity-disabled);
   cursor: default;
 }

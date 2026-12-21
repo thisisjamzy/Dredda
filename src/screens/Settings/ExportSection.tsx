@@ -169,8 +169,8 @@ export function ExportSection() {
           {error}
         </p>
       )}
-      <Button variant="accent" block={false} className={styles.save} disabled={busy || sets.length === 0} onClick={() => void make()}>
-        {busy ? 'Preparing...' : 'Export'}
+      <Button variant="accent" block={false} className={styles.save} disabled={sets.length === 0} loading={busy} onClick={make}>
+        Export
       </Button>
     </div>
   );

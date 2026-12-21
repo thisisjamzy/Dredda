@@ -46,7 +46,7 @@ export function CategoriesSection() {
       </span>
       <span className={styles.archivedActions}>
         {row.archived ? (
-          <PressButton className={styles.restore} onClick={() => void archive(row, false)} aria-label={`Bring back ${row.name}`}>
+          <PressButton className={styles.restore} onClick={() => archive(row, false)} aria-label={`Bring back ${row.name}`}>
             <RotateCcw size={16} aria-hidden />
             <span>Bring back</span>
           </PressButton>
@@ -56,7 +56,7 @@ export function CategoriesSection() {
               <Pencil size={16} aria-hidden />
               <span className={styles.removeWord}>Edit</span>
             </PressButton>
-            <PressButton className={styles.remove} onClick={() => void archive(row, true)} aria-label={`Archive ${row.name}`}>
+            <PressButton className={styles.remove} onClick={() => archive(row, true)} aria-label={`Archive ${row.name}`}>
               <Archive size={16} aria-hidden />
               <span className={styles.removeWord}>Archive</span>
             </PressButton>

@@ -39,3 +39,9 @@ export const bob = { y: [0, -6, 0] };
 export const bobTransition: Transition = { duration: 6, ease: 'easeInOut', repeat: Infinity };
 export const nudge = { y: [0, 4, 0] };
 export const nudgeTransition: Transition = { duration: 0.45, ease: easeOut, delay: 0.8 };
+
+/** The busy circle on a button: one full turn, steady, for as long as it waits. */
+export const spin = { rotate: 360 };
+export const spinTransition: Transition = { duration: 0.8, ease: 'linear', repeat: Infinity };
+/** How long a button waits before showing the circle, so quick actions do not flash. */
+export const BUSY_DELAY_MS = 150;

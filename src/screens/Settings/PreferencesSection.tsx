@@ -106,8 +106,8 @@ function PreferencesForm({ prefs }: { prefs: PreferencesData }) {
           {error}
         </p>
       )}
-      <Button variant="accent" block={false} className={styles.save} disabled={busy} onClick={() => void save()}>
-        {busy ? 'Saving...' : 'Save changes'}
+      <Button variant="accent" block={false} className={styles.save} loading={busy} onClick={save}>
+        Save changes
       </Button>
       {toast}
     </div>

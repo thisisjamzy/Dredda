@@ -227,8 +227,8 @@ export function CreateWalletDialog({ open, onClose, wallets, onSeeAll }: Props) 
             Continue
           </Button>
         ) : (
-          <Button block={false} onClick={save} disabled={busy}>
-            {busy ? 'Creating...' : 'Create wallet'}
+          <Button block={false} onClick={save} loading={busy}>
+            Create wallet
           </Button>
         )}
       </div>

@@ -136,7 +136,7 @@ export function PaymentPlanDialog({ onClose, now, debt: v, wallets, onDone }: Pr
           Save plan
         </Actions>
         {p && (
-          <PressButton className={styles.link} disabled={busy} onClick={() => void save(true)}>
+          <PressButton className={styles.link} disabled={busy} onClick={() => save(true)}>
             Stop the regular payments
           </PressButton>
         )}

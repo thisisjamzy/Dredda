@@ -48,7 +48,7 @@ export function ArchivedSection() {
                 <span className={styles.caption}>{archivedLine(b)}</span>
               </span>
               <span className={styles.archivedActions}>
-                <PressButton className={styles.restore} onClick={() => void restore(b)} aria-label={`Restore ${b.name}`}>
+                <PressButton className={styles.restore} onClick={() => restore(b)} aria-label={`Restore ${b.name}`}>
                   <RotateCcw size={16} aria-hidden />
                   <span>Restore</span>
                 </PressButton>
