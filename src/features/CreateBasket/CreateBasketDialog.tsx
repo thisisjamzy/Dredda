@@ -26,6 +26,7 @@ import {
   type BasketDraft,
   type BasketKindChoice,
   type ItemDraft,
+  CategoryField,
 } from '@/src/entities/Money';
 import { spring } from '@/src/shared/motion/tokens';
 import { Button, ChoiceChips, DateField, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
@@ -209,7 +210,7 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
                 ) : (
                   <Select label="Expected on" showLabel value={String(draft.expectedOn)} options={Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `The ${dayWord(i + 1)}` }))} onChange={(v) => set({ expectedOn: Number(v) })} />
                 )}
-                <Select label="Category" showLabel value={draft.categoryId ?? ''} options={[{ value: '', label: 'No category' }, ...kindCategories('Income').map((c) => ({ value: c.id, label: c.name }))]} onChange={(v) => set({ categoryId: v || null })} />
+                <CategoryField value={draft.categoryId} onChange={(categoryId) => set({ categoryId })} categories={kindCategories('Income')} type="Income" />
               </div>
             </>
           )}

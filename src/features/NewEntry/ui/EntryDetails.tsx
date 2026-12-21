@@ -2,10 +2,14 @@
 
 import { useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, HandCoins, Vault, type LucideIcon } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, HandCoins, Plus, Vault, type LucideIcon } from 'lucide-react';
 import {
   amount as group,
   basketsFor,
+  CategoryDialog,
+  useCategoryRows,
+  type CategoryRow,
+  type CategoryType,
   borrowedWords,
   debtOf,
   HOW_OFTEN,
@@ -100,6 +104,9 @@ function Row({ id, label, value, open, onToggle, fixed, children }: { id: RowId;
 /** "What kind of entry" and every field it needs (design: Forms, "Expense details"). */
 export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Props) {
   const [open, setOpen] = useState<RowId | null>(null);
+  const { rows: categoryRows } = useCategoryRows();
+  const [made, setMade] = useState<CategoryRow[]>([]);
+  const [categoryDialog, setCategoryDialog] = useState<null | 'new' | 'explain'>(null);
   const toggle = (id: RowId) => setOpen((o) => (o === id ? null : id));
   const pick = (next: EntryDraft, then: RowId | null = null) => {
     onChange(next);
@@ -119,8 +126,15 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
   const baskets = basketsFor(d.type, look.items);
   const items = itemsIn(d.type, d.bucketId, look.items);
   const item = itemOf(d, look.items);
-  const categories = look.categories.filter((c) => c.type === (d.type === 'income' ? 'Income' : 'Expense'));
-  const categoryName = look.categories.find((c) => c.id === d.categoryId)?.name;
+  const categoryType: CategoryType = d.type === 'income' ? 'Income' : 'Expense';
+  const categories = [...look.categories.filter((c) => c.type === categoryType), ...made.filter((m) => m.type === categoryType && !look.categories.some((c) => c.id === m.id))];
+  const categoryName = categories.find((c) => c.id === d.categoryId)?.name;
+  const notesOf = (id: string) => (made.find((m) => m.id === id) ?? categoryRows.find((r) => r.id === id))?.notes ?? '';
+  const chosenCategory = d.categoryId && categoryName ? { id: d.categoryId, name: categoryName, type: categoryType, notes: notesOf(d.categoryId), archived: false } : null;
+  const categorySaved = (row: CategoryRow) => {
+    setMade((m) => [...m.filter((x) => x.id !== row.id), row]);
+    pick({ ...d, categoryId: row.id });
+  };
   const savingsWallets = usable.filter((w) => w.savings && w.id !== d.fromId);
   const debt = debtOf(d, look);
   const owed = debt?.side === 'owed';
@@ -196,10 +210,25 @@ export function EntryDetails({ draft, look, now, onChange, onDone, problem }: Pr
               <Row id="category" label="Category" value={categoryName ?? (borrowed ? 'None' : 'Choose a category')} open={open === 'category'} onToggle={toggle}>
                 <ul role="menu" className={styles.choices}>
                   {categories.map((c) => (
-                    <Choice key={c.id} label={c.name} chosen={d.categoryId === c.id} onPick={() => pick({ ...d, categoryId: c.id })} />
+                    <Choice key={c.id} label={c.name} note={notesOf(c.id) || undefined} chosen={d.categoryId === c.id} onPick={() => pick({ ...d, categoryId: c.id })} />
                   ))}
+                  <li>
+                    <PressButton className={styles.choice} role="menuitem" onClick={() => setCategoryDialog('new')}>
+                      <span className={`${styles.choiceText} ${styles.choiceNew}`}>
+                        <Plus size={18} aria-hidden />
+                        <span>New category</span>
+                      </span>
+                    </PressButton>
+                  </li>
                 </ul>
-                {categories.length === 0 && <p className={styles.choiceNote}>No categories yet. Add them in Settings.</p>}
+                {categoryDialog && (
+                  <CategoryDialog onClose={() => setCategoryDialog(null)} onSaved={categorySaved} type={categoryType} explain={categoryDialog === 'explain'} editing={categoryDialog === 'explain' ? chosenCategory : null} />
+                )}
+                {chosenCategory && (
+                  <button type="button" className={styles.explain} onClick={() => setCategoryDialog('explain')}>
+                    {chosenCategory.notes ? `Change what ${chosenCategory.name} covers` : `Say what ${chosenCategory.name} covers`}
+                  </button>
+                )}
               </Row>
             ) : (
               <Row id="category" label="Category" value={item ? `${item.categoryName || 'None'}, set by the item` : 'Set by the item'} open={false} onToggle={toggle} fixed />

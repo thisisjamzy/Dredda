@@ -61,7 +61,7 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
   return (
     <Dialog open={open} onClose={close} title={editing ? 'Edit basket item' : 'New basket item'} phone="page">
       <div className={styles.body}>
-        <ItemFields item={item} onChange={setItem} categories={categories} wallets={wallets} basketName={basket.name} tried={tried} walletLabel={kind === 'income' ? 'Goes into' : 'Pay from'} />
+        <ItemFields item={item} onChange={setItem} categories={categories} wallets={wallets} basketName={basket.name} tried={tried} walletLabel={kind === 'income' ? 'Goes into' : 'Pay from'} categoryType={kind === 'income' ? 'Income' : kind === 'savings' ? 'Savings' : 'Expense'} />
         {error && (
           <p className={styles.problem} role="alert">
             {error}

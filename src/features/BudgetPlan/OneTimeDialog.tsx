@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { addMonths } from '@/src/core/shared/budget/monthBudget';
-import { addOneTime, AmountBox, dateOfDay, dayKeyOf, emptyItem, itemInputOf, itemProblems, monthKeyOfDate, monthWord, useWalletWriter } from '@/src/entities/Money';
+import { addOneTime, AmountBox, CategoryField, dateOfDay, dayKeyOf, emptyItem, itemInputOf, itemProblems, monthKeyOfDate, monthWord, useWalletWriter } from '@/src/entities/Money';
 import { Button, DateField, Dialog, Select, TextField } from '@/src/shared/ui';
 import type { Done } from './parts';
 import styles from './BudgetPlan.module.css';
@@ -46,7 +46,7 @@ export function OneTimeDialog({ onClose, month, now, basket, categories, wallets
         <AmountBox value={item.amount} onChange={(v) => set({ amount: v })} note={`Only for ${word}`} problem={tried ? problems.amount : null} />
         <TextField label="What is it?" value={item.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} autoComplete="off" />
         <div className={styles.pair}>
-          <Select label="Category" showLabel value={item.categoryId ?? ''} options={[{ value: '', label: 'No category' }, ...categories.map((c) => ({ value: c.id, label: c.name }))]} onChange={(v) => set({ categoryId: v || null })} />
+          <CategoryField value={item.categoryId} onChange={(categoryId) => set({ categoryId })} categories={categories} type="Expense" />
           <DateField label="Due" value={item.due} onChange={(d) => set({ due: d })} align="end" />
         </div>
         {tried && wrongMonth && (

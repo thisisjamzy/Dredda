@@ -794,3 +794,34 @@
 .fieldset > legend {
   padding: 0;
 }
+
+/* Categories */
+.categoriesHead {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.categoryGroup {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.inlineLink {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-link);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}

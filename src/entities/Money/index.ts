@@ -69,3 +69,8 @@ export * from './model/exportData';
 export { exportCounts, loadExport, type ExportCounts, type ExportResult } from './api/exportData';
 export { useNotificationInbox, useNotificationsRunner, type NotificationInbox } from './api/useNotifications';
 export { muteGroupOf, MUTE_GROUPS, stampWords, MAX_NOTIFICATIONS } from './model/notifications';
+export { CategoryDialog } from './ui/CategoryDialog';
+export { CategoryField } from './ui/CategoryField';
+export { useCategoryRows, keepPreviewCategory, type CategoryRow } from './api/useCategoryChoices';
+export { setCategoryArchived } from './api/categoryWrites';
+export { CATEGORY_TYPES, categoryGroups, typeWord, type CategoryType, type CategoryChoice } from './model/categories';

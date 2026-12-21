@@ -1,6 +1,8 @@
 'use client';
 
 import { DateField, Select, TextField } from '@/src/shared/ui';
+import { CategoryField } from './CategoryField';
+import type { CategoryType } from '../model/categories';
 import { itemProblems, type ItemDraft } from '../model/basketForm';
 import styles from './ItemFields.module.css';
 
@@ -17,11 +19,13 @@ type Props = {
   tried: boolean;
   /** Income: "Goes into"; savings and spending: "Pay from". */
   walletLabel?: string;
+  /** The money type its categories are: spending unless said. */
+  categoryType?: CategoryType;
 };
 
 /** A basket item: the amount, what it is, its category and date, the wallet, and notes
  *  (design: Forms, "New basket item"). */
-export function ItemFields({ item, onChange, categories, wallets, basketName, tried, walletLabel = 'Pay from' }: Props) {
+export function ItemFields({ item, onChange, categories, wallets, basketName, tried, walletLabel = 'Pay from', categoryType = 'Expense' }: Props) {
   const problems = itemProblems(item);
   const set = (patch: Partial<ItemDraft>) => onChange({ ...item, ...patch });
   return (
@@ -37,7 +41,7 @@ export function ItemFields({ item, onChange, categories, wallets, basketName, tr
       {tried && problems.amount && <p className={styles.problem}>{problems.amount}</p>}
       <TextField label="What is it?" value={item.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} autoComplete="off" />
       <div className={styles.pair}>
-        <Select label="Category" showLabel value={item.categoryId ?? ''} options={[{ value: '', label: 'No category' }, ...categories.map((c) => ({ value: c.id, label: c.name }))]} onChange={(v) => set({ categoryId: v || null })} />
+        <CategoryField value={item.categoryId} onChange={(categoryId) => set({ categoryId })} categories={categories} type={categoryType} />
         <DateField label="Due" value={item.due} onChange={(due) => set({ due })} clearable placeholder="No date" align="end" />
       </div>
       <Select label={walletLabel} showLabel value={item.walletId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />

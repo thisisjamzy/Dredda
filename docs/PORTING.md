@@ -215,3 +215,9 @@ Not built yet: reminders (until Dredda sends them), and investments on Payments 
 - Dreda's `reconcileNotifications` still decides each change. Dredda wraps it in `notificationWrites` (`src/entities/Money/model/notifications.ts`), which keeps at most five notifications per person (decided 20 December 2026, to avoid needless writes): the most urgent first, and one that no longer applies or drops out of the five is deleted at once instead of kept 30 days as resolved. Nothing is written when nothing changed.
 - Dreda's time, task and calendar rules are left out. Dredda's own rules cover payments due or overdue, debt repayments, a wallet running short, the forecast dropping below the cushion, and no entries for four days.
 - The rules run in the browser while the app is open (`useNotificationsRunner` in the app shell), as in Dreda. There is no Cloud Function and no push yet.
+
+## Categories
+
+- Categories stay in `users/{uid}/categories` with Dreda's fields. What a category covers is saved in Dreda's `notes`.
+- `src/entities/Money/api/categoryWrites.ts` `createCategory` is Dreda's `createCategoryWrite` (with its short ID and write guard), keeping the notes as typed. Archiving sets Dreda's `archived`; nothing is deleted, so entries keep their category.
+- A category can be added or explained at any time: from Settings, and from every place one is picked (New entry, basket items, new baskets, one-time expenses), through the shared `CategoryField` and `CategoryDialog`. Two categories of the same type cannot share a name.

@@ -1,0 +1,60 @@
+.body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.fixed {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+}
+
+.optional {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.notes {
+  width: 100%;
+  min-height: calc(var(--control-lg) * 2);
+  padding: var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-body);
+  resize: vertical;
+}
+
+.notes:focus {
+  outline: none;
+  border-color: var(--color-text-primary);
+  box-shadow: 0 0 0 var(--border-thin) var(--color-text-primary);
+}
+
+.notes::placeholder {
+  color: var(--color-text-muted);
+}
+
+.count {
+  justify-self: end;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-problem);
+  font-size: var(--text-body-sm);
+}
