@@ -135,7 +135,8 @@ Home is the hub. It shows the total, spendable and savings, some wallets, recent
 - Every basket and budget page opens with one solid Dredda card for the main amount, with plain figures beside it.
 - **Dates on cards stay small.** Never the main thing on a card. Under the card's label, write a three-letter month and the year in caption size with a small down arrow, such as "Dec 2026". No background, no back and forward arrows. Tapping it opens the month pop-up.
 - Lists open as one plain list with a summary on top, never split into sections.
-- **Filter and sort work like Notion's on every list** (18 December 2026): one Filter and one Sort button, active ones shown as chips with Add filter and Clear, choose a field, then its condition or values; dates use quick choices or a calendar range. The pattern is on the Components page as `Pattern/Filter and sort`. Use the same **Filter** button everywhere. Avoid tabs. If you must use them, put no numbers in them.
+- **A list with kinds uses small tabs** (22 December 2026): the list's name on the left, a compact tab control on the far right of the same row, never the full width. No stacked or foldable sections. On mobile it is one drop-down button in the same place, its menu anchored under it. Nothing may run off the screen.
+- **Filter and sort work like Notion's on every list** (18 December 2026): one Filter and one Sort button, active ones shown as chips with Add filter and Clear, choose a field, then its condition or values; dates use quick choices or a calendar range. The pattern is on the Components page as `Pattern/Filter and sort`. Use the same **Filter** button everywhere. Use tabs only to switch between the kinds in a list, with no numbers in them.
 - One show or hide amounts button per page, never one per card.
 - **Back buttons (20 December):** every page below a main page has a back arrow at the start of the title row, on web, tablet and mobile. Main pages opened from the drawer, rail or bottom bar (Home, Transactions, Wallets, Debts, Investments, Budget, Baskets, Payments calendar, Analytics, Forecast, Settings) have none on web and tablet.
 - **Page title and all page buttons share one row.** Any button that is not in the nav bar shows only an icon, no text.
@@ -759,3 +760,46 @@ Home's Menu (88227) and tablet Menu (88469) include Investments, linked to the l
 | Settings | 11 Currency | Choose a currency | 491322 | 491411 | 491787 |
 | Settings | 11 Currency | Record an exchange | 492189 | 492230 | 492556 |
 | Settings | 11 Currency | Home, in naira | 492908 | 493072 | 493544 |
+
+#### Income (page 494015), new page, 22 December 2026
+Being built from 22 December 2026, on a branch off `build/income-page`. It replaces the Income plan screens (244146, 244154, 244147). The other pages do not have Income in their menu yet.
+
+| Section | Screen | Mobile | Tablet | Desktop |
+|---|---|---|---|---|
+| 1 All income | Income | 494016 | 494159 | 494397 |
+| 1 All income | Income, list menu open | 494663 |  |  |
+| 1 All income | Income, Investments tab | 494825 | 494921 | 495100 |
+| 2 One income | Shop sales income | 495309 | 495464 | 495707 |
+| 2 One income | Shop sales income, list menu open | 495978 |  |  |
+| 2 One income | Shop sales income, unplanned | 496143 |  |  |
+| 2 One income | Shop sales, money that came in | 496255 | 496398 | 496610 |
+| 2 One income | Income menu | 496850 | 497038 | 497314 |
+| 2 One income | School fees loan income | 497618 | 497715 | 497874 |
+| 3 Plan an income | Plan this income | 498072 | 498155 | 498454 |
+| 3 Plan an income | Plan this income, new basket | 498781 | 498893 | 499221 |
+| 3 Plan an income | Plan this income, basket added | 499577 | 499674 | 499987 |
+| 4 Turn an income into an investment | Turn into an investment | 500330 | 500414 | 500675 |
+| 4 Turn an income into an investment | Rent from tenant, now an investment | 500964 | 501090 | 501292 |
+| 5 Ways into Income | Budget, with Plan income | 501524 | 501699 | 501972 |
+| 5 Ways into Income | Baskets, with Plan income | 502264 | 502415 | 502746 |
+| 5 Ways into Income | Menu, with Income | 503106 |  |  |
+| 5 Ways into Income | Home, with Income | 503360 |  |  |
+| 6 Money that might come in | Income, January with a forecast | 503527 | 503678 | 503929 |
+| 6 Money that might come in | Add income menu | 504208 | 504371 | 504629 |
+| 6 Money that might come in | Money that might come in | 504915 | 505026 | 505353 |
+| 6 Money that might come in | Loan that might come in | 505708 | 505813 | 505982 |
+| 6 Money that might come in | It arrived, as planned | 506179 | 506274 | 506516 |
+| 6 Money that might come in | It arrived, a different amount | 506786 | 506890 | 507141 |
+| 6 Money that might come in | It is not coming | 507420 | 507479 | 507685 |
+| 6 Money that might come in | Loan, after it arrived | 507919 | 508023 | 508189 |
+
+- Income sits first in the Plan group of the menu. Budget and Baskets have a Plan income button in the title row (Income on mobile). On mobile, Home has an Income shortcut next to Budget. The bottom bar does not change (James, 22 December).
+- Opening an income from Baskets opens this same income page (James, 22 December).
+- All sources are one list with small tabs (a drop-down on mobile): All, Monthly, One-time, Investments, Loans. Each income shows a ring with the percentage that came in, a status in words, and how often it comes.
+- **Planned against spent** (James, 22 December): one income shows what it was planned to pay for, with planned and spent on the same row and the difference in words: 5 000 more, 7 000 less, As planned, Not paid yet. Everything paid from it outside the plan is under Unplanned. On web and tablet the two lists sit side by side; on mobile a drop-down switches between them. Every payment that came in opens from the chart ("All 20 payments").
+- **Money that might come in** (James, 22 December): a loan can be planned before it arrives, with what it would pay for. It is a forecast. It never counts in Money you expect, Already in or Given a plan, and its items are marked as waiting. The note on the month says what the month would be if it comes.
+- **When it arrives:** record it as planned, or with a different amount, more or less. It counts as income in the month it arrives, and the debt is created for the amount that arrived. If it is less, the plan is fitted to it and what is short shows on the basket. If it is more, the extra goes to Not planned yet (no screen of its own).
+- **If it does not come:** Coming later moves the date. Not coming records no income and no debt, and asks whether its items stay (not paid for yet) or leave the basket.
+- Investment returns are listed with the other income. In the sample data, 73 000 of December returns has no plan and stays outside the 400 000 until it is planned.
+- Sample figures: Shop sales 200 000, 170 000, 166 000, 222 000 and 90 000 so far (August to December), 848 000 in 20 payments; its 150 000 plan is Food 76 000, Transport 36 000 and Monthly bills 38 000, 84 000 spent, and 6 000 spent outside the plan. Rent from tenant's 34 000 is Monthly bills 16 000 and One-time 18 000. School fees loan: 100 000 planned, 95 000 spent. Rent turned into an investment: 1 200 000 put in on Mon 5 Jan 2026, 440 000 back (37%).
+- Sample forecast: Loan from Njangi group, 150 000, likely, Fri 8 Jan 2027, 30 000 a month back from February. It would pay for 150 000 of Holiday trip: Flight ticket 95 000, Hotel 40 000, Travel insurance 10 000, Taxi 5 000. The different amount shown is 120 000. January expects 400 000 without it, 379 000 planned.
