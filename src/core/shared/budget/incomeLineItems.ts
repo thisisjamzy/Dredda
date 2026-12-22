@@ -35,7 +35,7 @@ export function incomeLineItem(line: IncomeLineView, month: string, receipts: Li
   const planned = r2(expectedIn(line, month));
   const actual = r2(receipts.reduce((s, r) => s + r.amount, 0));
   const frequency = FREQUENCIES.find((f) => f.toLowerCase() === (line.cadence ?? 'monthly').toLowerCase()) ?? 'Monthly';
-  const due = dueIn(line, month);
+  const due = line.dueDates ? (line.dueDates[0] ?? null) : dueIn(line, month);
   return {
     key: itemMonthKey(line.id, month),
     fundingLineId: null,
@@ -50,7 +50,7 @@ export function incomeLineItem(line: IncomeLineView, month: string, receipts: Li
     categoryName: 'Income',
     type: 'Income',
     kind: 'Planned',
-    incomeSubtype: line.kind === 'other' ? 'other' : 'earned',
+    incomeSubtype: line.borrowed ? 'debt_financing' : line.kind === 'other' ? 'other' : 'earned',
     expenseKind: null,
     savingsMode: null,
     necessity: null,
@@ -61,7 +61,7 @@ export function incomeLineItem(line: IncomeLineView, month: string, receipts: Li
     itemKind: null,
     incomeMode: line.mode,
     movedFrom: null,
-    dueDates: due ? [due] : [],
+    dueDates: line.dueDates ?? (due ? [due] : []),
     unitAmount: planned,
     occurrences: 1,
     frequency,
@@ -78,7 +78,7 @@ export function incomeLineItem(line: IncomeLineView, month: string, receipts: Li
     allocatedOut: 0,
     available: planned,
     actual,
-    borrowed: 0,
+    borrowed: line.borrowed ? actual : 0,
     withdrawn: 0,
     remaining: r2(planned - actual),
     status: actual > planned + 0.004 ? 'over' : Math.abs(actual - planned) <= 0.004 ? 'on' : 'under',
@@ -100,7 +100,8 @@ export function incomeLineItem(line: IncomeLineView, month: string, receipts: Li
  * archived (kept for what was recorded) takes the line's plan again.
  */
 export function withIncomeLines(budget: MonthBudget, lines: IncomeLineView[], receipts: LineReceipt[]): MonthBudget {
-  const live = lines.filter((l) => !l.archived);
+  // Money that might come in is a forecast: it is not in the budget until it arrives.
+  const live = lines.filter((l) => !l.archived && !l.forecast);
   if (!live.length) return budget;
   const byId = new Map(budget.items.filter((i) => i.type === 'Income').map((i) => [i.itemId, i]));
   const receiptsOf = (id: string) => receipts.filter((r) => r.lineId === id);

@@ -34,6 +34,8 @@ export interface IncomePayment {
   walletId: string;
   /** Pays for something this income was planned for. */
   asPlanned: boolean;
+  /** The basket item it pays, when there is one. */
+  itemId: string | null;
 }
 
 export interface IncomePageView {
@@ -78,7 +80,7 @@ export function incomePage(
     .map((p): IncomePayment => {
       const t = entry.get(p.transactionId)!;
       const item = t.itemId ? items.get(t.itemId) : undefined;
-      return { id: t.id, date: t.date, name: t.description?.trim() || item?.name || (t.kind === 'transfer_out' ? 'Transfer' : 'Payment'), amount: p.amount, walletId: t.accountId, asPlanned: Boolean(t.itemId && planned.has(t.itemId)) };
+      return { id: t.id, date: t.date, name: t.description?.trim() || item?.name || (t.kind === 'transfer_out' ? 'Transfer' : 'Payment'), amount: p.amount, walletId: t.accountId, asPlanned: Boolean(t.itemId && planned.has(t.itemId)), itemId: t.itemId ?? null };
     })
     .sort((a, b) => b.date.getTime() - a.date.getTime());
   const spent = r2(payments.reduce((s, p) => s + p.amount, 0));

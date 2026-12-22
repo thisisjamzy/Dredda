@@ -7,7 +7,7 @@ import { getCountFromServer, getDocs, limit, orderBy, query, Timestamp, where, t
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
-import { accountsRef, allocationsRef, bucketLineItemsRef, bucketsRef, categoriesRef, incomeLinesRef, overspendJustificationsRef, reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
+import { accountsRef, allocationsRef, bucketLineItemsRef, bucketsRef, categoriesRef, incomeLinesRef, investmentsRef, overspendJustificationsRef, reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import {
   countsInFigures,
   type FirestoreAccount,
@@ -16,6 +16,7 @@ import {
   type FirestoreBucketLineItem,
   type FirestoreCategory,
   type FirestoreIncomeLine,
+  type FirestoreInvestment,
   type FirestoreOverspendJustification,
   type FirestoreReconciliation,
   type FirestoreTransaction,
@@ -174,7 +175,7 @@ export async function loadExport(uid: string | null, sets: ExportSet[], range: E
   const txWindow = needLedger ? w : budgetWindow;
   const get = <T,>(on: boolean, q: () => Query<T>) => (on ? getDocs(q()).then((s) => s.docs.map((d) => ({ ...d.data(), id: d.id }) as T)) : Promise.resolve([] as T[]));
 
-  const [txs, trs, buckets, accounts, categories, checks, linkedEver, allocations, justifications, incomeLines] = await Promise.all([
+  const [txs, trs, buckets, accounts, categories, checks, linkedEver, allocations, justifications, incomeLines, investments, invested] = await Promise.all([
     get<FirestoreTransaction>(needLedger || needBudgets, () => dated(transactionsRef(uid), txWindow)),
     get<FirestoreTransfer>(needLedger || needBudgets, () => dated(transfersRef(uid), txWindow)),
     get<FirestoreBucket>(want('baskets') || needBudgets, () => query(bucketsRef(uid))),
@@ -185,6 +186,8 @@ export async function loadExport(uid: string | null, sets: ExportSet[], range: E
     get<FirestoreAllocation>(needBudgets, () => query(allocationsRef(uid))),
     get<FirestoreOverspendJustification>(needBudgets, () => query(overspendJustificationsRef(uid))),
     get<FirestoreIncomeLine>(needBudgets, () => query(incomeLinesRef(uid))),
+    get<FirestoreInvestment>(needBudgets, () => query(investmentsRef(uid))),
+    get<FirestoreTransaction>(needBudgets, () => query(transactionsRef(uid), where('linkedInvestmentId', '>', ''))),
   ]);
   const itemsByBucket: Record<string, FirestoreBucketLineItem[]> = {};
   await Promise.all(
@@ -215,6 +218,8 @@ export async function loadExport(uid: string | null, sets: ExportSet[], range: E
       accounts,
       categories,
       incomeLines,
+      investments,
+      invested,
       ctx,
     }),
   }));

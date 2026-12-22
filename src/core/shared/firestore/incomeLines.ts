@@ -30,6 +30,7 @@ export function incomeLineView(id: string, d: Omit<FirestoreIncomeLine, 'id'>): 
     archived: Boolean(d.archived),
     changesFrom: d.changesFrom ?? undefined,
     monthOverrides: d.monthOverrides ?? undefined,
+    forecast: d.forecast ?? null,
   };
 }
 

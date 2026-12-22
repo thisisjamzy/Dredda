@@ -13,10 +13,12 @@
 import { useMemo } from 'react';
 import { query, where, limit, Timestamp } from 'firebase/firestore';
 import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { allocationsRef, bucketsRef, incomeLinesRef, overspendJustificationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
+import { allocationsRef, bucketsRef, incomeLinesRef, investmentsRef, overspendJustificationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import { incomeLineView } from '@/src/core/shared/firestore/incomeLines';
 import { plansIn } from '@/src/core/viewmodels/incomeLines';
 import { withIncomeLines } from '@/src/core/shared/budget/incomeLineItems';
+import { withOtherIncome, type MonthReturns } from '@/src/core/shared/budget/otherIncome';
+import { returnsInMonth } from '@/src/core/shared/budget/investmentReturns';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
@@ -29,6 +31,7 @@ import type {
   FirestoreBucketLineItem,
   FirestoreCategory,
   FirestoreIncomeLine,
+  FirestoreInvestment,
   FirestoreAllocation,
   FirestoreBucket,
   FirestoreOverspendJustification,
@@ -97,13 +100,20 @@ export function useMonthBudget(monthOrNull: string | null) {
     useMemo(() => (uid ? query(incomeLinesRef(uid)) : null), [uid])
   );
 
+  // Investments and the money in and out of them: their returns join the
+  // month's income once something is planned from them (otherIncome.ts).
+  const { data: investments, loading: investmentsLoading } = useFirestoreCollection<FirestoreInvestment>(useMemo(() => (uid ? query(investmentsRef(uid)) : null), [uid]));
+  const { data: invested } = useFirestoreCollection<FirestoreTransaction>(
+    useMemo(() => (uid && investments.length ? query(transactionsRef(uid), where('linkedInvestmentId', '>', '')) : null), [uid, investments.length])
+  );
+
   const { data: accounts, loading: accountsLoading } = useAccounts();
   const { data: categoryDocs, loading: categoriesLoading } = useCategories();
   const { ctx, loading: ctxLoading } = useCurrencyContext();
 
   const budget = useMemo(
-    () => monthBudgetFrom({ month, buckets, itemsByBucket, transactions: datedTransactions, transfers: datedTransfers, linkedEver, allocations, justifications, accounts, categories: categoryDocs, incomeLines: incomeLineDocs, ctx }),
-    [month, buckets, itemsByBucket, datedTransactions, datedTransfers, linkedEver, allocations, justifications, accounts, categoryDocs, ctx, incomeLineDocs]
+    () => monthBudgetFrom({ month, buckets, itemsByBucket, transactions: datedTransactions, transfers: datedTransfers, linkedEver, allocations, justifications, accounts, categories: categoryDocs, incomeLines: incomeLineDocs, investments, invested, ctx }),
+    [month, buckets, itemsByBucket, datedTransactions, datedTransfers, linkedEver, allocations, justifications, accounts, categoryDocs, ctx, incomeLineDocs, investments, invested]
   );
 
   // Per flow type: expected, received, spent, saved, moved, available.
@@ -144,6 +154,7 @@ export function useMonthBudget(monthOrNull: string | null) {
       justificationsLoading ||
       accountsLoading ||
       incomeLinesLoading ||
+      investmentsLoading ||
       categoriesLoading ||
       ctxLoading,
   };
@@ -164,7 +175,33 @@ export interface MonthBudgetSources {
   accounts: FirestoreAccount[];
   categories: FirestoreCategory[];
   incomeLines: FirestoreIncomeLine[];
+  investments?: FirestoreInvestment[];
+  /** Every transaction of an investment, ever (a percentage is of what was put in). */
+  invested?: FirestoreTransaction[];
   ctx: CurrencyContext;
+}
+
+/** What each investment should bring in a month, in the display currency. */
+export function monthReturns(month: string, investments: FirestoreInvestment[], invested: FirestoreTransaction[], inWallet: (n: number, walletId: string) => number, ctx: CurrencyContext): MonthReturns[] {
+  return investments
+    .filter((i) => !i.closed && i.plan)
+    .map((i) => {
+      const show = (n: number) => toDisplay(ctx, n, i.currency || ctx.base);
+      const ends = [i.endDate, i.capitalBackOn].flatMap((d) => (d ? [d.toDate()] : [])).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+      const p = i.plan!;
+      return {
+        id: i.id,
+        name: i.name,
+        every: p.every,
+        walletId: p.walletId,
+        days: returnsInMonth({ mode: p.mode, value: p.mode === 'fixed' ? show(p.value) : p.value, every: p.every, first: p.first.toDate(), from: p.from.toDate() }, month, {
+          opening: show(i.opening?.putIn ?? 0),
+          putIns: invested.filter((t) => t.linkedInvestmentId === i.id && countsInFigures(t) && (t.investmentPart === 'put_in' || t.investmentPart === 'reinvested')).map((t) => ({ date: t.date.toDate(), amount: inWallet(t.amount, t.accountId) })),
+          until: ends,
+          missed: i.missed ?? [],
+        }),
+      };
+    });
 }
 
 /**
@@ -217,5 +254,10 @@ export function monthBudgetFrom(src: MonthBudgetSources) {
   const receipts = datedTransactions
     .filter((t) => t.type === 'Income' && t.incomeLineId && t.incomeSubtype !== 'debt_financing' && !t.bucketItem)
     .map((t) => ({ lineId: t.incomeLineId!, transactionId: t.id, amount: display(t.amount, accountCurrency.get(t.accountId) ?? ctx.base) }));
-  return withIncomeLines(built, lines, receipts);
+  const inWallet = (n: number, walletId: string) => display(n, accountCurrency.get(walletId) ?? ctx.base);
+  return withOtherIncome(
+    withIncomeLines(built, lines, receipts),
+    datedTransactions.map((t) => ({ ...t, date: t.date.toDate(), amount: inWallet(t.amount, t.accountId) })),
+    monthReturns(month, src.investments ?? [], src.invested ?? [], inWallet, ctx)
+  );
 }

@@ -47,8 +47,16 @@ export function debtSourceOf(d: FirestoreDebt, repayments: FirestoreRepayment[],
     paidOffAt: d.paidOffAt?.toDate?.() ?? null,
     expected:
       d.status === 'planned' && d.expectedDate
-        ? { amount: show(d.expectedAmount ?? 0), date: d.expectedDate.toDate(), walletId: d.expectedWalletId ?? d.accountId ?? null, confirmed: d.confidence === 'confirmed' }
+        ? {
+            amount: show(d.expectedAmount ?? 0),
+            date: d.expectedDate.toDate(),
+            walletId: d.expectedWalletId ?? d.accountId ?? null,
+            confirmed: d.confidence === 'confirmed',
+            confidence: d.confidence ?? 'likely',
+            repayments: (d.plannedRepayments ?? []).map((r) => ({ date: r.date.toDate(), amount: show(r.amount) })),
+          }
         : null,
+    firstPlanned: d.outcome && d.expectedAmount ? show(d.expectedAmount) : null,
   };
 }
 

@@ -10,19 +10,22 @@ import { useMemo } from 'react';
 import { query, Timestamp, where } from 'firebase/firestore';
 import { incomeSubtypeOfTransaction } from '@/src/core/shared/budget/flow';
 import { withIncomeLines } from '@/src/core/shared/budget/incomeLineItems';
+import { withOtherIncome } from '@/src/core/shared/budget/otherIncome';
+import { monthReturns } from '@/src/core/shared/hooks/useMonthBudget';
 import { buildLegacyLinks, buildMonthBudget, monthKeyOf, resolveLink, type MonthBudget } from '@/src/core/shared/budget/monthBudget';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
 import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { incomeLineView } from '@/src/core/shared/firestore/incomeLines';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
-import { allocationsRef, bucketsRef, incomeLinesRef, reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
-import { countsInFigures, type FirestoreAllocation, type FirestoreBucket, type FirestoreIncomeLine, type FirestoreReconciliation, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
+import { allocationsRef, bucketsRef, incomeLinesRef, investmentsRef, reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
+import { countsInFigures, type FirestoreAllocation, type FirestoreBucket, type FirestoreIncomeLine, type FirestoreInvestment, type FirestoreReconciliation, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { plansIn } from '@/src/core/viewmodels/incomeLines';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import type { AnalyticsTx } from '../model/analytics';
 import type { HomeWallet } from '../model/home';
+import type { MonthEntries } from '../model/incomePage';
 
 export interface FinanceData {
   loading: boolean;
@@ -35,6 +38,8 @@ export interface FinanceData {
   checks: { at: Date; missing: Record<string, number> }[];
   buckets: FirestoreBucket[];
   budgetOf: (month: string) => MonthBudget;
+  /** A month's own entries, with the income each was paid from. */
+  entriesOf: (month: string) => MonthEntries;
 }
 
 const SAVINGS = 'Savings Account';
@@ -52,6 +57,9 @@ export function useFinance(from: Date): FinanceData {
   const allocations = useFirestoreCollection<FirestoreAllocation>(useMemo(() => (uid ? query(allocationsRef(uid)) : null), [uid]));
   const buckets = useFirestoreCollection<FirestoreBucket>(useMemo(() => (uid ? query(bucketsRef(uid)) : null), [uid]));
   const lines = useFirestoreCollection<FirestoreIncomeLine>(useMemo(() => (uid ? query(incomeLinesRef(uid)) : null), [uid]));
+  const investments = useFirestoreCollection<FirestoreInvestment>(useMemo(() => (uid ? query(investmentsRef(uid)) : null), [uid]));
+  const anyInvestment = investments.data.length > 0;
+  const invested = useFirestoreCollection<FirestoreTransaction>(useMemo(() => (uid && anyInvestment ? query(transactionsRef(uid), where('linkedInvestmentId', '>', '')) : null), [uid, anyInvestment]));
   const { itemsByBucket, loading: itemsLoading } = useBucketLineItemsByBucket(buckets.data);
   const { data: accounts, loading: accountsLoading } = useAccounts();
   const { data: categories, loading: categoriesLoading } = useCategories();
@@ -104,7 +112,7 @@ export function useFinance(from: Date): FinanceData {
       if (hit) return hit;
       // A payment made early or late belongs to the month it was for, too.
       const here = dated.filter((t) => t.month === month || t.bucketItem?.month === month);
-      const budget = withIncomeLines(
+      const own = withIncomeLines(
         buildMonthBudget({
           month,
           buckets: buckets.data,
@@ -128,12 +136,17 @@ export function useFinance(from: Date): FinanceData {
           .filter((t) => t.type === 'Income' && t.incomeLineId && t.incomeSubtype !== 'debt_financing' && !t.bucketItem)
           .map((t) => ({ lineId: t.incomeLineId!, transactionId: t.id, amount: inWallet(t.amount, t.accountId) })),
       );
+      const budget = withOtherIncome(
+        own,
+        dated.filter((t) => t.month === month).map((t) => ({ ...t, date: t.date.toDate(), amount: inWallet(t.amount, t.accountId) })),
+        monthReturns(month, investments.data, invested.data, inWallet, ctx),
+      );
       built.set(month, budget);
       return budget;
     };
-    const failed = [txs, transfers, checks, allocations, buckets, lines].some((x) => x.error);
+    const failed = [txs, transfers, checks, allocations, buckets, lines, investments, invested].some((x) => x.error);
     const loading =
-      preview === null || authLoading || txs.loading || transfers.loading || checks.loading || allocations.loading || buckets.loading || lines.loading || itemsLoading || accountsLoading || categoriesLoading || ctxLoading;
+      preview === null || authLoading || txs.loading || transfers.loading || checks.loading || allocations.loading || buckets.loading || lines.loading || investments.loading || invested.loading || itemsLoading || accountsLoading || categoriesLoading || ctxLoading;
     return {
       loading: loading && !failed,
       failed,
@@ -149,6 +162,10 @@ export function useFinance(from: Date): FinanceData {
       })),
       buckets: buckets.data,
       budgetOf,
+      entriesOf: (month) => ({
+        transactions: dated.filter((t) => t.month === month).map((t) => ({ ...t, amount: inWallet(t.amount, t.accountId) })),
+        transfers: moved.filter((t) => t.month === month).map((t) => ({ ...t, amount: inWallet(t.amount, t.fromAccountId) })),
+      }),
     };
-  }, [preview, authLoading, txs, transfers, checks, allocations, buckets, lines, itemsByBucket, itemsLoading, accounts, accountsLoading, categories, categoriesLoading, ctx, ctxLoading]);
+  }, [preview, authLoading, txs, transfers, checks, allocations, buckets, lines, investments, invested, itemsByBucket, itemsLoading, accounts, accountsLoading, categories, categoriesLoading, ctx, ctxLoading]);
 }

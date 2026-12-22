@@ -75,3 +75,27 @@ export const SAMPLE_DEBTS: DebtSource[] = [
     repayments: [paid('f1', at(2026, 10, 15), 22000, 'everyday'), paid('f2', at(2026, 11, 15), 21600, 'everyday'), paid('f3', at(2026, 12, 15), 21200, 'everyday')],
   },
 ];
+
+/** The loan the design plans before it arrives. Kept apart: it is not a debt yet, so the Debts pages' figures leave it out. */
+export const SAMPLE_PLANNED_LOAN: DebtSource = {
+  ...base,
+  id: 'njangi',
+  name: 'Loan from Njangi group',
+  lender: 'Njangi group',
+  side: 'owe',
+  status: 'planned',
+  walletId: null,
+  principal: 0,
+  balance: 0,
+  repaid: 0,
+  startDate: at(2027, 1, 8),
+  repayments: [],
+  expected: {
+    amount: 150000,
+    date: at(2027, 1, 8),
+    walletId: 'everyday',
+    confirmed: false,
+    confidence: 'likely',
+    repayments: [2, 3, 4, 5, 6].map((m) => ({ date: at(2027, m, 8), amount: 30000 })),
+  },
+};

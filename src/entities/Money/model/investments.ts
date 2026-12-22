@@ -3,12 +3,14 @@
 // saving. An investment's money is its transactions, so every figure here
 // is worked out from them. Pure, tested in test/moneyInvestments.test.ts.
 
+import { dayOfReturn, returnsInMonth, type ReturnDay } from '@/src/core/shared/budget/investmentReturns';
 import type { FieldDef, ListQuery } from '@/src/core/shared/listQuery/engine';
 import type { InvestmentPart } from '@/src/core/shared/firestore/types';
 import { dayKeyOf } from './basketForm';
 import type { EntryInvestment } from './entry';
 import { amount, marked, monthName, shortDay } from './format';
 
+export { dayOfReturn };
 export type { InvestmentPart };
 export type Every = 'day' | 'week' | 'month' | 'year';
 
@@ -99,16 +101,6 @@ export const EVERY_OPTIONS: { value: Every; label: string }[] = [
 
 // ---- Expected days ----
 
-/** The nth expected day. The 31st stays the last day of a shorter month. */
-export function dayOfReturn(first: Date, every: Every, n: number): Date {
-  const [y, m, d] = [first.getFullYear(), first.getMonth(), first.getDate()];
-  if (every === 'day') return new Date(y, m, d + n);
-  if (every === 'week') return new Date(y, m, d + n * 7);
-  const months = every === 'year' ? n * 12 : n;
-  const last = new Date(y, m + months + 1, 0).getDate();
-  return new Date(y, m + months, Math.min(d, last));
-}
-
 /** How many steps to look through: enough for a daily return over 30 years. */
 const MOST = 11000;
 
@@ -190,6 +182,10 @@ export function investmentView(s: InvestmentSource, now: Date): InvestmentView {
     source: s,
   };
 }
+
+/** Every return an investment should bring in a month, paid or not. */
+export const returnsIn = (s: InvestmentSource, month: string): ReturnDay[] =>
+  s.closed ? [] : returnsInMonth(s.plan, month, { putIns: s.entries.filter(isIn), opening: s.opening?.putIn ?? 0, until: later(s.endDate, s.capitalBackOn), missed: s.missed });
 
 // ---- The list ----
 
@@ -293,7 +289,7 @@ const ORDINAL = (n: number) => {
 };
 
 /** "On Mondays", "On the 1st", "On 15 January", "Every day". */
-function onDays(p: InvestmentPlan): string {
+export function onDays(p: Pick<InvestmentPlan, 'every' | 'first'>): string {
   if (p.every === 'day') return 'Every day';
   if (p.every === 'week') return `On ${p.first.toLocaleString('en-GB', { weekday: 'long' })}s`;
   if (p.every === 'month') return `On the ${ORDINAL(p.first.getDate())}`;

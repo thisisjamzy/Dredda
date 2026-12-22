@@ -1838,6 +1838,8 @@ export interface FirestoreIncomeLine {
    */
   changesFrom?: Record<string, { amount: number }>;
   monthOverrides?: Record<string, { amount: number }>;
+  /** Dredda's own: money that might come in and is not a loan. Cleared when it arrives. */
+  forecast?: { state: 'planned' | 'not_happened'; confidence: PlannedDebtConfidence } | null;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

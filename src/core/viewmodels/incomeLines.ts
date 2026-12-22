@@ -27,6 +27,17 @@ export interface IncomeLineView {
   changesFrom?: Record<string, { amount: number }>;
   /** "Just <month>" plans: the month's whole expected amount. */
   monthOverrides?: Record<string, { amount: number }>;
+  /** Dredda's own: money that might come in (not a loan). A forecast counts nowhere until it arrives. */
+  forecast?: IncomeForecast | null;
+  /** Dredda's own, worked out for a month (shared/budget/otherIncome.ts): a loan's money, and every day it is due. */
+  borrowed?: boolean;
+  dueDates?: Date[];
+}
+
+export type ForecastState = 'planned' | 'not_happened';
+export interface IncomeForecast {
+  state: ForecastState;
+  confidence: 'confirmed' | 'likely' | 'uncertain';
 }
 
 /** A transaction as income totals see it. */

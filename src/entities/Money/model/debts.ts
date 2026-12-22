@@ -54,7 +54,9 @@ export interface DebtSource {
   repayments: DebtRepayment[];
   settled: { amount: number; date: Date } | null;
   paidOffAt: Date | null;
-  expected: { amount: number; date: Date; walletId: string | null; confirmed: boolean } | null;
+  expected: { amount: number; date: Date; walletId: string | null; confirmed: boolean; confidence?: 'confirmed' | 'likely' | 'uncertain'; repayments?: { date: Date; amount: number }[] } | null;
+  /** It was planned before it arrived: what was expected then. */
+  firstPlanned?: number | null;
 }
 
 export interface DebtDue {
