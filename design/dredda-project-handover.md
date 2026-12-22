@@ -792,6 +792,9 @@ Built 22 December 2026 on the branch `build/income-feature`, at `/income`. It re
 | 6 Money that might come in | It arrived, a different amount | 506786 | 506890 | 507141 |
 | 6 Money that might come in | It is not coming | 507420 | 507479 | 507685 |
 | 6 Money that might come in | Loan, after it arrived | 507919 | 508023 | 508189 |
+| 7 One income, new design | One income, a loan | 508394 | 508541 | 508769 |
+| 7 One income, new design | One income, regular | 509025 | 509251 | 509558 |
+| 7 One income, new design | One income, choosing a basket | 509893 | 510056 | 510300 |
 
 - Income sits first in the Plan group of the menu. Budget and Baskets have a Plan income button in the title row (Income on mobile). On mobile, Home has an Income shortcut next to Budget. The bottom bar does not change (James, 22 December).
 - Opening an income from Baskets opens this same income page (James, 22 December).
@@ -806,5 +809,6 @@ Built 22 December 2026 on the branch `build/income-feature`, at `/income`. It re
 - **Transaction history** is always on an income's page: every time the money came in, newest first.
 - **Investment days:** returns can come every weekday (Monday to Friday) as well as daily, weekly, monthly and the rest. Turning an income into an investment asks when the first payment was due, matches what is recorded, and asks about the rest: still owed, received, or missed. Late returns on an investment asks the same later. Received ones can be marked as already in the wallets, so no balance moves twice.
 - These four have no frame in the design file yet.
+- **One income, new design (section 7), waiting for James's approval, not built.** The card says what came in. Planned and spent follows Dreda's definitions, each figure once: planned, spent, left to spend (item by item, planned less spent) and not planned, with a ring for how much of the plan is spent. Items are grouped by basket with what was spent of what was planned; Unplanned is the last group, only when there is something in it. One small drop-down picks a basket. Then Transaction history.
 - Sample figures: Shop sales 200 000, 170 000, 166 000, 222 000 and 90 000 so far (August to December), 848 000 in 20 payments; its 150 000 plan is Food 76 000, Transport 36 000 and Monthly bills 38 000, 84 000 spent, and 6 000 spent outside the plan. Rent from tenant's 34 000 is Monthly bills 16 000 and One-time 18 000. School fees loan: 100 000 planned, 95 000 spent. Rent turned into an investment: 1 200 000 put in on Mon 5 Jan 2026, 440 000 back (37%).
 - Sample forecast: Loan from Njangi group, 150 000, likely, Fri 8 Jan 2027, 30 000 a month back from February. It would pay for 150 000 of Holiday trip: Flight ticket 95 000, Hotel 40 000, Travel insurance 10 000, Taxi 5 000. The different amount shown is 120 000. January expects 400 000 without it, 379 000 planned.
