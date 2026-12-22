@@ -42,6 +42,8 @@ export interface AnalyticsTx {
   itemId: string | null;
   categoryId: string | null;
   categoryName: string;
+  /** Money in that has to be paid back. It counts as money in, never as earned. */
+  borrowed?: boolean;
   /** Dredda's own: a not planned expense that was an emergency (build brief B2). */
   emergency?: boolean;
 }
@@ -249,8 +251,8 @@ export function analyticsScope(input: AnalyticsInput, query: ListQuery, fields =
 export type AnalyticsChart =
   /** Running totals by day; the earlier period is dashed. */
   | { kind: 'lines'; days: number; now: number[]; before: number[]; labels: { day: number; label: string }[]; names: [string, string] }
-  /** One or two bars for each slot. */
-  | { kind: 'bars'; names: string[]; tones: ('red' | 'grey')[]; slots: { label: string; long: string; current: boolean; values: number[] }[] }
+  /** Bars for each slot. `columns` says which bar each name is in: two names in one bar stand on each other. */
+  | { kind: 'bars'; names: string[]; tones: ('red' | 'grey' | 'black')[]; columns?: number[]; slots: { label: string; long: string; current: boolean; values: number[] }[] }
   | { kind: 'trend'; name: string; points: { label: string; long: string; value: number }[] }
   | { kind: 'shares'; rows: { name: string; value: number }[] }
   | { kind: 'split'; planned: number; unplanned: number; emergency: number }
@@ -290,7 +292,10 @@ export const plannedSpendingLeft = (items: { type: string; closed: boolean; arch
   sum(items.filter((i) => i.type === 'Expense' && !i.closed && !i.archived), (i) => Math.max(0, i.available - i.actual));
 
 const spentIn = (txs: AnalyticsTx[], r: Range) => sum(txs.filter((t) => t.kind === 'expense' && within(t.date, r)), (t) => t.amount);
-const earnedIn = (txs: AnalyticsTx[], r: Range) => sum(txs.filter((t) => t.kind === 'income' && within(t.date, r)), (t) => t.amount);
+const incomeIn = (txs: AnalyticsTx[], r: Range, borrowed: boolean) => sum(txs.filter((t) => t.kind === 'income' && Boolean(t.borrowed) === borrowed && within(t.date, r)), (t) => t.amount);
+/** What came in as income of your own, without loans. */
+const earnedIn = (txs: AnalyticsTx[], r: Range) => incomeIn(txs, r, false);
+const borrowedIn = (txs: AnalyticsTx[], r: Range) => incomeIn(txs, r, true);
 
 function runningTotal(txs: AnalyticsTx[], r: Range): number[] {
   const out: number[] = [];
@@ -349,38 +354,57 @@ function nextIncome(input: AnalyticsInput, s: AnalyticsScope): { name: string; a
   return rows.sort((a, b) => a.date.getTime() - b.date.getTime())[0] ?? null;
 }
 
+/**
+ * Money in against money out. A loan is money in, shown apart from what was
+ * earned (James, 22 December 2026, as Dreda's Insights did); whether money
+ * was kept, month after month, is judged on earnings alone.
+ */
 function keptCard(input: AnalyticsInput, s: AnalyticsScope, p: AnalyticsPeriod): AnalyticsCard {
-  const net = (r: Range) => r2(earnedIn(s.txs, r) - spentIn(s.txs, r));
+  const own = (r: Range) => r2(earnedIn(s.txs, r) - spentIn(s.txs, r));
+  const net = (r: Range) => r2(own(r) + borrowedIn(s.txs, r));
+  const lent = (r: Range) => borrowedIn(s.txs, r) > 0.5;
   const now = net(p.soFar);
   const next = p.kind === 'week' ? null : nextIncome(input, s);
-  const change: AnalyticsCard['change'] = next && now < 0 ? { tone: 'plain', text: `${next.name} of ${m(next.amount)} comes on ${shortDay(next.date)}` } : moreOrLess(now, net(p.previousSoFar), p, 'more', hasPrevious(s.txs, p));
+  const compared = moreOrLess(now, net(p.previousSoFar), p, 'more', hasPrevious(s.txs, p));
+  const change: AnalyticsCard['change'] =
+    next && now < 0
+      ? { tone: 'plain', text: `${next.name} of ${m(next.amount)} comes on ${shortDay(next.date)}` }
+      : // More money because of a loan is not good news, nor less without one bad news.
+        lent(p.soFar) || lent(p.previousSoFar)
+        ? { ...compared, tone: 'plain' }
+        : compared;
   const slots = slotsOf(p).filter((x) => x.start < p.soFar.end);
   const past = slots.filter((x) => x.end <= p.soFar.end && (earnedIn(s.txs, x) > 0.5 || spentIn(s.txs, x) > 0.5));
-  const kept = past.filter((x) => net(x) > 0.5).length;
+  const kept = past.filter((x) => own(x) > 0.5).length;
   const before = net(p.previous);
-  const hadBefore = earnedIn(s.txs, p.previous) > 0.5 || spentIn(s.txs, p.previous) > 0.5;
+  const hadBefore = earnedIn(s.txs, p.previous) > 0.5 || borrowedIn(s.txs, p.previous) > 0.5 || spentIn(s.txs, p.previous) > 0.5;
+  const alone = own(p.soFar);
+  const loans = lent(p.soFar)
+    ? `You earned ${m(earnedIn(s.txs, p.soFar))} and borrowed ${m(borrowedIn(s.txs, p.soFar))}. ${alone < -0.5 ? `Without what you borrowed, ${m(-alone)} more went out than came in.` : `Without what you borrowed, you kept ${m(Math.max(0, alone))}.`}`
+    : '';
+  const alsoLent = lent(p.previous) ? `, with ${m(borrowedIn(s.txs, p.previous))} borrowed` : '';
   const sentence =
     p.kind === 'year'
-      ? past.length
-        ? `You kept money in ${kept} of ${count(past.length, 'full month')}.`
-        : 'The first full month is still going.'
+      ? [loans, past.length ? `You kept money${lent(p.soFar) ? ' you earned' : ''} in ${kept} of ${count(past.length, 'full month')}.` : 'The first full month is still going.'].filter(Boolean).join(' ')
       : [
+          loans,
           now < 0 && next ? `Normal while ${inSentence(next.name)} is still to come.` : '',
-          hadBefore ? (before >= 0 ? `In ${p.previousName} you kept ${m(before)} of what came in.` : `In ${p.previousName} ${m(-before)} more went out than came in.`) : '',
+          hadBefore ? (before >= 0 ? `In ${p.previousName} you kept ${m(before)} of what came in${alsoLent}.` : `In ${p.previousName} ${m(-before)} more went out than came in${alsoLent}.`) : '',
         ]
           .filter(Boolean)
           .join(' ') || 'Income and spending you add show up here.';
+  const bars = slotsOf(p);
+  const split = bars.some(lent);
   return {
     id: 'kept',
-    title: 'Am I spending less than I earn?',
+    title: 'Am I spending less than comes in?',
     figure: Math.abs(now),
-    unit: now < -0.5 ? 'more out than in' : 'kept',
+    unit: now < -0.5 ? 'more out than in' : lent(p.soFar) ? 'left, with what you borrowed' : 'kept',
     change,
     chart: {
       kind: 'bars',
-      names: ['Came in', 'Spent'],
-      tones: ['grey', 'red'],
-      slots: slotsOf(p).map((x) => ({ label: x.label, long: x.long, current: x.current, values: [earnedIn(s.txs, x), spentIn(s.txs, x)] })),
+      ...(split ? { names: ['Earned', 'Borrowed', 'Spent'], tones: ['grey', 'black', 'red'], columns: [0, 0, 1] } : { names: ['Came in', 'Spent'], tones: ['grey', 'red'] }),
+      slots: bars.map((x) => ({ label: x.label, long: x.long, current: x.current, values: split ? [earnedIn(s.txs, x), borrowedIn(s.txs, x), spentIn(s.txs, x)] : [earnedIn(s.txs, x), spentIn(s.txs, x)] })),
     },
     sentence: p.kind === 'week' ? sentence.replace('In the week before', 'The week before') : sentence,
     link: null,

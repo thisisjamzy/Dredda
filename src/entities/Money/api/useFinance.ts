@@ -30,7 +30,7 @@ import type { MonthEntries } from '../model/incomePage';
 export interface FinanceData {
   loading: boolean;
   failed: boolean;
-  /** Income and spending since the day asked for. */
+  /** Income, loans received (`borrowed`) and spending since the day asked for. */
   txs: AnalyticsTx[];
   transfers: { id: string; date: Date; fromId: string; charges: number }[];
   savingsFlows: { date: Date; walletId: string; amount: number }[];
@@ -77,7 +77,7 @@ export function useFinance(from: Date): FinanceData {
     const moved = transfers.data.map((t) => ({ ...t, month: monthKeyOf(t.date.toDate()) }));
 
     const rows = dated
-      .filter((t) => !t.pairedTransferId && (t.type === 'Expense' || (t.type === 'Income' && incomeSubtypeOfTransaction(t) !== 'debt_financing')))
+      .filter((t) => !t.pairedTransferId && (t.type === 'Expense' || t.type === 'Income'))
       .map((t): AnalyticsTx => {
         const link = resolveLink(t, legacy);
         const income = t.type === 'Income';
@@ -94,6 +94,7 @@ export function useFinance(from: Date): FinanceData {
           itemId: link?.itemId ?? null,
           categoryId: t.categoryId ?? null,
           categoryName: categoryName.get(t.categoryId ?? '') ?? '',
+          borrowed: income && incomeSubtypeOfTransaction(t) === 'debt_financing',
           emergency: !income && !link && Boolean(t.emergency),
         };
       });

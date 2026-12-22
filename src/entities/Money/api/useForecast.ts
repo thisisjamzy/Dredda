@@ -52,7 +52,7 @@ export function useForecast(): ForecastData {
     const onceBaskets = new Set(money.buckets.filter((b) => basketCadenceOf(b) === 'Once').map((b) => b.id));
     const months = Array.from({ length: FORECAST_MONTHS + 2 }, (_, i) => addMonths(current, i)).map((month) => ({ month, rows: [...forecastRows(money.budgetOf(month), debts, now, onceBaskets), ...returnRows(inv.investments, month, now)] }));
     const loose = (month: string) => money.txs.filter((t) => t.kind === 'expense' && !t.basketId && monthKeyOf(t.date) === month).reduce((s, t) => s + t.amount, 0);
-    const first = money.txs.map((t) => monthKeyOf(t.date)).sort()[0];
+    const first = money.txs.filter((t) => !t.borrowed).map((t) => monthKeyOf(t.date)).sort()[0];
     // Whole months only, from the first one with an entry.
     const past = [6, 5, 4, 3, 2, 1].map((n) => addMonths(current, -n)).filter((m) => first && m >= first);
     const unplannedSpent = loose(current);

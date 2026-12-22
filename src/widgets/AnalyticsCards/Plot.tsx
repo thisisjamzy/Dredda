@@ -90,17 +90,21 @@ function Legend({ items }: { items: { name: string; mark: string }[] }) {
   );
 }
 
-/** A bar rounded at its top only, standing on the line. */
-const barPath = (x: number, w: number, y: number) => {
-  const r = Math.min(4, w / 2, Math.max(0, BASE - y));
-  return `M${x} ${BASE} V${y + r} Q${x} ${y} ${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${BASE} Z`;
+/** A bar rounded at its top only, standing on the line or on the bar below it. */
+const barPath = (x: number, w: number, y: number, base = BASE, top = true) => {
+  const r = top ? Math.min(4, w / 2, Math.max(0, base - y)) : 0;
+  return `M${x} ${base} V${y + r} Q${x} ${y} ${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${base} Z`;
 };
 
 function Bars({ chart, label }: { chart: Extract<AnalyticsChart, { kind: 'bars' }>; label: string }) {
   const { slots, names, tones } = chart;
-  const scale = scaleFor(Math.max(0, ...slots.flatMap((s) => s.values)));
+  const column = chart.columns ?? names.map((_, k) => k);
+  /** What stands under value k in its bar, and whether anything stands on it. */
+  const under = (values: number[], k: number) => values.reduce((sum, v, j) => (j < k && column[j] === column[k] ? sum + Math.max(0, v) : sum), 0);
+  const isTop = (values: number[], k: number) => !values.some((v, j) => j > k && column[j] === column[k] && v > 0);
+  const scale = scaleFor(Math.max(0, ...slots.flatMap((s) => s.values.map((v, k) => under(s.values, k) + v))));
   const step = (RIGHT - LEFT) / slots.length;
-  const n = names.length;
+  const n = Math.max(...column) + 1;
   const bar = Math.min(24, (step * 0.72 - (n - 1) * 2) / n);
   const centre = (i: number) => LEFT + step * (i + 0.5);
   return (
@@ -130,12 +134,13 @@ function Bars({ chart, label }: { chart: Extract<AnalyticsChart, { kind: 'bars' 
           slots.map((s, i) => (
             <g key={s.long}>
               {s.values.map((v, k) => {
-                const x = centre(i) - (n * bar + (n - 1) * 2) / 2 + k * (bar + 2);
+                const x = centre(i) - (n * bar + (n - 1) * 2) / 2 + column[k] * (bar + 2);
+                const base = under(s.values, k);
                 return v > 0 ? (
                   <motion.path
                     key={k}
-                    d={barPath(x, bar, scale.y(v))}
-                    className={`${tones[k] === 'red' ? styles.red : styles.grey} ${s.current || active === i ? '' : styles.faint}`}
+                    d={barPath(x, bar, scale.y(base + v), scale.y(base), isTop(s.values, k))}
+                    className={`${styles[tones[k]]} ${s.current || active === i ? '' : styles.faint}`}
                     initial={{ scaleY: 0, originY: 1 }}
                     animate={{ scaleY: 1, originY: 1 }}
                     transition={spring}
@@ -149,7 +154,7 @@ function Bars({ chart, label }: { chart: Extract<AnalyticsChart, { kind: 'bars' 
           ))
         }
       </Frame>
-      {n > 1 && <Legend items={names.map((name, k) => ({ name, mark: tones[k] === 'red' ? styles.redKey : styles.greyKey }))} />}
+      {names.length > 1 && <Legend items={names.map((name, k) => ({ name, mark: styles[`${tones[k]}Key`] }))} />}
     </>
   );
 }

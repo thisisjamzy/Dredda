@@ -109,6 +109,10 @@
   fill: var(--color-part-2);
 }
 
+.black {
+  fill: var(--color-text-primary);
+}
+
 .pale {
   fill: var(--color-accent-pale);
 }

@@ -129,3 +129,24 @@ test('planned against unplanned splits off emergencies and suggests a rainy day 
   assert.equal(months.at(-1), 15000);
   assert.match(planned.sentence, /Emergencies took about .* a month\. A rainy day basket of .* would cover them\.$/);
 });
+
+test('a loan is money in, shown apart from what was earned, and never counts as income arriving', () => {
+  const loan = (id: string, date: Date, amount: number) => ({ ...input.txs.find((t) => t.kind === 'income')!, id, date, amount, name: 'Loan', basketId: null, basketName: null, itemId: null, borrowed: true });
+  const data = { ...input, txs: [...input.txs, loan('l1', new Date(2026, 11, 10), 500000), loan('l2', new Date(2026, 8, 10), 90000)] };
+  const [c, plain] = [cards('month', ANALYTICS_DEFAULTS, data), cards('month')];
+  // 130 000 earned and 198 000 spent: 68 000 short before the loan.
+  assert.deepEqual([c.get('kept')!.figure, c.get('kept')!.unit, change(c.get('kept'))[0]], [432000, 'left, with what you borrowed', 'plain']);
+  assert.match(says(c.get('kept')), /^You earned 130 000 and borrowed 500 000\. Without what you borrowed, 68 000 more went out than came in\./);
+  const chart = c.get('kept')!.chart;
+  assert.ok(chart.kind === 'bars');
+  assert.deepEqual([chart.names, chart.columns, chart.slots.at(-1)!.values, chart.slots[2].values.slice(0, 2)], [['Earned', 'Borrowed', 'Spent'], [0, 0, 1], [130000, 500000, 198000], [410000, 90000]]);
+  // Every other question answers as it did.
+  for (const [id, card] of plain) if (id !== 'kept') assert.deepEqual(c.get(id), card, id);
+  // Nothing borrowed in any bar: the two bars as designed.
+  const before = plain.get('kept')!.chart;
+  assert.ok(before.kind === 'bars' && before.columns === undefined);
+  assert.deepEqual(before.names, ['Came in', 'Spent']);
+  // Months are judged on what was earned.
+  const months = (x: AnalyticsCard) => /in (\d+) of/.exec(says(x))![1];
+  assert.equal(months(cards('year', ANALYTICS_DEFAULTS, data).get('kept')!), months(cards('year').get('kept')!));
+});
