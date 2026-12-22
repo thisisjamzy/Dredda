@@ -6,11 +6,15 @@ import { hasPin } from '../api/pin';
 import { hasAvatar } from '../api/profile';
 import { sendErrorMessage } from '../api/firebaseErrors';
 import { canReturnHere } from '../api/returnLink';
-import { EMAIL_CODES_ON, RESEND_AFTER_MS } from './emailCode';
+import { EMAIL_CODES_ON } from './emailCode';
 import { markSignedIn, markUnlocked } from './sessionFlags';
 
 export type ConfirmWay = 'code' | 'link';
+// In localStorage, so a second tab knows an email has just gone.
 const WAY_KEY = 'dredda-confirm-way';
+/** Signing in again within this time does not send another email; the
+ *  page's own "Send it again" still can. */
+const STILL_FRESH_MS = 10 * 60 * 1000;
 
 /** The last try to send a code or link from this browser. `problem` says
  *  in plain words why it did not go. */
@@ -19,7 +23,7 @@ export type ConfirmTry = { uid: string; way: ConfirmWay; sentAt: number; problem
 /** How this account was last asked to confirm from this browser. */
 export function confirmWay(uid: string): ConfirmTry | null {
   try {
-    const raw = window.sessionStorage.getItem(WAY_KEY);
+    const raw = window.localStorage.getItem(WAY_KEY);
     const last = raw ? (JSON.parse(raw) as ConfirmTry) : null;
     return last?.uid === uid ? last : null;
   } catch {
@@ -29,7 +33,7 @@ export function confirmWay(uid: string): ConfirmTry | null {
 
 function rememberTry(uid: string, way: ConfirmWay, problem?: string) {
   try {
-    window.sessionStorage.setItem(WAY_KEY, JSON.stringify({ uid, way, sentAt: Date.now(), problem } satisfies ConfirmTry));
+    window.localStorage.setItem(WAY_KEY, JSON.stringify({ uid, way, sentAt: Date.now(), problem } satisfies ConfirmTry));
   } catch {
     // Private windows may refuse storage; the page then offers to send again.
   }
@@ -74,10 +78,11 @@ async function sendConfirmEmail(user: User): Promise<void> {
 /** After Create account or sign in: asks for the email to be confirmed and
  *  says where to go. The account exists by now, so an email that does not
  *  go never stops the person here: /confirm-email says so and can send it
- *  again. One sent moments ago is not sent twice. */
+ *  again. One sent in the last ten minutes is not
+ *  sent twice. */
 export async function startConfirming(user: User): Promise<'/confirm-email'> {
   const last = confirmWay(user.uid);
-  if (last && !last.problem && Date.now() - last.sentAt < RESEND_AFTER_MS) return '/confirm-email';
+  if (last && !last.problem && Date.now() - last.sentAt < STILL_FRESH_MS) return '/confirm-email';
   try {
     await sendConfirmEmail(user);
   } catch (err) {

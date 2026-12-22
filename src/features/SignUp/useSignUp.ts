@@ -31,7 +31,10 @@ export function useSignUp(initialEmail = '') {
     setPasswordError(null);
     try {
       const { user } = await createUserWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
-      await updateProfile(user, { displayName: name.trim() });
+      // The account exists now, so a name that does not save must not look
+      // like a failed sign up: it is tried twice, and can be set in Profile.
+      const saveName = () => updateProfile(user, { displayName: name.trim() });
+      await saveName().catch(saveName).catch((err) => console.warn('The name was not saved:', err));
       markSignedIn();
       router.replace(await startConfirming(user));
     } catch (err) {
