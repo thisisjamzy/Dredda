@@ -2,7 +2,8 @@
 // the Investments pages and by the month budget, so both agree. Tested in
 // test/moneyInvestments.test.ts and test/otherIncome.test.ts.
 
-export type ReturnEvery = 'day' | 'week' | 'month' | 'year';
+/** `weekday` is Monday to Friday. */
+export type ReturnEvery = 'day' | 'weekday' | 'week' | 'month' | 'year';
 
 export interface ReturnPlan {
   mode: 'fixed' | 'percent';
@@ -18,6 +19,13 @@ export interface ReturnPlan {
 export function dayOfReturn(first: Date, every: ReturnEvery, n: number): Date {
   const [y, m, d] = [first.getFullYear(), first.getMonth(), first.getDate()];
   if (every === 'day') return new Date(y, m, d + n);
+  if (every === 'weekday') {
+    // Counted from the Monday of its week; a first day on a weekend waits for Monday.
+    const day = first.getDay();
+    const monday = day === 0 ? d + 1 : day === 6 ? d + 2 : d - (day - 1);
+    const at = (day === 0 || day === 6 ? 0 : day - 1) + n;
+    return new Date(y, m, monday + Math.floor(at / 5) * 7 + (at % 5));
+  }
   if (every === 'week') return new Date(y, m, d + n * 7);
   const months = every === 'year' ? n * 12 : n;
   const last = new Date(y, m + months + 1, 0).getDate();

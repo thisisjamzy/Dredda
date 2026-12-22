@@ -3,7 +3,7 @@
 // saving. An investment's money is its transactions, so every figure here
 // is worked out from them. Pure, tested in test/moneyInvestments.test.ts.
 
-import { dayOfReturn, returnsInMonth, type ReturnDay } from '@/src/core/shared/budget/investmentReturns';
+import { dayOfReturn, returnsInMonth, type ReturnDay, type ReturnEvery } from '@/src/core/shared/budget/investmentReturns';
 import type { FieldDef, ListQuery } from '@/src/core/shared/listQuery/engine';
 import type { InvestmentPart } from '@/src/core/shared/firestore/types';
 import { dayKeyOf } from './basketForm';
@@ -12,7 +12,7 @@ import { amount, marked, monthName, shortDay } from './format';
 
 export { dayOfReturn };
 export type { InvestmentPart };
-export type Every = 'day' | 'week' | 'month' | 'year';
+export type Every = ReturnEvery;
 
 export interface InvestmentPlan {
   mode: 'fixed' | 'percent';
@@ -35,7 +35,12 @@ export interface InvestmentEntry {
   note: string;
   /** The expected day a return answers (yyyy-MM-dd); null for an extra one. */
   due: string | null;
+  /** An income of its own already counts it in its month. */
+  elsewhere?: boolean;
 }
+
+/** A past return with no transaction: its money was in the wallets already, so it names no wallet. */
+export const isSettled = (e: InvestmentEntry) => e.walletId === '';
 
 /** One stored investment with its entries, in the currency amounts are shown in. */
 export interface InvestmentSource {
@@ -94,6 +99,7 @@ const later = (a: Date | null, b: Date | null) => (a && b ? (a < b ? a : b) : (a
 
 export const EVERY_OPTIONS: { value: Every; label: string }[] = [
   { value: 'day', label: 'Day' },
+  { value: 'weekday', label: 'Weekday, Mon to Fri' },
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
   { value: 'year', label: 'Year' },
@@ -124,6 +130,7 @@ export function investmentView(s: InvestmentSource, now: Date): InvestmentView {
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
   const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1);
   const due: ExpectedReturn[] = [];
+  let upcoming = 0;
   let thisMonth = 0;
   let payback: InvestmentView['payback'] = null;
   const p = open ? s.plan : null;
@@ -144,14 +151,16 @@ export function investmentView(s: InvestmentSource, now: Date): InvestmentView {
       const here = !missed.has(key);
       if (here && date >= monthStart && date < monthEnd) thisMonth += value;
       if (here && !answered.has(key) && value > 0.5) {
-        if (due.length < 60) due.push({ key, date, amount: value, walletId: p.walletId, overdue: date < today, capital: false });
+        // Every late one is owed; the ones ahead go on for ever, so only some are listed.
+        if (date < today || upcoming < 60) due.push({ key, date, amount: value, walletId: p.walletId, overdue: date < today, capital: false });
+        if (date >= today) upcoming += 1;
         if (!payback && left > 0.5) {
           toGo -= value;
           coming += 1;
           if (toGo <= 0.5) payback = { date, returns: coming };
         }
       }
-      if (date >= monthEnd && due.length >= 60 && (payback || left <= 0.5)) break;
+      if (date >= monthEnd && upcoming >= 60 && (payback || left <= 0.5)) break;
     }
   }
   if (open && s.capitalBackOn) {
@@ -161,8 +170,10 @@ export function investmentView(s: InvestmentSource, now: Date): InvestmentView {
   due.sort((a, b) => a.date.getTime() - b.date.getTime());
 
   const overdue = due.filter((e) => e.overdue);
-  const good = s.entries.filter((e) => e.part === 'return' && e.due && dayKeyOf(e.date) <= e.due).length;
-  const past = answered.size + s.missed.filter((k) => !answered.has(k)).length + overdue.filter((e) => !e.capital).length;
+  const good = s.entries.filter((e) => e.part === 'return' && !isSettled(e) && e.due && dayKeyOf(e.date) <= e.due).length;
+  // Nobody recorded the day a settled one came, so it is neither on time nor late.
+  const settled = new Set(s.entries.flatMap((e) => (isSettled(e) && e.due ? [e.due] : [])));
+  const past = answered.size - settled.size + s.missed.filter((k) => !answered.has(k)).length + overdue.filter((e) => !e.capital).length;
   return {
     id: s.id,
     name: s.name,
@@ -185,12 +196,12 @@ export function investmentView(s: InvestmentSource, now: Date): InvestmentView {
 
 /** Every return an investment should bring in a month, paid or not. */
 export const returnsIn = (s: InvestmentSource, month: string): ReturnDay[] =>
-  s.closed ? [] : returnsInMonth(s.plan, month, { putIns: s.entries.filter(isIn), opening: s.opening?.putIn ?? 0, until: later(s.endDate, s.capitalBackOn), missed: s.missed });
+  s.closed ? [] : returnsInMonth(s.plan, month, { putIns: s.entries.filter(isIn), opening: s.opening?.putIn ?? 0, until: later(s.endDate, s.capitalBackOn), missed: [...s.missed, ...s.entries.flatMap((e) => (e.due && (isSettled(e) || e.elsewhere) ? [e.due] : []))] });
 
 // ---- The list ----
 
-const EACH: Record<Every, string> = { day: 'every day', week: 'every week', month: 'every month', year: 'every year' };
-const PER: Record<Every, string> = { day: 'a day', week: 'a week', month: 'a month', year: 'a year' };
+const EACH: Record<Every, string> = { day: 'every day', weekday: 'every weekday', week: 'every week', month: 'every month', year: 'every year' };
+const PER: Record<Every, string> = { day: 'a day', weekday: 'a weekday', week: 'a week', month: 'a month', year: 'a year' };
 const percentOf = (n: number) => `${String(r2(n))}%`;
 
 /** "Joseph, every week", "BEAC, 6% a year". */
@@ -270,7 +281,7 @@ export function investmentFields(views: InvestmentView[], walletName: (id: strin
     { id: 'next', label: 'Next return', type: 'date', get: (v) => v.next?.date ?? null, directions: { asc: 'Soonest first', desc: 'Latest first' } },
     { id: 'who', label: 'Run by', type: 'select', get: (v) => v.runBy || null, options: people.map((p) => ({ value: p, label: p })) },
     { id: 'wallet', label: 'Wallet', type: 'select', get: (v) => walletsOf(v.source), options: wallets.map((w) => ({ value: w, label: walletName(w) })) },
-    { id: 'every', label: 'How often it pays', type: 'select', get: (v) => v.source.plan?.every ?? 'none', options: [...EVERY_OPTIONS.map((o) => ({ value: o.value as string, label: `Every ${o.label.toLowerCase()}` })), { value: 'none', label: 'No returns planned' }] },
+    { id: 'every', label: 'How often it pays', type: 'select', get: (v) => v.source.plan?.every ?? 'none', options: [...EVERY_OPTIONS.map((o) => ({ value: o.value as string, label: o.value === 'weekday' ? 'Every weekday' : `Every ${o.label.toLowerCase()}` })), { value: 'none', label: 'No returns planned' }] },
     { id: 'state', label: 'Open or closed', type: 'select', get: (v) => (v.open ? 'open' : 'closed'), options: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }] },
     { id: 'left', label: 'Still to recover', type: 'currency', get: (v) => v.left },
     { id: 'name', label: 'Name', type: 'text', get: (v) => v.name, searchable: true },
@@ -291,6 +302,7 @@ const ORDINAL = (n: number) => {
 /** "On Mondays", "On the 1st", "On 15 January", "Every day". */
 export function onDays(p: Pick<InvestmentPlan, 'every' | 'first'>): string {
   if (p.every === 'day') return 'Every day';
+  if (p.every === 'weekday') return 'Every weekday, Monday to Friday';
   if (p.every === 'week') return `On ${p.first.toLocaleString('en-GB', { weekday: 'long' })}s`;
   if (p.every === 'month') return `On the ${ORDINAL(p.first.getDate())}`;
   return `On ${p.first.getDate()} ${monthName(p.first)}`;
@@ -357,7 +369,7 @@ export function historyRows(v: InvestmentView, walletName: (id: string | null) =
   const start = s.opening ? null : firstPutIn(s);
   let soFar = s.opening?.returned ?? 0;
   const all = [
-    ...s.entries.filter((e) => e !== start).map((e) => ({ date: e.date, e, missed: null as string | null })),
+    ...s.entries.filter((e) => e !== start && e.amount > 0.004).map((e) => ({ date: e.date, e, missed: null as string | null })),
     ...s.missed.map((key) => ({ date: new Date(`${key}T00:00`), e: null, missed: key })),
   ].sort((a, b) => a.date.getTime() - b.date.getTime());
   return all
@@ -365,6 +377,7 @@ export function historyRows(v: InvestmentView, walletName: (id: string | null) =
       if (!e) return { entry: null, missed, date, title: 'Return missed', note: shortDay(date).slice(4), wallet: '', amount: '0', soFar };
       const back = !isIn(e);
       if (back) soFar = r2(soFar + e.amount);
+      if (isSettled(e)) return { entry: e, missed: null, date, title: TITLE[e.part], note: `${shortDay(date).slice(4)}, already in your wallets`, wallet: '', amount: `+${marked(e.amount)}`, soFar };
       const wallet = walletName(e.walletId);
       return { entry: e, missed: null, date, title: TITLE[e.part], note: `${shortDay(date).slice(4)}, ${back ? 'into' : 'from'} ${wallet}`, wallet, amount: `${back ? '+' : ''}${marked(e.amount)}`, soFar };
     })
@@ -398,7 +411,8 @@ export function putInPreview(v: InvestmentView, n: number): { putIn: number; lef
   return { putIn, left: r2(Math.max(0, putIn - v.returned)) };
 }
 
-const A_MONTH: Record<Every, number> = { day: 365 / 12, week: 52 / 12, month: 1, year: 1 / 12 };
+/** How many payouts a month usually has. */
+export const A_MONTH: Record<Every, number> = { day: 365 / 12, weekday: (365 / 12) * (5 / 7), week: 52 / 12, month: 1, year: 1 / 12 };
 const thirdOf = (d: Date) => (d.getDate() <= 10 ? 'early' : d.getDate() <= 20 ? 'mid' : 'late');
 
 /** What a plan comes to, under the form: "About 52 000 a month. At this pace the 450 000 comes back in about 38 weeks, by late May 2027." */
@@ -426,7 +440,8 @@ export function planWords(draft: { putIn: number; returned: number; plan: Omit<I
 }
 
 /** The day a plan would usually start: one step after the investment does, or after today when it was already running. */
-export const firstReturnAfter = (start: Date, every: Every) => dayOfReturn(startOf(start), every, 1);
+export const firstReturnAfter = (start: Date, every: Every) =>
+  every === 'weekday' ? dayOfReturn(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1), every, 0) : dayOfReturn(startOf(start), every, 1);
 
 /** From which day returns are expected. A changed rhythm starts afresh, so days of the old one are not asked for. */
 export function trackedFrom(before: InvestmentPlan | null, next: { every: Every; first: Date }, start: { date: Date; already: boolean }, now: Date): Date {

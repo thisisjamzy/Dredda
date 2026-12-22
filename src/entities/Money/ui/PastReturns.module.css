@@ -1,0 +1,76 @@
+/* Past returns with nothing recorded (design page Income, "Turn into an investment"). */
+
+.box {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.box > * {
+  min-width: 0;
+}
+
+.sums {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-canvas);
+  font-size: var(--text-body-sm);
+}
+
+.sums > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sums dd {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-2);
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.date {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.amount {
+  width: 6rem;
+  height: var(--control-md);
+  padding-inline: var(--space-3);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-link);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}

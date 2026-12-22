@@ -5,16 +5,16 @@
 // - a transfer: createTransferWithAggregation ("Wallet to wallet", with its charge);
 // - savings: a transfer "Wallet to savings", counted by the savings basket;
 // - borrowed money: the debt and the income it came in as, together (addDebt);
-// - a debt repayment: recordRepayment (the debt and its expense together).
+// - a debt repayment: payDebt (the debt, its expense and the planned repayment it answers).
 
 import { getDoc } from 'firebase/firestore';
-import { assignTransactionToItem, createTransactionWithAggregation, deleteBucketLineItem, createTransferWithAggregation, recordBucketLineItemPayment, recordRepayment, updateTransactionWithAggregation, updateTransferWithAggregation, type RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
+import { assignTransactionToItem, createTransactionWithAggregation, deleteBucketLineItem, createTransferWithAggregation, recordBucketLineItemPayment, updateTransactionWithAggregation, updateTransferWithAggregation, type RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
 import { transactionRef, transferRef } from '@/src/core/shared/firestore/refs';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { rateFor } from '@/src/entities/Currency';
 import { DEFAULT_TIME_ZONE, editedTransactionTime, transactionClock, withTransactionTime } from '@/src/core/viewmodels/transactionTime';
 import { firstPaymentAfter } from '../model/debts';
-import { addDebt } from './debtWrites';
+import { addDebt, payDebt } from './debtWrites';
 import { recordReturn } from './investmentWrites';
 import { dateOfDay } from '../model/basketForm';
 import { OTHER_INCOME_BASKET } from '@/src/core/shared/budget/otherIncome';
@@ -122,7 +122,7 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
   }
 
   if (!debt) throw new Error('Choose the debt.');
-  await recordRepayment(uid, debt, { amount, date: when.date, notes: description, method: 'manual', accountId: d.fromId, categoryId: null, checkFunds: true }, ctx);
+  await payDebt(uid, debt.id, { amount, date: when.date, note: description, walletId: d.fromId, scheduledId: null, planned: false }, ctx);
 }
 
 const asDate = (v: unknown): Date | null => (v && typeof (v as { toDate?: unknown }).toDate === 'function' ? (v as { toDate(): Date }).toDate() : v instanceof Date ? v : null);
@@ -178,6 +178,7 @@ export async function saveEdit(uid: string, original: StoredEntry, d: EntryDraft
       direction: income ? 'Inflow' : 'Outflow',
       bucketItem: item && item.bucketId !== OTHER_INCOME_BASKET ? { bucketId: item.bucketId, itemId: item.itemId } : null,
       // Only a change is written, so an entry nobody asked about stays as it was.
+      ...(!income && item && item.itemId !== original.bucketItem?.itemId && original.fundingLineId === null ? { followsPlan: true } : {}),
       ...(!income && !item && (d.incomeId ?? null) !== (original.fundingLineId ?? null) ? { fundingLineId: d.incomeId ?? null, fundingSource: 'user' as const } : {}),
       emergency: !income && !item && d.emergency,
     },

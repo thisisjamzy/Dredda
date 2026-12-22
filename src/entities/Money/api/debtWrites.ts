@@ -19,7 +19,8 @@ import { deleteScheduledRepayment, planLikeOf, recordScheduledLine, REPAYMENTS_B
 import { createPlannedDebt, deletePlannedDebt, linkPlannedItems, markPlannedDebtNotHappened, recordPlannedDebtIncome, unlinkPlannedItem } from '@/src/core/shared/firestore/plannedDebt';
 import { debtFundingKey } from '@/src/core/shared/budget/funding';
 import type { LoanPick } from '../model/loanPurpose';
-import { debtRef } from '@/src/core/shared/firestore/refs';
+import { plannedRepaymentFor } from '../model/paymentLinks';
+import { bucketLineItemRef, debtRef } from '@/src/core/shared/firestore/refs';
 import type { DebtPaidFrom, FirestoreDebt, FirestoreScheduledRepayment } from '@/src/core/shared/firestore/types';
 import type { PlanInterval } from '@/src/core/viewmodels/debt';
 import { amount as say } from '../model/format';
@@ -175,14 +176,22 @@ export interface RepaymentDraft {
 /** Records money paid back, with its entry in a wallet when one is chosen. */
 export async function payDebt(uid: string, id: string, r: RepaymentDraft, ctx: CurrencyContext): Promise<Undo> {
   const debt = await readDebt(uid, id);
-  const line = r.scheduledId ? debt.paymentPlan.scheduled?.find((s) => s.id === r.scheduledId) : undefined;
+  const scheduled = debt.paymentPlan.scheduled ?? [];
+  // The planned repayment it answers, whichever way it was recorded, so it
+  // counts on that budget line and on the income planned to pay for it.
+  const chosen = scheduled.find((s) => s.id === r.scheduledId) ?? plannedRepaymentFor(scheduled.map((s) => ({ ...s, date: s.date.toDate(), recorded: Boolean(s.repaymentId) })), r.amount, r.date);
+  const line = scheduled.find((s) => s.id === chosen?.id);
+  const item = line?.itemId ? (await getDoc(bucketLineItemRef(uid, REPAYMENTS_BASKET_ID, line.itemId))).data() : undefined;
+  const settles = Boolean(line && (line.id === r.scheduledId || (item?.actualAmount ?? 0) + r.amount >= (item?.amount ?? line.amount ?? Infinity) - 0.5));
+  // Part of "everything left" stays off the line: the line shrinks to what is left instead.
+  const onLine = line && item && r.walletId && (settles || line.amountMode === 'set');
   const made =
-    line?.itemId && r.walletId
-      ? await recordScheduledLine(uid, { bucketId: REPAYMENTS_BASKET_ID, itemId: line.itemId, month: monthKeyOf(line.date.toDate()) }, { amount: r.amount, accountId: r.walletId, date: r.date, notes: r.note.trim() }, ctx)
+    onLine
+      ? await recordScheduledLine(uid, { bucketId: REPAYMENTS_BASKET_ID, itemId: line.itemId!, month: monthKeyOf(line.date.toDate()) }, { amount: r.amount, accountId: r.walletId, date: r.date, notes: r.note.trim(), settles }, ctx)
       : await recordRepayment(
           uid,
           debt,
-          { amount: r.amount, date: r.date, notes: r.note.trim(), method: r.planned ? 'planned' : 'manual', accountId: r.walletId, categoryId: null, checkFunds: true, scheduledId: r.scheduledId },
+          { amount: r.amount, date: r.date, notes: r.note.trim(), method: r.planned ? 'planned' : 'manual', accountId: r.walletId, categoryId: null, checkFunds: true, scheduledId: settles ? line!.id : null },
           ctx,
         );
   const after = await readDebt(uid, id);

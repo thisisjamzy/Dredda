@@ -27,6 +27,8 @@ export type LedgerTx = {
   bucketItem?: { itemId: string } | null;
   fundingLineId?: string | null;
   fundingSource?: 'item' | 'suggested' | 'user' | null;
+  /** The debt it borrowed or paid back. */
+  linkedDebtId?: string | null;
 };
 export type LedgerTransfer = {
   id: string;

@@ -149,7 +149,7 @@ export interface FirestoreInvestmentPlan {
   mode: 'fixed' | 'percent';
   /** An amount, or a percentage of what is put in. */
   value: number;
-  every: 'day' | 'week' | 'month' | 'year';
+  every: 'day' | 'weekday' | 'week' | 'month' | 'year';
   /** The first return; the others follow from it. */
   first: Timestamp;
   /** Returns expected before this day are not tracked. */
@@ -174,6 +174,9 @@ export interface FirestoreInvestment {
   plan: FirestoreInvestmentPlan | null;
   /** Expected days that were not paid (yyyy-MM-dd). */
   missed: string[];
+  /** Expected days answered without an entry of their own: money already in
+   *  the wallets' balances (its amount), or a day a bigger payment covered (0). */
+  settled?: { due: string; amount: number }[];
   closed: { way: 'out' | 'sold' | 'failed'; date: Timestamp } | null;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;

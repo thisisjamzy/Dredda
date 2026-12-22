@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Pencil, Share, Trash2, X } from 'lucide-react';
-import { amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow, unit } from '@/src/entities/Money';
+import { ArrowLeft, Link2, Pencil, Share, Trash2, X } from 'lucide-react';
+import { amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow, unit, useDone } from '@/src/entities/Money';
 import { AddToBasket } from '@/src/features/AddToBasket';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
+import { PaymentLinkDialog } from '@/src/features/LinkPayments';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { clockTime, dayMonthYear } from '@/src/shared/lib/dates';
 import { ButtonLink, Button, PressButton } from '@/src/shared/ui';
@@ -56,6 +57,8 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
   const { entry, loading, missing } = useLedgerEntry(id, names);
   const [sharing, setSharing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const { done, toast } = useDone();
 
   const head = (
     <div className={styles.head}>
@@ -107,6 +110,13 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
 
       {row.assignable && <AddToBasket row={row} doc={doc} />}
 
+      {row.kind === 'expense' && doc && !doc.excluded && (
+        <Button variant="outline" onClick={() => setLinking(true)}>
+          <Link2 size={18} aria-hidden />
+          Change what it paid for
+        </Button>
+      )}
+
       {basket && row.bucketId && (
         <div className={styles.basket}>
           <div className={styles.basketHead}>
@@ -142,6 +152,14 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
         </Button>
       </div>
 
+      {linking && doc && (
+        <PaymentLinkDialog
+          onClose={() => setLinking(false)}
+          payment={{ id: row.id, name: row.title, date: row.date, amount: Math.abs(row.amount), item: doc.bucketItem ?? null, incomeId: doc.fundingLineId }}
+          onDone={done}
+        />
+      )}
+      {toast}
       <ShareDialog what={{ kind: 'single', row }} owner={owner} now={now} open={sharing} onClose={() => setSharing(false)} />
       <DeleteDialog
         rows={[row]}

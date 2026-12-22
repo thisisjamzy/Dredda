@@ -15,7 +15,7 @@ import { monthWord } from './baskets';
 import type { ItemDates } from './budget';
 import type { DebtSource } from './debts';
 import { amount, marked, monthName, shortDay } from './format';
-import { onDays, returnsIn, type InvestmentSource } from './investments';
+import { isSettled, onDays, returnsIn, type InvestmentSource } from './investments';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const keyOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -91,7 +91,7 @@ export function plannedUses(budget: Pick<MonthBudget, 'items'>, lineId: string):
     });
 }
 
-const EVERY: Record<string, string> = { Once: 'One time', Daily: 'Every day', Weekly: 'Every week', Monthly: 'Every month', Quarterly: 'Every 3 months', Yearly: 'Every year' };
+const EVERY: Record<string, string> = { Once: 'One time', Daily: 'Every day', Weekdays: 'Every weekday, Monday to Friday', Weekly: 'Every week', Monthly: 'Every month', Quarterly: 'Every 3 months', Yearly: 'Every year' };
 export const everyWord = (frequency: string) => EVERY[frequency] ?? 'Every month';
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const count = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
@@ -203,7 +203,7 @@ const dayOf = (d: Date | undefined, month: string) => (d ? (keyOf(d) === month ?
 /** An investment's month: what it should pay, what it paid, and the days. */
 export function monthOfReturns(s: InvestmentSource, month: string): { expected: number; received: number; days: Date[]; entries: InvestmentSource['entries'] } {
   const days = returnsIn(s, month);
-  const entries = s.entries.filter((e) => e.part === 'return' && keyOf(e.date) === month);
+  const entries = s.entries.filter((e) => e.part === 'return' && !isSettled(e) && !e.elsewhere && keyOf(e.date) === month);
   return { expected: r2(days.reduce((t, d) => t + d.amount, 0)), received: r2(entries.reduce((t, e) => t + e.amount, 0)), days: days.map((d) => d.date), entries };
 }
 
@@ -324,7 +324,7 @@ export function shortAmount(n: number): string {
   return amount(n);
 }
 
-const PER: Record<string, [days: number, word: string]> = { Daily: [1, 'a day'], Weekly: [7, 'a week'], Monthly: [30, 'a month'], Quarterly: [91, 'every 3 months'], Yearly: [365, 'a year'] };
+const PER: Record<string, [days: number, word: string]> = { Daily: [1, 'a day'], Weekdays: [1, 'a weekday'], Weekly: [7, 'a week'], Monthly: [30, 'a month'], Quarterly: [91, 'every 3 months'], Yearly: [365, 'a year'] };
 
 /** Started, Comes in, Usually, All time. */
 export function incomeFacts(input: { receipts: IncomeReceipt[]; frequency: string; when: string | null }): { label: string; value: string }[] {

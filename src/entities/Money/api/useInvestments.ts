@@ -29,9 +29,12 @@ export function investmentSourceOf(d: FirestoreInvestment, txs: FirestoreTransac
     plan: d.plan ? { ...d.plan, value: d.plan.mode === 'fixed' ? show(d.plan.value) : d.plan.value, first: d.plan.first.toDate(), from: d.plan.from.toDate() } : null,
     missed: d.missed ?? [],
     closed: d.closed ? { way: d.closed.way, date: d.closed.date.toDate() } : null,
-    entries: txs
+    entries: [
+      ...(d.settled ?? []).map((x) => ({ id: `settled:${x.due}`, part: 'return' as const, amount: show(x.amount), date: new Date(`${x.due}T00:00`), walletId: '', note: d.name, due: x.due })),
+      ...txs
       .filter((t) => t.investmentPart && countsInFigures(t))
-      .map((t) => ({ id: t.id, part: t.investmentPart!, amount: inWallet(t.amount, t.accountId), date: t.date.toDate(), walletId: t.accountId, note: t.description ?? '', due: t.investmentDue ?? null })),
+      .map((t) => ({ id: t.id, part: t.investmentPart!, amount: inWallet(t.amount, t.accountId), date: t.date.toDate(), walletId: t.accountId, note: t.description ?? '', due: t.investmentDue ?? null, elsewhere: Boolean(t.bucketItem || t.incomeLineId) })),
+    ],
   };
 }
 

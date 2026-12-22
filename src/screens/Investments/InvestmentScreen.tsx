@@ -12,6 +12,7 @@ import {
   historyRows,
   investmentFacts,
   investmentView,
+  isSettled,
   markMissed,
   paybackLines,
   removeInvestmentEntry,
@@ -20,6 +21,7 @@ import {
   shortDay,
   startLine,
   unmarkMissed,
+  unsettleReturn,
   useDone,
   useInvestments,
   useWalletWriter,
@@ -28,7 +30,7 @@ import {
   type HistoryRow,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
-import { AddMoneyDialog, CloseInvestmentDialog, DeleteInvestmentDialog, InvestmentDialog, ReinvestDialog, ReturnDialog } from '@/src/features/Investments';
+import { AddMoneyDialog, CatchUpDialog, CloseInvestmentDialog, DeleteInvestmentDialog, InvestmentDialog, ReinvestDialog, ReturnDialog } from '@/src/features/Investments';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { DebtCard } from '@/src/widgets/DebtsOverview';
 import { DateTile, recordStyles as styles } from '@/src/widgets/MoneyRecord';
@@ -39,7 +41,7 @@ import { spring } from '@/src/shared/motion/tokens';
 import { AnchoredMenu, ConfirmDialog, IconButton, PressButton } from '@/src/shared/ui';
 import own from './Investments.module.css';
 
-type Form = 'edit' | 'return' | 'reinvest' | 'more' | 'close' | 'delete' | 'export' | null;
+type Form = 'edit' | 'return' | 'reinvest' | 'more' | 'close' | 'delete' | 'export' | 'late' | null;
 /** History shows this many before "See all". */
 const FEW = 4;
 
@@ -95,8 +97,12 @@ export function InvestmentScreen({ id }: { id: string }) {
   const returns = returnLines(v, walletName);
   const payback = paybackLines(v);
   const late = v.overdue.find((e) => !e.capital);
-  const moreLate = v.overdue.filter((e) => !e.capital).length - 1;
-  const coming = v.due.slice(0, more ? 12 : v.overdue.length + 2);
+  const lateOnes = v.overdue.filter((e) => !e.capital);
+  const moreLate = lateOnes.length - 1;
+  const lateTotal = lateOnes.reduce((s, e) => s + e.amount, 0);
+  // Many late days would push the next return off the page: the newest few show, and the box above sorts out the rest.
+  const ahead = v.due.filter((e) => !e.overdue);
+  const coming = [...v.overdue.slice(-3), ...ahead.slice(0, more ? 12 : 2)];
   const history = historyRows(v, walletName);
   const rows = all ? history : history.slice(0, FEW);
   const start = startLine(v, walletName);
@@ -167,18 +173,31 @@ export function InvestmentScreen({ id }: { id: string }) {
                   <AlertCircle size={20} aria-hidden />
                   <span className={styles.rowText}>
                     <span className={styles.strong}>
-                      <Amount value={late.amount} /> was due {shortDay(late.date)}
+                      {moreLate > 0 ? (
+                        <>
+                          <Amount value={lateTotal} /> is owed to you
+                        </>
+                      ) : (
+                        <>
+                          <Amount value={late.amount} /> was due {shortDay(late.date)}
+                        </>
+                      )}
                     </span>
                     <span className={styles.caption}>
-                      Record it, or{' '}
-                      <PressButton className={styles.inline} disabled={busy} onClick={() => miss(late)}>
-                        mark it as missed
-                      </PressButton>
-                      {moreLate > 0 && `. ${moreLate} more ${moreLate === 1 ? 'is' : 'are'} late`}
+                      {moreLate > 0 ? (
+                        `${lateOnes.length} returns are late, the first since ${shortDay(late.date)}`
+                      ) : (
+                        <>
+                          Record it, or{' '}
+                          <PressButton className={styles.inline} disabled={busy} onClick={() => miss(late)}>
+                            mark it as missed
+                          </PressButton>
+                        </>
+                      )}
                     </span>
                   </span>
-                  <PressButton className={styles.link} onClick={() => open('return', late)}>
-                    Record
+                  <PressButton className={styles.link} onClick={() => (moreLate > 0 ? open('late') : open('return', late))}>
+                    {moreLate > 0 ? 'Sort them out' : 'Record'}
                   </PressButton>
                 </div>
               )}
@@ -287,7 +306,7 @@ export function InvestmentScreen({ id }: { id: string }) {
                   </li>
                 ))}
               </ul>
-              {v.due.length > v.overdue.length + 2 && (
+              {ahead.length > 2 && (
                 <PressButton className={styles.link} onClick={() => setMore((m) => !m)}>
                   {more ? 'Show fewer' : 'See more'}
                 </PressButton>
@@ -353,6 +372,7 @@ export function InvestmentScreen({ id }: { id: string }) {
 
       {form === 'edit' && <InvestmentDialog onClose={close} now={now} wallets={wallets} investment={source} onDone={done} onDelete={() => setForm('delete')} />}
       {form === 'return' && <ReturnDialog onClose={close} now={now} investment={v} due={answering ?? undefined} wallets={wallets} onDone={done} />}
+      {form === 'late' && <CatchUpDialog onClose={close} investment={v} wallets={wallets} onDone={done} />}
       {form === 'reinvest' && landsIn && <ReinvestDialog onClose={close} now={now} investments={[v]} walletId={landsIn} wallets={wallets} onDone={done} />}
       {form === 'more' && <AddMoneyDialog onClose={close} now={now} investment={v} wallets={wallets} onDone={done} />}
       {form === 'close' && (
@@ -384,13 +404,13 @@ export function InvestmentScreen({ id }: { id: string }) {
           onClose={() => setTaking(null)}
           icon={Trash2}
           title={taking.entry ? (taking.entry.part === 'return' ? 'Take this return back?' : 'Take this entry back?') : 'Expect this return again?'}
-          lead={taking.entry ? `${amount(taking.entry.amount)} on ${shortDay(taking.date)}. Its entry in ${taking.wallet} is removed too, so the wallet goes back to what it was.` : `The return due ${shortDay(taking.date)} shows as overdue again until you record it.`}
+          lead={taking.entry ? `${amount(taking.entry.amount)} on ${shortDay(taking.date)}. ${isSettled(taking.entry) ? 'It shows as owed to you again. Your wallets do not change.' : `Its entry in ${taking.wallet} is removed too, so the wallet goes back to what it was.`}` : `The return due ${shortDay(taking.date)} shows as overdue again until you record it.`}
           cancelLabel="Keep it"
           confirmLabel={taking.entry ? 'Take it back' : 'Expect it'}
           busy={busy}
           error={error}
           onConfirm={async () => {
-            const { ok } = await run((uid, ctx) => (taking.entry ? removeInvestmentEntry(uid, taking.entry.id, ctx) : unmarkMissed(uid, id, taking.missed!)));
+            const { ok } = await run((uid, ctx) => (taking.entry && isSettled(taking.entry) ? unsettleReturn(uid, id, taking.entry.due!) : taking.entry ? removeInvestmentEntry(uid, taking.entry.id, ctx) : unmarkMissed(uid, id, taking.missed!)));
             if (!ok) return;
             setTaking(null);
             done(taking.entry ? `${taking.title} taken back` : 'It is expected again');

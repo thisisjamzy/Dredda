@@ -77,7 +77,7 @@ export function useIncomeReceipts(id: string, investments: InvestmentSource[]): 
     const newest = (list: IncomeReceipt[]) => list.sort((a, b) => b.date.getTime() - a.date.getTime());
     if (invested) {
       const source = investments.find((i) => investmentLineKey(i.id) === id);
-      return { loading: false, receipts: newest((source?.entries ?? []).filter((e) => e.part === 'return').map((e) => ({ id: e.id, date: e.date, amount: e.amount, walletId: e.walletId, name: e.note || source!.name }))) };
+      return { loading: false, receipts: newest((source?.entries ?? []).filter((e) => e.part === 'return' && e.amount > 0.004).map((e) => ({ id: e.id, date: e.date, amount: e.amount, walletId: e.walletId, name: e.note || source!.name }))) };
     }
     if (preview) return { loading: false, receipts: newest(SAMPLE_BUDGET_TXS.filter((t) => t.itemId === id && t.type === 'Income').map((t) => ({ id: t.id, date: t.date, amount: t.amount, walletId: t.walletId ?? '', name: t.name }))) };
     const currency = new Map(accounts.map((a) => [a.id, a.currency]));

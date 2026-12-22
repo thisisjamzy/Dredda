@@ -19,7 +19,7 @@ import { debtFundingKey } from '@/src/core/shared/budget/funding';
 import { investmentLineKey } from '@/src/core/shared/budget/otherIncome';
 import { loanName } from '../model/debts';
 import { changeFor, fitRepayments, forLine, storedShares, type PlanChange, type PlanItem } from '../model/incomePlanning';
-import { addInvestment, removeInvestment, type InvestmentDraft } from './investmentWrites';
+import { addInvestment, recordPastReturns, removeInvestment, type InvestmentDraft, type PastReturn } from './investmentWrites';
 
 type Undo = (uid: string) => Promise<void>;
 export type PlanScope = 'month' | 'future';
@@ -188,7 +188,16 @@ export async function stopIncome(uid: string, income: { id: string; bucketId: st
 export async function turnIntoInvestment(
   uid: string,
   income: { id: string; bucketId: string | null; amount: number },
-  input: { draft: InvestmentDraft; countPast: boolean; from: string; plan: PlanItem[] },
+  input: {
+    draft: InvestmentDraft;
+    countPast: boolean;
+    /** The expected day each past payment answers (model/pastReturns.ts); one with none is an extra. */
+    answers?: Map<string, string>;
+    /** Past returns that came in and were never recorded, for a wallet. */
+    add?: PastReturn[];
+    from: string;
+    plan: PlanItem[];
+  },
   ctx: CurrencyContext,
 ): Promise<{ id: string; undo: Undo }> {
   const db = getFirebaseFirestore();
@@ -196,14 +205,15 @@ export async function turnIntoInvestment(
   const key = investmentLineKey(id);
 
   const past = input.countPast ? (await getDocs(query(transactionsRef(uid), where(income.bucketId ? 'bucketItem.itemId' : 'incomeLineId', '==', income.id)))).docs.filter((d) => d.data().type === 'Income' && !d.data().linkedInvestmentId) : [];
-  const mark = async (fields: Record<string, unknown>) => {
+  const mark = async (fields: (id: string) => Record<string, unknown>) => {
     for (let i = 0; i < past.length; i += 400) {
       const batch = writeBatch(db);
-      for (const d of past.slice(i, i + 400)) batch.update(transactionRef(uid, d.id), fields);
+      for (const d of past.slice(i, i + 400)) batch.update(transactionRef(uid, d.id), fields(d.id));
       await batch.commit();
     }
   };
-  await mark({ linkedInvestmentId: id, investmentPart: 'return', investmentDue: null, updatedAt: serverTimestamp() });
+  await mark((t) => ({ linkedInvestmentId: id, investmentPart: 'return', investmentDue: input.answers?.get(t) ?? null, updatedAt: serverTimestamp() }));
+  const added = await recordPastReturns(uid, { id, name: input.draft.name.trim() }, input.add ?? [], ctx);
 
   const moved = input.plan.map((item) => ({ item, entries: storedShares(item.funding.map((f) => (f.lineId === income.id ? { ...f, lineId: key } : f)), item.planned) }));
   await linkItems(uid, input.from, asPicks(moved), 'future');
@@ -213,7 +223,8 @@ export async function turnIntoInvestment(
     undo: async (u) => {
       await restart(u);
       await linkItems(u, input.from, asPicks(input.plan.map((item) => ({ item, entries: storedShares(item.funding, item.planned) }))), 'future');
-      await mark({ linkedInvestmentId: null, investmentPart: null, investmentDue: null, updatedAt: serverTimestamp() });
+      await added(u);
+      await mark(() => ({ linkedInvestmentId: null, investmentPart: null, investmentDue: null, updatedAt: serverTimestamp() }));
       const made = await getDocs(query(transactionsRef(u), where('linkedInvestmentId', '==', id)));
       for (const d of made.docs) if (d.data().investmentPart === 'put_in') await deleteTransactionWithAggregation(u, d.id, ctx);
       await removeInvestment(u, id);

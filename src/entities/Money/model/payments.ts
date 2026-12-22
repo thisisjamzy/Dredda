@@ -337,8 +337,8 @@ export function returnsOf(sources: InvestmentSource[], month: string, now: Date)
   const out: MonthReturn[] = [];
   for (const s of sources) {
     for (const e of s.entries) {
-      if (e.part !== 'return' || monthKeyOf(e.date) !== month) continue;
-      out.push({ key: `got-${e.id}`, investmentId: s.id, name: s.name, date: e.date, amount: e.amount, walletId: e.walletId, paid: true, overdue: false, capital: false });
+      if (e.part !== 'return' || e.amount <= 0.004 || monthKeyOf(e.date) !== month) continue;
+      out.push({ key: `got-${e.id}`, investmentId: s.id, name: s.name, date: e.date, amount: e.amount, walletId: e.walletId || null, paid: true, overdue: false, capital: false });
     }
     if (s.closed) continue;
     for (const r of investmentView(s, now).due) {

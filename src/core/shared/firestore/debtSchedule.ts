@@ -289,7 +289,7 @@ export async function syncScheduledLines(uid: string, debtId: string): Promise<v
 async function recordScheduledLineWrite(
   uid: string,
   line: { bucketId: string; itemId: string; month: string },
-  payment: { amount: number; accountId: string | null; date: Date; notes?: string },
+  payment: { amount: number; accountId: string | null; date: Date; notes?: string; /** False for part of it: the repayment stays planned until the rest is paid. */ settles?: boolean },
   ctx: CurrencyContext
 ): Promise<{ repaymentId: string; transactionId: string | null }> {
   const item = (await getDoc(bucketLineItemRef(uid, line.bucketId, line.itemId))).data();
@@ -304,11 +304,11 @@ async function recordScheduledLineWrite(
       amount: payment.amount,
       date: payment.date,
       notes: payment.notes ?? item.description ?? '',
-      method: 'planned',
+      method: payment.settles === false ? 'manual' : 'planned',
       accountId: payment.accountId,
       categoryId: REPAYMENTS_CATEGORY_ID,
       bucketItem: line,
-      scheduledId: item.scheduledRepaymentId ?? null,
+      scheduledId: payment.settles === false ? null : (item.scheduledRepaymentId ?? null),
     },
     ctx
   );

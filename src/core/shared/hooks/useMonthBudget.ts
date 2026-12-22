@@ -207,7 +207,8 @@ export function monthReturns(month: string, investments: FirestoreInvestment[], 
           opening: show(i.opening?.putIn ?? 0),
           putIns: invested.filter((t) => t.linkedInvestmentId === i.id && countsInFigures(t) && (t.investmentPart === 'put_in' || t.investmentPart === 'reinvested')).map((t) => ({ date: t.date.toDate(), amount: inWallet(t.amount, t.accountId) })),
           until: ends,
-          missed: i.missed ?? [],
+          // Also left out: days settled without an entry, and days whose entry an income of its own already counts.
+          missed: [...(i.missed ?? []), ...(i.settled ?? []).map((x) => x.due), ...invested.flatMap((t) => (t.linkedInvestmentId === i.id && t.investmentDue && (t.bucketItem || t.incomeLineId) ? [t.investmentDue] : []))],
         }),
       };
     });

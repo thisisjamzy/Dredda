@@ -50,7 +50,7 @@ export interface MonthReturns {
   days: ReturnDay[];
 }
 
-const CADENCE: Record<ReturnEvery, string> = { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' };
+const CADENCE: Record<ReturnEvery, string> = { day: 'Daily', weekday: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 const line = (id: string, name: string, month: string, amount: number, extra: Partial<IncomeLineView>): IncomeLineView => ({

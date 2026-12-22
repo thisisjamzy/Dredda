@@ -24,9 +24,12 @@ import {
   type BudgetCardView,
   type BudgetData,
   incomeHref,
+  possiblePayments,
+  suggestLinks,
 } from '@/src/entities/Money';
 import { BasketItemDialog } from '@/src/features/BasketItem';
 import { ChangeMonthDialog, CloseBasketDialog, CoverDialog, MoveLeftDialog, useDone, WhyDialog } from '@/src/features/BudgetPlan';
+import { LinkHint, LinkPaymentsDialog, useLinkPayments } from '@/src/features/LinkPayments';
 import { dayMonthYear } from '@/src/shared/lib/dates';
 import { AnchoredMenu, Button, ButtonLink, IconButton, PressButton } from '@/src/shared/ui';
 import { BudgetCard, MonthPicker } from '@/src/widgets/BudgetMonth';
@@ -74,6 +77,9 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
   const { done, toast } = useDone();
   const [menu, setMenu] = useState(false);
   const [form, setForm] = useState<Form>(null);
+  const [finding, setFinding] = useState(false);
+  const { link, busy: linking } = useLinkPayments(done);
+  const match = useMemo(() => suggestLinks(budget, data.entries.transactions, { itemId: source.id })[0] ?? null, [budget, data.entries, source.id]);
   const type = item?.type ?? ((basket.type ?? 'Expense') as ItemMonth['type']);
   const flow = FLOW[type];
   const skipped = !item && (source.excludedMonths ?? []).includes(month);
@@ -171,6 +177,7 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
       <div className={styles.columns}>
         <div className={styles.side}>
           <BudgetCard card={card} picker={<MonthPicker month={month} choices={plainChoices(monthChoices(now, data.txs), now)} onChoose={(m) => router.replace(href(m), { scroll: false })} />} />
+          {type === 'Expense' && item && month <= current && !item.closed && (match || item.actual < item.planned - 0.5) && <LinkHint match={match} busy={linking} onLink={(m) => void link([m])} onFind={() => setFinding(true)} />}
           {view?.state === 'over' && (view.toCover > 0.5 || !view.note) && (
             <div className={styles.actions}>
               {view.toCover > 0.5 && (
@@ -318,6 +325,16 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
         </div>
       </div>
 
+      {finding && item && (
+        <LinkPaymentsDialog
+          onClose={() => setFinding(false)}
+          title="Link a payment"
+          lead={`Which payment was for ${source.name}? ${amount(item.planned)} is planned.`}
+          matches={possiblePayments(budget, data.entries.transactions, source.id)}
+          walletName={walletName}
+          onDone={done}
+        />
+      )}
       {form === 'cover' && ref && <CoverDialog onClose={() => setForm(null)} item={ref} sources={coverSources(budget, totals.leftToPlan, basket.id)} onDone={done} />}
       {form === 'why' && ref && <WhyDialog onClose={() => setForm(null)} item={ref} saved={view?.note ?? null} onDone={done} />}
       {form === 'left' && ref && item && <MoveLeftDialog onClose={() => setForm(null)} item={ref} targets={leftTargets(item, budget, data.baskets, walletName)} onDone={done} />}

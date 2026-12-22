@@ -25,8 +25,10 @@ import {
   paybackLines,
   plannedSpends,
   plannedUses,
+  possiblePayments,
   shortDay,
   stopIncome,
+  suggestLinks,
   useDone,
   useIncome,
   useIncomeReceipts,
@@ -34,10 +36,12 @@ import {
   Words,
   type BudgetCard as Card,
   type IncomeData,
+  type PlannedSpend,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { BasketItemDialog } from '@/src/features/BasketItem';
 import { InvestDialog, PlanIncomeDialog, type Forecast } from '@/src/features/IncomePlan';
+import { LinkHint, LinkPaymentsDialog, useLinkPayments } from '@/src/features/LinkPayments';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { BudgetCard, MonthPicker } from '@/src/widgets/BudgetMonth';
 import { IncomeBars, IncomeRing, MoneyIn, Spending } from '@/src/widgets/IncomeOverview';
@@ -79,8 +83,11 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const { receipts } = useIncomeReceipts(lineId, data.investments);
   const [form, setForm] = useState<Form>(params.get('plan') === '1' ? 'plan' : null);
   const [menu, setMenu] = useState(false);
-  const [everything, setEverything] = useState(false);
+  const [finding, setFinding] = useState<PlannedSpend | 'all' | null>(null);
   const { done, toast } = useDone();
+  const { link, busy: linking } = useLinkPayments(done);
+  // Payments already recorded that look like the ones this income is waiting to pay.
+  const matches = useMemo(() => suggestLinks(budget, entries.transactions, { lineId }), [budget, entries, lineId]);
   const { run, busy } = useWalletWriter();
   const preview = usePreview();
   const { user } = useFirebaseUser();
@@ -103,7 +110,7 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const days = own?.dueDates.length ? own.dueDates : (data.dates.get(lineId) ?? (own?.due ? [own.due] : []));
   const frequency = investment?.plan ? RETURN_EVERY[investment.plan.every] : (own?.frequency ?? 'Monthly');
   const regular = !loan && frequency !== 'Once';
-  const on = investment?.plan ? onDays(investment.plan) : days[0] && (frequency === 'Weekly' || frequency === 'Monthly') ? onDays({ every: frequency === 'Weekly' ? 'week' : 'month', first: days[0] }) : null;
+  const on = frequency === 'Daily' || frequency === 'Weekdays' ? null : investment?.plan ? onDays(investment.plan) : days[0] && (frequency === 'Weekly' || frequency === 'Monthly') ? onDays({ every: frequency === 'Weekly' ? 'week' : 'month', first: days[0] }) : null;
   const when = on ? on.charAt(0).toLowerCase() + on.slice(1) : null;
   const expected = view?.expected ?? 0;
   const received = view?.received ?? 0;
@@ -292,23 +299,17 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
           </div>
         </div>
         <div className={styles.main}>
-          {everything ? (
-            <MoneyIn receipts={receipts} walletName={walletName} onBack={() => setEverything(false)} />
-          ) : (
-            <>
               {!loan && receipts.length > 0 && (
                 <section aria-labelledby="by-month">
                   <div className={styles.listHead}>
                     <h2 id="by-month" className={styles.h2}>
                       Month by month
                     </h2>
-                    <PressButton className={styles.link} onClick={() => setEverything(true)}>
-                      {receipts.length === 1 ? 'See the payment' : `All ${receipts.length} payments`}
-                    </PressButton>
                   </div>
                   <IncomeBars bars={bars} />
                 </section>
               )}
+              <MoneyIn receipts={receipts} now={now} walletName={walletName} />
               {view && (
                 <Spending
                   uses={uses}
@@ -318,6 +319,24 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
                   spentOffPlan={view.spentOffPlan}
                   query={query}
                   onChangePlan={canPlan ? () => openForm('plan') : null}
+                  notice={
+                    matches.length > 1 && (
+                      <div className={styles.note}>
+                        <Info size={18} aria-hidden />
+                        <div>
+                          <p>{matches.length} payments you recorded look like ones planned here, and do not count for it yet.</p>
+                          <PressButton className={styles.link} onClick={() => setFinding('all')}>
+                            Check them
+                          </PressButton>
+                        </div>
+                      </div>
+                    )
+                  }
+                  hint={(u) => {
+                    const match = matches.find((m) => m.itemId === u.itemId) ?? null;
+                    if (!match && (u.spent > 0 || month > current)) return null;
+                    return <LinkHint match={match} busy={linking} onLink={(m) => void link([m])} onFind={() => setFinding(u)} />;
+                  }}
                   emptyPlan={
                     <>
                       <p className={styles.strong}>Nothing is planned from it yet</p>
@@ -332,12 +351,21 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
                 />
               )}
               {!view && <p className={styles.muted}>Choose another month on the card to see what it paid for.</p>}
-            </>
-          )}
         </div>
       </div>
 
       {form === 'plan' && view && <PlanIncomeDialog onClose={close} month={month} line={{ id: lineId, name, sub: `${name}, ${amountWord}`, repeats: regular }} onDone={done} />}
+      {finding && (
+        <LinkPaymentsDialog
+          onClose={() => setFinding(null)}
+          title={finding === 'all' ? 'Payments to check' : 'Link a payment'}
+          lead={finding === 'all' ? 'Tick the ones that are right. Nothing is linked until you do.' : `Which payment was for ${finding.name}? ${amount(finding.planned)} is planned.`}
+          matches={finding === 'all' ? matches : possiblePayments(budget, entries.transactions, finding.itemId)}
+          showItem={finding === 'all'}
+          walletName={walletName}
+          onDone={done}
+        />
+      )}
       {form === 'edit' && saved && bucket && (
         <BasketItemDialog
           open
@@ -391,8 +419,8 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   );
 }
 
-const RETURN_EVERY = { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' } as const;
-const EVERY_WORDS: Record<string, string> = { Once: 'One time', Daily: 'Every day', Weekly: 'Every week', Monthly: 'Every month', Quarterly: 'Every 3 months', Yearly: 'Every year' };
+const RETURN_EVERY = { day: 'Daily', weekday: 'Weekdays', week: 'Weekly', month: 'Monthly', year: 'Yearly' } as const;
+const EVERY_WORDS: Record<string, string> = { Once: 'One time', Daily: 'Every day', Weekdays: 'Every weekday, Monday to Friday', Weekly: 'Every week', Monthly: 'Every month', Quarterly: 'Every 3 months', Yearly: 'Every year' };
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** The first day after today it is due again. */

@@ -20,12 +20,16 @@ type Props = {
   spentOffPlan: number;
   query: string;
   onChangePlan: (() => void) | null;
+  /** Under an item's row: a payment that looks like it, or a way to find one. */
+  hint?: (use: PlannedSpend) => ReactNode;
+  /** Over the planned list: payments to check. */
+  notice?: ReactNode;
   emptyPlan: ReactNode;
 };
 
 /** Planned against spent, item by item, beside everything else paid from the
  *  income. Side by side from a tablet up; a phone picks one from the drop-down. */
-export function Spending({ uses, others, planned, spentOnPlan, spentOffPlan, query, onChangePlan, emptyPlan }: Props) {
+export function Spending({ uses, others, planned, spentOnPlan, spentOffPlan, query, onChangePlan, hint, notice, emptyPlan }: Props) {
   const [part, setPart] = useState<Part>('planned');
   const change = onChangePlan && uses.length > 0 && (
     <PressButton className={styles.link} onClick={onChangePlan}>
@@ -59,6 +63,7 @@ export function Spending({ uses, others, planned, spentOnPlan, spentOffPlan, que
           <div className={styles.emptyPart}>{emptyPlan}</div>
         ) : (
           <>
+            {notice}
             <div className={`${styles.spendRow} ${styles.spendHeads}`} aria-hidden>
               <span>Item</span>
               <span>Planned</span>
@@ -81,6 +86,7 @@ export function Spending({ uses, others, planned, spentOnPlan, spentOffPlan, que
                       <span className={u.differs ? styles.differs : styles.muted}>{u.word}</span>
                     </span>
                   </Link>
+                  {hint?.(u)}
                 </li>
               ))}
             </ul>

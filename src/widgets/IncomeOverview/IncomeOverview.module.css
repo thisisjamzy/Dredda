@@ -327,6 +327,10 @@ li + li > .offRow {
   text-decoration: none;
 }
 
+.receiptRow + .receiptRow {
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+}
+
 .receipt > .sourceText {
   flex: 1;
 }

@@ -68,7 +68,13 @@ export interface InvestmentDraft {
   /** It was running before it was added: no wallet moves, and this much had already come back. */
   already: { returned: number } | null;
   plan: InvestmentPlan | null;
+  /** Past days said to be missed, and the ones settled without an entry. New investments only. */
+  missed?: string[];
+  settled?: SettledReturn[];
 }
+
+/** A past return already in the wallets' balances, or (0) covered by a bigger one. */
+export type SettledReturn = { due: string; amount: number };
 
 const stamp = (d: Date | null) => (d ? Timestamp.fromDate(d) : null);
 const storedPlan = (p: InvestmentPlan | null): FirestoreInvestmentPlan | null => p && { mode: p.mode, value: p.value, every: p.every, first: Timestamp.fromDate(p.first), from: Timestamp.fromDate(p.from), walletId: p.walletId };
@@ -90,7 +96,7 @@ async function addInvestmentWrite(uid: string, d: InvestmentDraft, ctx: Currency
   const id = crypto.randomUUID();
   if (!d.already && !d.walletId) throw new Error('Choose the wallet it is paid from.');
   const money = d.already ? null : await entryOf(uid, { id, name: d.name.trim() }, 'put_in', { amount: d.amount, date: d.startDate, walletId: d.walletId!, note: '' });
-  await withEntry(uid, money, ctx, (tx) => tx.set(investmentRef(uid, id), { ...fieldsOf(d), currency: ctx.base, missed: [], closed: null, createdAt: serverTimestamp() as Timestamp }));
+  await withEntry(uid, money, ctx, (tx) => tx.set(investmentRef(uid, id), { ...fieldsOf(d), currency: ctx.base, missed: d.missed ?? [], settled: d.settled ?? [], closed: null, createdAt: serverTimestamp() as Timestamp }));
   return id;
 }
 export const addInvestment = guardWrite('addInvestment', addInvestmentWrite);
@@ -124,6 +130,59 @@ export async function recordReturn(uid: string, investment: { id: string; name: 
   const money = await entryOf(uid, investment, 'return', m);
   await createTransactionWithAggregation(money, ctx);
   return takeBack(money.id, ctx);
+}
+
+export interface PastReturn {
+  due: string;
+  amount: number;
+  date: Date;
+  walletId: string;
+}
+
+/** Past returns that came in and were never recorded, each as its own entry on its own day. */
+export async function recordPastReturns(uid: string, investment: { id: string; name: string }, list: PastReturn[], ctx: CurrencyContext): Promise<Undo> {
+  const made: string[] = [];
+  const undo: Undo = async (u) => {
+    for (const id of [...made].reverse()) await deleteTransactionWithAggregation(u, id, ctx);
+  };
+  try {
+    for (let i = 0; i < list.length; i += 40) {
+      const entries: CreateTransactionInput[] = [];
+      for (const r of list.slice(i, i + 40)) entries.push(await entryOf(uid, investment, 'return', { ...r, note: '' }));
+      await runRefTransaction(getFirebaseFirestore(), async (tx) => {
+        const ids = [...new Set(entries.map((e) => e.accountId))];
+        const wallets = new Map(await Promise.all(ids.map(async (id) => [id, (await tx.get(accountRef(uid, id))).data()] as const)));
+        for (const e of entries) writeTransactionContribution(tx, uid, e, wallets.get(e.accountId), ctx);
+      });
+      made.push(...entries.map((e) => e.id));
+    }
+  } catch (caught) {
+    await undo(uid);
+    throw caught;
+  }
+  return undo;
+}
+
+/** Sorts out an investment's late returns in one go: the ones that came in, and the ones that never will. */
+export async function catchUpReturns(uid: string, investment: { id: string; name: string }, past: { add: PastReturn[]; settled: SettledReturn[]; missed: string[] }, ctx: CurrencyContext): Promise<Undo> {
+  const undo = await recordPastReturns(uid, investment, past.add, ctx);
+  const change = (u: string, way: typeof arrayUnion) =>
+    updateDoc(investmentRef(u, investment.id), {
+      ...(past.missed.length ? { missed: way(...past.missed) } : {}),
+      ...(past.settled.length ? { settled: way(...past.settled) } : {}),
+      updatedAt: serverTimestamp(),
+    });
+  await change(uid, arrayUnion);
+  return async (u) => {
+    await change(u, arrayRemove);
+    await undo(u);
+  };
+}
+
+/** A past return settled without an entry is expected again. */
+export async function unsettleReturn(uid: string, id: string, due: string): Promise<void> {
+  const settled = (await getDoc(investmentRef(uid, id))).data()?.settled ?? [];
+  await updateDoc(investmentRef(uid, id), { settled: settled.filter((s) => s.due !== due), updatedAt: serverTimestamp() });
 }
 
 /** More money in: fresh from a wallet, or its own returns going back in. */

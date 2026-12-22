@@ -405,6 +405,8 @@ export interface UpdateTransactionInput {
   // Paid from income (brief "income links"): changed only when fundingSource is given.
   fundingLineId?: string | null;
   fundingSource?: 'item' | 'suggested' | 'user' | null;
+  // True takes both fields away, so the payment is paid from whatever its item is planned from.
+  followsPlan?: boolean;
   // The time it happened (viewmodels/transactionTime.ts withTransactionTime).
   // Left out on create: the save time on its date. Left out on update: the
   // stored clock time, moved to the new date if the date changed.
@@ -499,6 +501,7 @@ export async function updateTransactionWithAggregation(
       ...(input.bucketItem !== undefined ? { bucketItem: storedLink(input.bucketItem) } : {}),
       ...(input.emergency !== undefined ? { emergency: input.emergency ? true : deleteField() } : {}),
       ...(input.fundingSource !== undefined ? { fundingLineId: input.fundingLineId ?? null, fundingSource: input.fundingSource } : {}),
+      ...(input.followsPlan ? { fundingLineId: deleteField(), fundingSource: deleteField() } : {}),
       ...unaccountedFlag,
       updatedAt: dateTimestamp,
     });
@@ -2455,6 +2458,8 @@ export async function assignTransactionToItem(
       amount: transaction.amount,
       direction: transaction.direction,
       bucketItem: link,
+      // "Not from an income" was said of spending with no plan; the item has one.
+      ...(link && transaction.fundingLineId === null ? { followsPlan: true } : {}),
     },
     ctx
   );
