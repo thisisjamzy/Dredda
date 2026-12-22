@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ItemMonth } from '../src/core/shared/budget/monthBudget';
 import type { LedgerTx } from '../src/core/viewmodels/plans/ledgerInputs';
+import { incomeLedger } from '../src/core/viewmodels/plans/incomeLedger';
+import { planFigures } from '../src/entities/Money/model/incomeHub';
 import { plannedRepaymentFor, possiblePayments, suggestLinks } from '../src/entities/Money/model/paymentLinks';
 
 const day = (m: number, d: number) => new Date(2026, m - 1, d);
@@ -12,13 +14,42 @@ const ids = (list: { id: string; itemId: string }[]) => list.map((m) => [m.id, m
 
 const van = item('debt_d1_s1', 'Van loan, 21 Dec', 120000, { bucketId: 'debt-repayments', funding: [{ lineId: 'debt:big', amount: 120000 }] });
 
-test('a payment on its item but marked as not from an income is offered, even when the item is fully paid', () => {
-  const paid = { ...van, actual: 120000 };
-  const t = tx('t', 'Repayment: Van loan', 120000, { bucketItem: { itemId: van.itemId }, fundingLineId: null, fundingSource: 'user', linkedDebtId: 'd1' });
-  assert.deepEqual(ids(suggestLinks({ items: [paid] }, [t], { lineId: 'debt:big' })), [['t', van.itemId]]);
-  assert.deepEqual(suggestLinks({ items: [paid] }, [t], { lineId: 'pay' }), []);
-  // One that already follows the plan is left alone.
-  assert.deepEqual(suggestLinks({ items: [paid] }, [{ ...t, fundingLineId: undefined }]), []);
+test('a payment on its item but marked as not from an income is offered for a regular income, and never for a loan', () => {
+  const rent = item('rent', 'Rent', 120000, { actual: 120000 });
+  const t = (i: ItemMonth) => tx('t', 'Paid', 120000, { bucketItem: { itemId: i.itemId }, fundingLineId: null, fundingSource: 'user' });
+  assert.deepEqual(ids(suggestLinks({ items: [rent] }, [t(rent)], { lineId: 'pay' })), [['t', 'rent']]);
+  // The loan's part counts by itself; one that follows the plan, or was marked in Dredda, is left alone.
+  assert.deepEqual(suggestLinks({ items: [van] }, [t(van)]), []);
+  assert.deepEqual(suggestLinks({ items: [rent] }, [{ ...t(rent), fundingLineId: undefined }]), []);
+  assert.deepEqual(suggestLinks({ items: [rent] }, [{ ...t(rent), fundingSource: null }]), []);
+});
+
+const ledger = (funding: { lineId: string; amount: number }[], planned: number, paid: number, fundingSource: 'user' | null) =>
+  incomeLedger(
+    '2026-12',
+    ['debt:big', 'pay'].map((lineId) => ({ lineId, name: lineId, expected: 900000, expectedDate: null, expectedWallet: null })),
+    [{ itemId: 'v', bucketId: 'home', name: 'Van', planned, funding, due: null }],
+    [{ id: 't', date: day(12, 20), amount: paid, kind: 'spend', accountId: 'bank', itemId: 'v', fundingLineId: null, fundingSource }],
+    [],
+    { today: day(12, 22) },
+  );
+const spentOf = (l: ReturnType<typeof ledger>, id: string) => l.lines.find((x) => x.lineId === id)!.plannedUses.reduce((s, u) => s + u.spent, 0);
+
+test('a loan gets its part of what its items were paid, as on Dreda; a regular income and a choice made in Dredda do not', () => {
+  const whole = ledger([{ lineId: 'debt:big', amount: 100000 }], 100000, 104000, 'user');
+  assert.deepEqual([spentOf(whole, 'debt:big'), whole.notFromIncome.length], [104000, 0]);
+  const half = ledger([{ lineId: 'debt:big', amount: 40000 }, { lineId: 'pay', amount: 60000 }], 100000, 50000, 'user');
+  assert.deepEqual([spentOf(half, 'debt:big'), spentOf(half, 'pay'), half.notFromIncome[0].amount], [20000, 0, 30000]);
+  assert.equal(spentOf(ledger([{ lineId: 'pay', amount: 100000 }], 100000, 100000, 'user'), 'pay'), 0);
+  assert.equal(spentOf(ledger([{ lineId: 'debt:big', amount: 100000 }], 100000, 100000, null), 'debt:big'), 0);
+});
+
+test('planned and spent: the whole plan and each basket, over on one never covering another', () => {
+  const u = (bucketId: string, planned: number, spent: number) => ({ bucketId, basket: bucketId.toUpperCase(), planned, spent });
+  assert.deepEqual(planFigures([u('a', 100, 104), u('b', 50, 0), u('a', 50, 30)]), {
+    planned: 200, spent: 134, percent: 67, left: 70, over: 4, overCount: 1,
+    baskets: [{ id: 'a', name: 'A', planned: 150, spent: 134 }, { id: 'b', name: 'B', planned: 50, spent: 0 }],
+  });
 });
 
 test('a repayment in no item goes to its own debt only, whatever the amount', () => {

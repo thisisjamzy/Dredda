@@ -155,7 +155,7 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
       {linking && doc && (
         <PaymentLinkDialog
           onClose={() => setLinking(false)}
-          payment={{ id: row.id, name: row.title, date: row.date, amount: Math.abs(row.amount), item: doc.bucketItem ?? null, incomeId: doc.fundingLineId }}
+          payment={{ id: row.id, name: row.title, date: row.date, amount: Math.abs(row.amount), item: doc.bucketItem ?? null, incomeId: doc.fundingLineId, said: !doc.fundingSource }}
           onDone={done}
         />
       )}

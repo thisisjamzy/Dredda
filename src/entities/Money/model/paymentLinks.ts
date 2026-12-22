@@ -5,6 +5,7 @@
 // is linked by this file: the page offers, the person confirms.
 // Pure; tested in test/moneyPaymentLinks.test.ts.
 
+import { isDebtKey } from '@/src/core/shared/budget/funding';
 import type { ItemMonth, MonthBudget } from '@/src/core/shared/budget/monthBudget';
 import type { LedgerTx } from '@/src/core/viewmodels/plans/ledgerInputs';
 
@@ -58,7 +59,9 @@ const isRepaymentOf = (item: ItemMonth, debtId: string) => item.bucketId === REP
 /** How much a payment looks like the one an item waits for; null when it cannot be. */
 function look(item: ItemMonth, t: LedgerTx): { score: number; why: string } | null {
   if (t.type === 'Income' || t.direction !== 'Outflow') return null;
-  if (t.bucketItem) return t.bucketItem.itemId === item.itemId && t.fundingLineId === null && item.funding.length > 0 ? { score: 20, why: 'Paid for it, but marked as not from an income' } : null;
+  // A loan's part counts already, and one Dredda marked itself (no source) was a choice.
+  const missed = t.fundingLineId === null && Boolean(t.fundingSource) && item.funding.some((f) => !isDebtKey(f.lineId));
+  if (t.bucketItem) return t.bucketItem.itemId === item.itemId && missed ? { score: 20, why: 'Paid for it, but marked as not from an income' } : null;
   if (t.linkedDebtId) return isRepaymentOf(item, t.linkedDebtId) ? { score: 10, why: 'A repayment of the same debt' } : { score: 0, why: '' };
   const name = alike(item.name, t.description ?? '');
   const amount = near(t.amount, item.planned) || near(t.amount, item.planned - item.actual);

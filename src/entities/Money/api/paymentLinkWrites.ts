@@ -82,7 +82,9 @@ async function followSchedule(uid: string, payment: FirestoreTransaction, from: 
 export async function linkPayment(uid: string, id: string, to: PaymentTarget): Promise<Undo> {
   const next: Fields = {
     bucketItem: to.item ? { bucketId: to.item.bucketId, itemId: to.item.itemId } : null,
-    ...(to.income === 'plan' ? {} : { fundingLineId: to.income, fundingSource: 'user' as const }),
+    // "Not from an income" on an item has no source: Dreda's own null always has one, and
+    // on an item planned from a loan it says nothing (incomeLedger.ts).
+    ...(to.income === 'plan' ? {} : { fundingLineId: to.income, fundingSource: to.income === null && to.item ? null : ('user' as const) }),
   };
   const { before, payment } = await setFields(uid, id, next);
   const schedule = await followSchedule(uid, payment, before.bucketItem ?? null, to.item);

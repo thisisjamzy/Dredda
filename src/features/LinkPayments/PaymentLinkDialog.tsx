@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { isDebtKey } from '@/src/core/shared/budget/funding';
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { Actions, amount, formStyles, linkPayment, monthWord, Note, shortDay, useBudget, useWalletWriter, type Done } from '@/src/entities/Money';
 import { Dialog, Select } from '@/src/shared/ui';
@@ -13,6 +14,8 @@ export interface LinkedPayment {
   item: { bucketId: string; itemId: string } | null;
   /** Undefined: whatever its item is planned from. Null: not from an income. */
   incomeId: string | null | undefined;
+  /** The mark has no source: somebody said "not from an income" here. */
+  said: boolean;
 }
 
 const NONE = 'none';
@@ -23,11 +26,13 @@ export function PaymentLinkDialog({ onClose, payment: p, onDone }: { onClose: ()
   const month = monthKeyOf(p.date);
   const { budget, loading } = useBudget(month);
   const [itemId, setItemId] = useState(p.item?.itemId ?? NONE);
-  const [income, setIncome] = useState<string>(p.incomeId ?? (p.incomeId === undefined && p.item ? PLAN : NONE));
+  const [chosen, setIncome] = useState<string | null>(null);
   const { run, busy, error } = useWalletWriter();
   const items = useMemo(() => budget.items.filter((i) => i.type === 'Expense' && (!i.archived || i.itemId === p.item?.itemId)).sort((a, b) => a.name.localeCompare(b.name)), [budget, p.item]);
   const lines = useMemo(() => budget.items.filter((i) => i.type === 'Income'), [budget]);
   const item = items.find((i) => i.itemId === itemId) ?? null;
+  const follows = p.item && (p.incomeId === undefined || (!p.said && item?.funding.some((f) => isDebtKey(f.lineId))));
+  const income = chosen ?? p.incomeId ?? (follows ? PLAN : NONE);
   const from = (item?.funding ?? []).map((f) => budget.items.find((i) => i.itemId === f.lineId)?.name).filter(Boolean).join(' and ');
   const gone = p.item && itemId === p.item.itemId && !item;
 

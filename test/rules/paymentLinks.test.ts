@@ -123,12 +123,7 @@ test('an old repayment that missed its plan is offered, linked, and taken back e
   const made = await recordRepayment(UID, debt, { amount: 120000, date: DEC(20), notes: '', method: 'manual', accountId: wallet, categoryId: null }, ctx);
   const id = made.transactionId!;
   const start = await balance();
-  // Two shapes: in no item at all, and on its item but saved as "not from an income" (what Dreda did).
-  for (const shape of ['no item', 'not from an income'] as const) {
-    if (shape === 'not from an income') {
-      await updateDoc(transactionRef(UID, id), { bucketItem: { bucketId: 'debt-repayments', itemId }, fundingLineId: null, fundingSource: 'user' });
-      await updateDoc(bucketLineItemRef(UID, 'debt-repayments', itemId), { payments: [{ id, kind: 'expense', amount: 120000, date: Timestamp.fromDate(DEC(20)) }], actualAmount: 120000 });
-    }
+  for (const shape of ['no item'] as const) {
     const before = [await getDoc(transactionRef(UID, id)), await getDoc(debtRef(UID, van))].map((d) => d.data());
     const old = await pageOf(line);
     assert.equal(old.v.uses[0].spent, 0, shape);
@@ -145,6 +140,23 @@ test('an old repayment that missed its plan is offered, linked, and taken back e
     assert.deepEqual(after, before, shape);
     assert.equal((await pageOf(line)).v.uses[0].spent, 0, shape);
   }
+});
+
+test('what Dreda saved on a loan\'s item as "not from an income" counts for the loan with nothing linked', async () => {
+  const { van, line, itemId } = await vanLoan();
+  const debt = { ...(await getDoc(debtRef(UID, van))).data()!, id: van };
+  const made = await recordRepayment(UID, debt, { amount: 120000, date: DEC(20), notes: '', method: 'manual', accountId: wallet, categoryId: null }, ctx);
+  const id = made.transactionId!;
+  await updateDoc(transactionRef(UID, id), { bucketItem: { bucketId: 'debt-repayments', itemId }, fundingLineId: null, fundingSource: 'user' });
+  await updateDoc(bucketLineItemRef(UID, 'debt-repayments', itemId), { payments: [{ id, kind: 'expense', amount: 120000, date: Timestamp.fromDate(DEC(20)) }], actualAmount: 120000 });
+  const p = await pageOf(line);
+  assert.deepEqual([p.v.uses[0].spent, p.v.spentOffPlan, p.matches.length], [120000, 0, 0]);
+  // Said in Dredda, "not from an income" is kept, and is not offered again.
+  const undo = await linkPayment(UID, id, { item: { bucketId: 'debt-repayments', itemId }, income: null });
+  const q = await pageOf(line);
+  assert.deepEqual([q.v.uses[0].spent, q.matches.length], [0, 0]);
+  await undo(UID);
+  assert.equal((await pageOf(line)).v.uses[0].spent, 120000);
 });
 
 test('a payment can be put on another income by hand, or on none', async () => {

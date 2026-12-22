@@ -11,6 +11,12 @@
 // Attribution of a spend to a line:
 //   - its own fundingLineId when the field is set (null: "Not from a
 //     planned income");
+//     One exception (Dredda, 22 December 2026): Dreda's form never offers a
+//     loan as "Paid from", so what pays an item planned from a loan is always
+//     stored as null, source 'user'. That was nobody's choice: the loan's part
+//     of the item gets the same part of the payment, as on Dreda's own loan
+//     page. Dredda stores a real "not from an income" on an item with no
+//     source, and that one is kept;
 //   - when the field was never written (recorded before income tracking)
 //     and it pays a linked item: the item's link for the month, filling
 //     each share in turn;
@@ -211,7 +217,16 @@ export function incomeLedger(
       continue;
     }
     if (explicit && !t.fundingLineId) {
-      addNotFrom(notFrom, t, false);
+      let rest = t.amount;
+      for (const f of t.fundingSource && item ? item.funding.filter((x) => isDebtKey(x.lineId)) : []) {
+        const use = entries.get(f.lineId)?.plannedUses.find((u) => u.itemId === item!.itemId);
+        if (!use || rest <= 0.004) continue;
+        const take = r2(Math.min(rest, item!.planned > 0.004 ? t.amount * Math.min(1, f.amount / item!.planned) : rest));
+        use.spent = r2(use.spent + take);
+        paid(f.lineId, t.id, take);
+        rest = r2(rest - take);
+      }
+      if (rest > 0.004) addNotFrom(notFrom, { ...t, amount: rest }, false);
       continue;
     }
     if (!explicit) {

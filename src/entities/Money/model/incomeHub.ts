@@ -271,6 +271,7 @@ export interface IncomeReceipt {
 
 export interface PlannedSpend {
   key: string;
+  basket: string;
   itemId: string;
   bucketId: string;
   name: string;
@@ -302,8 +303,33 @@ export function plannedSpends(input: {
     // Part of a payment made bit by bit is not "less": more of it is still to come.
     const done = !item || item.closed || item.actual >= item.available - 0.5 || item.occurrences <= 1;
     const word = unpaid ? 'Not paid yet' : gap > 0.5 ? `${amount(gap)} more` : gap < -0.5 ? (done ? `${amount(-gap)} less` : `${amount(-gap)} to go`) : 'As planned';
-    return { key: u.itemId, itemId: u.itemId, bucketId: u.bucketId, name: u.name, note: [u.basket, last ? shortDay(last.date) : due ? `due ${shortDay(due)}` : ''].filter(Boolean).join(', '), planned: u.planned, spent: u.spent, word, differs: !unpaid && Math.abs(gap) > 0.5 };
+    return { key: u.itemId, basket: u.basket, itemId: u.itemId, bucketId: u.bucketId, name: u.name, note: [u.basket, last ? shortDay(last.date) : due ? `due ${shortDay(due)}` : ''].filter(Boolean).join(', '), planned: u.planned, spent: u.spent, word, differs: !unpaid && Math.abs(gap) > 0.5 };
   });
+}
+
+export interface PlanFigures {
+  planned: number;
+  spent: number;
+  /** Spent as a share of the plan. */
+  percent: number;
+  /** Still to spend, item by item: one paid beyond its plan never makes another look paid. */
+  left: number;
+  over: number;
+  overCount: number;
+  baskets: { id: string; name: string; planned: number; spent: number }[];
+}
+
+/** The plan's own sums, all of it and basket by basket, as Dreda's "Planned and spent". */
+export function planFigures(uses: { bucketId: string; basket: string; planned: number; spent: number }[]): PlanFigures {
+  const sum = (list: number[]) => r2(list.reduce((s, n) => s + n, 0));
+  const planned = sum(uses.map((u) => u.planned));
+  const spent = sum(uses.map((u) => u.spent));
+  const over = uses.map((u) => u.spent - u.planned).filter((n) => n > 0.5);
+  const baskets = [...new Map(uses.map((u) => [u.bucketId, u.basket]))].map(([id, name]) => {
+    const own = uses.filter((u) => u.bucketId === id);
+    return { id, name, planned: sum(own.map((u) => u.planned)), spent: sum(own.map((u) => u.spent)) };
+  });
+  return { planned, spent, percent: planned > 0 ? Math.round((spent / planned) * 100) : 0, left: sum(uses.map((u) => Math.max(0, u.planned - u.spent))), over: sum(over), overCount: over.length, baskets };
 }
 
 /** Six months of what one income brought in, the month shown last. */
