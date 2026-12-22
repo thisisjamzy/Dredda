@@ -101,7 +101,9 @@ export const SAMPLE_TRANSFERS: WalletTransfer[] = [
   { id: 'move-roof', date: new Date(2026, 11, 1, 10), fromId: 'everyday', toId: 'rainy', amount: 25000, itemId: 'roof-start' },
 ];
 
-/** The month's entries for the income page. The shoe repair says which income paid for it. */
+const PAID_FROM: Record<string, string> = { 'Shoe repair': 'tenant-rent', 'Eating out': 'takings', Airtime: 'takings' };
+
+/** The month's entries for the income page. Two unplanned ones say which income paid for them. */
 export const sampleMonthEntries = (month: string): MonthEntries => ({
   transactions: SAMPLE_BUDGET_TXS.filter((t) => t.month === month).map((t) => ({
     id: t.id,
@@ -112,7 +114,7 @@ export const sampleMonthEntries = (month: string): MonthEntries => ({
     accountId: t.walletId,
     description: t.name,
     bucketItem: t.itemId ? { itemId: t.itemId } : null,
-    ...(t.name === 'Shoe repair' ? { fundingLineId: 'tenant-rent', fundingSource: 'user' as const } : {}),
+    ...(PAID_FROM[t.name] ? { fundingLineId: PAID_FROM[t.name], fundingSource: 'user' as const } : {}),
   })),
   transfers: [],
 });

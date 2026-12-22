@@ -14,6 +14,7 @@
 // test/otherIncome.test.ts.
 
 import { DEBT_KEY_PREFIX } from './funding';
+import type { MonthTotals } from './monthTotals';
 import { withIncomeLines, type LineReceipt } from './incomeLineItems';
 import type { MonthBudget } from './monthBudget';
 import type { ReturnDay, ReturnEvery } from './investmentReturns';
@@ -100,4 +101,27 @@ export function withOtherIncome(budget: MonthBudget, transactions: OtherIncomeTx
     receipts.push(...back.map((t) => ({ lineId: id, transactionId: t.id, amount: t.amount })));
   }
   return lines.length ? withIncomeLines(budget, lines, receipts) : budget;
+}
+
+/** The totals without what waits for money that might come in: an item a
+ *  forecast would pay for is no part of the month's plan until the money is
+ *  here. What was already paid on it is real, so that part stays counted. */
+export function withoutWaiting(totals: MonthTotals, budget: Pick<MonthBudget, 'items'>, forecasts: ReadonlySet<string>): MonthTotals {
+  if (!forecasts.size) return totals;
+  const waits = (type: 'Expense' | 'Savings') =>
+    r2(
+      budget.items
+        .filter((i) => i.type === type && !i.archived)
+        .reduce((s, i) => s + Math.min(i.funding.filter((f) => forecasts.has(f.lineId)).reduce((n, f) => n + f.amount, 0), Math.max(0, i.planned - i.actual)), 0),
+    );
+  const spend = waits('Expense');
+  const save = waits('Savings');
+  if (!spend && !save) return totals;
+  const savings = r2(totals.savings.planned - save);
+  return {
+    ...totals,
+    expenses: { ...totals.expenses, planned: r2(totals.expenses.planned - spend), left: r2(totals.expenses.left - spend) },
+    savings: { ...totals.savings, planned: savings, left: r2(Math.max(0, savings - totals.savings.saved)) },
+    leftToPlan: r2(totals.leftToPlan + spend + save),
+  };
 }

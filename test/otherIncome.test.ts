@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withOtherIncome, type MonthReturns, type OtherIncomeTx } from '../src/core/shared/budget/otherIncome';
+import { withoutWaiting, withOtherIncome, type MonthReturns, type OtherIncomeTx } from '../src/core/shared/budget/otherIncome';
 import { returnsInMonth } from '../src/core/shared/budget/investmentReturns';
 import { monthTotals } from '../src/core/shared/budget/monthTotals';
 import { buildMonthBudget } from '../src/core/shared/budget/monthBudget';
@@ -61,4 +61,16 @@ test('the days an investment pays in a month, missed ones and a percentage inclu
   const share = { mode: 'percent' as const, value: 6, every: 'month' as const, first: new Date(2026, 5, 30), from: new Date(2026, 5, 1) };
   assert.deepEqual(returnsInMonth(share, '2026-12', { ...opts, opening: 100000, putIns: [{ date: new Date(2026, 11, 30, 18), amount: 50000 }, { date: new Date(2026, 11, 31), amount: 9 }] }).map((d) => d.amount), [9000]);
   assert.deepEqual(returnsInMonth(null, '2026-12', opts), []);
+});
+
+test('what waits for a loan is no part of the plan until the loan arrives, unless it was paid', () => {
+  const b = sampleMonthBudget('2027-01');
+  const all = monthTotals(b, now);
+  const t = withoutWaiting(all, b, new Set(['debt:njangi']));
+  assert.equal(t.expenses.planned, all.expenses.planned - 150000);
+  assert.equal(t.leftToPlan, all.leftToPlan + 150000);
+  assert.equal(t.income.expected - t.expenses.planned - t.savings.planned, t.leftToPlan);
+  assert.equal(withoutWaiting(all, b, new Set()), all);
+  const paid = { items: b.items.map((i) => (i.itemId === 'visa' ? { ...i, actual: 35000 } : i)) };
+  assert.equal(withoutWaiting(all, paid, new Set(['debt:njangi'])).leftToPlan, all.leftToPlan + 115000);
 });

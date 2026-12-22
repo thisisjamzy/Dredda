@@ -8,7 +8,7 @@ import { doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, update
 import { bucketLineItemRef, bucketRef, bucketsRef, incomeLineRef, incomeLinesRef } from './refs';
 import { legacyCadence } from '@/src/core/shared/budget/moneyPlanningMigration';
 import type { FirestoreIncomeLine } from './types';
-import { incomeLineFromLegacy, type IncomeLineView } from '@/src/core/viewmodels/incomeLines';
+import { incomeLineFromLegacy, type IncomeForecast, type IncomeLineView } from '@/src/core/viewmodels/incomeLines';
 
 /** A stored income line as the app reads it. */
 export function incomeLineView(id: string, d: Omit<FirestoreIncomeLine, 'id'>): IncomeLineView {
@@ -67,6 +67,8 @@ export interface IncomeLineFields {
   walletId: string;
   currency: string | null;
   linkedExpenseId: string | null;
+  /** Dredda's own: it might come in. Left out, what is stored stays. */
+  forecast?: IncomeForecast | null;
 }
 
 function stored(f: IncomeLineFields) {
@@ -82,6 +84,7 @@ function stored(f: IncomeLineFields) {
     walletId: f.walletId,
     currency: f.currency,
     linkedExpenseId: f.kind === 'investment_return' ? f.linkedExpenseId : null,
+    ...(f.forecast !== undefined ? { forecast: f.forecast } : {}),
   };
 }
 

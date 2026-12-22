@@ -25,11 +25,17 @@ const others = (item: PlanItem, lineId: string): FundingShare[] => item.funding.
 const sum = (list: { amount: number }[]) => r2(list.reduce((s, x) => s + x.amount, 0));
 export const shareOf = (item: PlanItem, lineId: string) => item.funding.find((f) => f.lineId === lineId)?.amount ?? 0;
 
+/** Shares as they are saved: one income paying for all of it follows the item when its amount changes. */
+export function storedShares(shares: FundingShare[], planned: number): FundingEntry[] {
+  const paid = shares.filter((s) => s.amount > 0.004);
+  return paid.map((s) => ({ lineId: s.lineId, amount: paid.length === 1 && s.amount >= planned - 0.004 ? null : s.amount }));
+}
+
 /** One item paid `n` from the income. Zero takes the income off it. */
 export function changeFor(item: PlanItem, lineId: string, n: number): PlanChange {
   const rest = others(item, lineId);
   const value = r2(Math.max(0, n));
-  if (value <= 0.004) return { item, entries: rest.map((f) => ({ lineId: f.lineId, amount: f.amount })), raiseTo: null };
+  if (value <= 0.004) return { item, entries: storedShares(rest, item.planned), raiseTo: null };
   const shared = sum(rest);
   const total = item.type === 'Savings' ? Math.max(item.planned, r2(shared + value)) : Math.max(item.planned, value);
   // The others give way, the last one first.
@@ -54,6 +60,9 @@ export function planChanges(items: PlanItem[], lineId: string, typed: ReadonlyMa
     return [changeFor(item, lineId, now)];
   });
 }
+
+/** The same changes for an income whose id is only known once it is saved. */
+export const forLine = (changes: PlanChange[], from: string, to: string): PlanChange[] => changes.map((c) => ({ ...c, entries: c.entries.map((e) => (e.lineId === from ? { ...e, lineId: to } : e)) }));
 
 /** What an amount means for the item, under its name in the form. */
 export function planLine(item: PlanItem, lineId: string, n: number, lineName: (id: string) => string): string | null {
@@ -116,6 +125,24 @@ export function repaymentDates(total: number, each: number, first: Date): { date
     const pay = r2(Math.min(each, left));
     out.push({ date: new Date(first.getFullYear(), first.getMonth() + n, Math.min(first.getDate(), last)), amount: pay });
     left = r2(left - pay);
+  }
+  return out;
+}
+
+/** The repayments a loan planned, once it brings in more or less: the last ones give way, or one more is added. */
+export function fitRepayments(list: { date: Date; amount: number }[], arrived: number): { date: Date; amount: number }[] {
+  if (!list.length) return [];
+  const out: { date: Date; amount: number }[] = [];
+  let left = r2(arrived);
+  for (const r of [...list].sort((a, b) => a.date.getTime() - b.date.getTime())) {
+    if (left <= 0.5) break;
+    const pay = r2(Math.min(r.amount, left));
+    out.push({ date: r.date, amount: pay });
+    left = r2(left - pay);
+  }
+  if (left > 0.5) {
+    const last = out[out.length - 1];
+    out.push(...repaymentDates(left, Math.max(...list.map((r) => r.amount)), new Date(last.date.getFullYear(), last.date.getMonth() + 1, Math.min(last.date.getDate(), new Date(last.date.getFullYear(), last.date.getMonth() + 2, 0).getDate()))));
   }
   return out;
 }

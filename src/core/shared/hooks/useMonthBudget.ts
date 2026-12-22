@@ -13,11 +13,12 @@
 import { useMemo } from 'react';
 import { query, where, limit, Timestamp } from 'firebase/firestore';
 import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { allocationsRef, bucketsRef, incomeLinesRef, investmentsRef, overspendJustificationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
+import { allocationsRef, bucketsRef, debtsRef, incomeLinesRef, investmentsRef, overspendJustificationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import { incomeLineView } from '@/src/core/shared/firestore/incomeLines';
 import { plansIn } from '@/src/core/viewmodels/incomeLines';
 import { withIncomeLines } from '@/src/core/shared/budget/incomeLineItems';
-import { withOtherIncome, type MonthReturns } from '@/src/core/shared/budget/otherIncome';
+import { withoutWaiting, withOtherIncome, type MonthReturns } from '@/src/core/shared/budget/otherIncome';
+import { debtFundingKey } from '@/src/core/shared/budget/funding';
 import { returnsInMonth } from '@/src/core/shared/budget/investmentReturns';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
@@ -30,6 +31,7 @@ import type {
   FirestoreAccount,
   FirestoreBucketLineItem,
   FirestoreCategory,
+  FirestoreDebt,
   FirestoreIncomeLine,
   FirestoreInvestment,
   FirestoreAllocation,
@@ -107,6 +109,9 @@ export function useMonthBudget(monthOrNull: string | null) {
     useMemo(() => (uid && investments.length ? query(transactionsRef(uid), where('linkedInvestmentId', '>', '')) : null), [uid, investments.length])
   );
 
+  // Loans still expected: what waits for them is not in the month's plan.
+  const { data: debts, loading: debtsLoading } = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid)) : null), [uid]));
+
   const { data: accounts, loading: accountsLoading } = useAccounts();
   const { data: categoryDocs, loading: categoriesLoading } = useCategories();
   const { ctx, loading: ctxLoading } = useCurrencyContext();
@@ -117,7 +122,10 @@ export function useMonthBudget(monthOrNull: string | null) {
   );
 
   // Per flow type: expected, received, spent, saved, moved, available.
-  const totals = useMemo(() => monthTotals(budget, new Date()), [budget]);
+  const totals = useMemo(() => {
+    const waiting = new Set([...debts.filter((d) => d.status === 'planned').map((d) => debtFundingKey(d.id)), ...incomeLineDocs.filter((l) => l.forecast?.state === 'planned').map((l) => l.id)]);
+    return withoutWaiting(monthTotals(budget, new Date()), budget, waiting);
+  }, [budget, debts, incomeLineDocs]);
 
   // For the item sheet's own payment list, ItemMonth only carries ids.
   const transactionsById = useMemo(
@@ -155,6 +163,7 @@ export function useMonthBudget(monthOrNull: string | null) {
       accountsLoading ||
       incomeLinesLoading ||
       investmentsLoading ||
+      debtsLoading ||
       categoriesLoading ||
       ctxLoading,
   };

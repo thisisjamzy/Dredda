@@ -49,6 +49,12 @@ export const SAMPLE_ENTRY_LOOKUPS: EntryLookups = {
     { id: 'roof', name: 'Roof repair' },
     { id: 'school-next', name: 'Next school year' },
   ],
+  // In so far this month: Shop sales into MTN Mobile Money, Rent from tenant in cash.
+  incomes: [
+    { lineId: 'takings', name: 'Shop sales', receipts: [{ walletId: 'mtn', amount: 90000, date: new Date(2026, 11, 14) }], planned: 60000 },
+    { lineId: 'tenant-rent', name: 'Rent from tenant', receipts: [{ walletId: 'cash', amount: 40000, date: new Date(2026, 11, 5) }], planned: 20000 },
+  ],
+  incomeSpent: {},
   investments: investmentChoices(SAMPLE_INVESTMENTS, new Date(2026, 11, 15, 9, 12)),
   // December's unplanned spending in the Budget sample: 26 000, 4 000 of it an emergency.
   unplanned: { total: 26000, emergency: 4000 },

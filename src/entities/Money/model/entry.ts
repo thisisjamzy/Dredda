@@ -2,6 +2,7 @@
 // form's state and rules, pure so they can be tested. The writes are in
 // api/entryWrites.ts and follow Dreda's logic/addTransaction handleConfirm.
 
+import { suggestFunding, type SuggestLine } from '@/src/core/viewmodels/plans/suggestFunding';
 import { HOW_OFTEN, loanName, type DebtSide } from './debts';
 import { amount as group, fcfa } from './format';
 import type { PlanInterval } from '@/src/core/viewmodels/debt';
@@ -112,6 +113,10 @@ export interface EntryLookups {
   goals: EntryGoal[];
   debts: EntryDebt[];
   investments?: EntryInvestment[];
+  /** What came in this month, for "Paid from income" on spending in no basket. */
+  incomes?: SuggestLine[];
+  /** Unplanned spending each income already paid for this month. */
+  incomeSpent?: Record<string, number>;
   /** The month's unplanned spending so far, and the part that was an emergency. For the preview. */
   unplanned?: { total: number; emergency: number };
 }
@@ -130,6 +135,8 @@ export interface EntryDraft {
   categoryId: string | null;
   fromId: string | null;
   toId: string | null;
+  /** A not planned expense: the income it was paid from, or null for none. Left out, the likeliest one. */
+  incomeId?: string | null;
   /** Transfers: what the move cost, as typed. */
   charge: string;
   goalId: string | null;
@@ -242,6 +249,14 @@ export function withItem(d: EntryDraft, item: EntryItem): EntryDraft {
 /** A return from an investment: its own category, and the amount expected when none is typed. */
 export function withInvestment(d: EntryDraft, inv: EntryInvestment): EntryDraft {
   return { ...d, bucketId: null, itemId: null, notPlanned: false, borrowed: false, categoryId: null, investmentId: inv.id, investmentDue: inv.due?.key ?? null, toId: d.toId ?? inv.walletId, amount: d.amount || (inv.due ? String(Math.round(inv.due.amount)) : '') };
+}
+
+/** The income a not planned expense is paid from: the one chosen, or the likeliest from its wallet. */
+export function paidFromIncome(d: EntryDraft, look: EntryLookups): { id: string | null; suggested: boolean } {
+  if (d.type !== 'expense' || !d.notPlanned) return { id: null, suggested: false };
+  if (d.incomeId !== undefined) return { id: d.incomeId, suggested: false };
+  const id = suggestFunding(d.fromId, dateOfDay(d.day), look.incomes ?? [], look.incomeSpent)?.lineId ?? null;
+  return { id, suggested: id !== null };
 }
 
 export const investmentOf = (d: EntryDraft, look: EntryLookups) => (d.type === 'income' && d.investmentId ? (look.investments?.find((i) => i.id === d.investmentId) ?? null) : null);
@@ -403,6 +418,8 @@ export interface StoredEntry {
   accountId?: string;
   categoryId?: string | null;
   bucketItem?: { bucketId: string; itemId: string } | null;
+  /** The income it was paid from. */
+  fundingLineId?: string | null;
   isDebtRepayment?: boolean;
   linkedDebtId?: string | null;
   incomeSubtype?: string | null;
@@ -448,6 +465,7 @@ export function draftOfStored(s: StoredEntry, time: number | null): EntryDraft {
     bucketId: link?.bucketId ?? null,
     itemId: link?.itemId ?? null,
     notPlanned: !link,
+    incomeId: s.fundingLineId ?? null,
     emergency: !income && !link && Boolean(s.emergency),
   };
 }

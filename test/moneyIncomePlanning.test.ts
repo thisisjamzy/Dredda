@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeFor, firstShare, fitPlan, planChanges, planChoices, planLine, repaymentDates, type PlanItem } from '../src/entities/Money/model/incomePlanning';
+import { changeFor, firstShare, fitPlan, fitRepayments, forLine, planChanges, planChoices, planLine, repaymentDates, storedShares, type PlanItem } from '../src/entities/Money/model/incomePlanning';
 import { fillShares } from '../src/core/shared/budget/funding';
+import { SAMPLE_ENTRY_LOOKUPS } from '../src/entities/Money/api/sampleEntry';
+import { draftOfStored, emptyEntry, paidFromIncome } from '../src/entities/Money/model/entry';
+import { incomeSheet } from '../src/features/ShareEntries/model/sheet';
 import { sampleMonthBudget } from '../src/entities/Money/api/sampleBudget';
 
 const plain = (s: string | null) => s?.replace(/\u202f/g, ' ') ?? null;
@@ -61,4 +64,40 @@ test('the repayments a loan plans', () => {
   const list = repaymentDates(150000, 40000, new Date(2027, 0, 31));
   assert.deepEqual(list.map((r) => [r.date.getMonth() + 1, r.date.getDate(), r.amount]), [[1, 31, 40000], [2, 28, 40000], [3, 31, 40000], [4, 30, 30000]]);
   assert.deepEqual(repaymentDates(150000, 0, new Date()), []);
+});
+
+test('repayments follow what arrived: the last ones give way, or more are added', () => {
+  const at = (m: number) => new Date(2027, m, 8);
+  const list = [1, 2, 3, 4, 5].map((m) => ({ date: at(m), amount: 30000 }));
+  assert.deepEqual(fitRepayments(list, 150000), list);
+  assert.deepEqual(fitRepayments(list, 100000).map((r) => r.amount), [30000, 30000, 30000, 10000]);
+  const more = fitRepayments(list, 200000);
+  assert.deepEqual(more.map((r) => r.amount), [30000, 30000, 30000, 30000, 30000, 30000, 20000]);
+  assert.deepEqual([more[5].date.getMonth(), more[6].date.getMonth()], [6, 7]);
+  assert.deepEqual(fitRepayments([], 5000), []);
+});
+
+test('a plan typed before its income is saved points at it afterwards', () => {
+  const [c] = forLine([changeFor(item(), 'new-income', 15000)], 'new-income', 'debt:abc');
+  assert.deepEqual(c.entries, [{ lineId: 'debt:abc', amount: null }]);
+  assert.deepEqual(storedShares([{ lineId: 'pay', amount: 15000 }], 15000), [{ lineId: 'pay', amount: null }]);
+  assert.deepEqual(storedShares([{ lineId: 'pay', amount: 9000 }], 15000), [{ lineId: 'pay', amount: 9000 }]);
+});
+
+test('spending in no basket: the likeliest income is offered, a choice wins, and an edit never guesses', () => {
+  const d = { ...emptyEntry(new Date(2026, 11, 15), 'expense'), notPlanned: true, fromId: 'mtn', amount: '6000' };
+  assert.deepEqual(paidFromIncome(d, SAMPLE_ENTRY_LOOKUPS), { id: 'takings', suggested: true });
+  assert.deepEqual(paidFromIncome({ ...d, incomeId: 'tenant-rent' }, SAMPLE_ENTRY_LOOKUPS), { id: 'tenant-rent', suggested: false });
+  assert.deepEqual(paidFromIncome({ ...d, incomeId: null }, SAMPLE_ENTRY_LOOKUPS), { id: null, suggested: false });
+  assert.equal(paidFromIncome({ ...d, notPlanned: false }, SAMPLE_ENTRY_LOOKUPS).id, null);
+  const stored = { id: 'x', record: 'transaction' as const, date: new Date(2026, 11, 15), amount: 6000, direction: 'Outflow' as const, accountId: 'mtn' };
+  assert.equal(paidFromIncome(draftOfStored(stored, null), SAMPLE_ENTRY_LOOKUPS).id, null);
+  assert.equal(paidFromIncome(draftOfStored({ ...stored, fundingLineId: 'takings' }, null), SAMPLE_ENTRY_LOOKUPS).id, 'takings');
+});
+
+test('one income on paper: planned against spent, then what was outside the plan', () => {
+  const s = incomeSheet({ name: 'Shop sales', sub: 'Regular income', month: '2026-12', expected: 180000, received: 90000, planned: 46000, spent: 56000, uses: [{ name: 'Groceries', note: 'Food', planned: 46000, spent: 50000, word: '4 000 more' }], others: [{ name: 'Umbrella', date: new Date(2026, 11, 9), amount: 6000 }], receipts: [{ date: new Date(2026, 11, 7), amount: 90000, walletId: 'mtn' }] }, () => 'MTN Mobile Money', 'Ama', new Date(2026, 11, 15));
+  assert.deepEqual(s.sections.map((x) => x.title), ['Planned', 'Unplanned', 'Money that came in']);
+  assert.deepEqual(s.sections[0].rows[0].values.map((v) => plain(v)), ['46 000', '50 000', '4 000 more']);
+  assert.equal(plain(s.sections[1].total[1]), '6 000');
 });

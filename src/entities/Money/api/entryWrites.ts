@@ -17,7 +17,8 @@ import { firstPaymentAfter } from '../model/debts';
 import { addDebt } from './debtWrites';
 import { recordReturn } from './investmentWrites';
 import { dateOfDay } from '../model/basketForm';
-import { amountOfEntry, investmentOf, itemOf, monthOfDay, type EntryDraft, type EntryLookups, type StoredEntry } from '../model/entry';
+import { OTHER_INCOME_BASKET } from '@/src/core/shared/budget/otherIncome';
+import { amountOfEntry, investmentOf, itemOf, monthOfDay, paidFromIncome, type EntryDraft, type EntryLookups, type StoredEntry } from '../model/entry';
 
 export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, debt: RepaymentDebt | null, ctx: CurrencyContext, timeZone: string = DEFAULT_TIME_ZONE): Promise<void> {
   const amount = amountOfEntry(d.amount);
@@ -56,7 +57,10 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
       await recordReturn(uid, investment, { amount, date: when.date, ...time, walletId, note: description, due: d.investmentDue }, ctx);
       return;
     }
-    if (item) {
+    const from = paidFromIncome(d, look);
+    // Income in no basket keeps its own link.
+    const line = item && item.bucketId === OTHER_INCOME_BASKET ? item.itemId : null;
+    if (item && !line) {
       await recordBucketLineItemPayment(
         uid,
         item.bucketId,
@@ -91,6 +95,8 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
         createdBy: uid,
         emergency: d.type === 'expense' && d.notPlanned && d.emergency,
         rate: await rateFor(uid, walletId, when.date, ctx),
+        ...(from.id || d.incomeId === null ? { fundingLineId: from.id, fundingSource: from.suggested ? ('suggested' as const) : ('user' as const) } : {}),
+        ...(line ? { incomeLineId: line, incomeSubtype: 'other' as const } : {}),
       },
       ctx,
     );
@@ -170,7 +176,9 @@ export async function saveEdit(uid: string, original: StoredEntry, d: EntryDraft
       categoryId: d.categoryId ?? item?.categoryId ?? null,
       amount,
       direction: income ? 'Inflow' : 'Outflow',
-      bucketItem: item ? { bucketId: item.bucketId, itemId: item.itemId } : null,
+      bucketItem: item && item.bucketId !== OTHER_INCOME_BASKET ? { bucketId: item.bucketId, itemId: item.itemId } : null,
+      // Only a change is written, so an entry nobody asked about stays as it was.
+      ...(!income && !item && (d.incomeId ?? null) !== (original.fundingLineId ?? null) ? { fundingLineId: d.incomeId ?? null, fundingSource: 'user' as const } : {}),
       emergency: !income && !item && d.emergency,
     },
     ctx,

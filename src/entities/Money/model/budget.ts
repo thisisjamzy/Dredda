@@ -118,6 +118,8 @@ export interface BudgetCard {
   tone: 'brand' | 'dark' | 'graphite';
   label: string;
   figure: number;
+  /** Under the figure: "Of 180 000 expected". */
+  under?: string;
   /** "Already in" and "Still to come" (this month). */
   rows: { label: string; value: number }[];
   /** "You plan to use 529 000", "12 000 more than expected". */

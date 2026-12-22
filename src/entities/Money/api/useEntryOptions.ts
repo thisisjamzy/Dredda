@@ -7,9 +7,12 @@ import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { useCategories, useSettings } from '@/src/core/shared/firestore/queries';
 import { debtsRef, savingsGoalsRef } from '@/src/core/shared/firestore/refs';
+import { fundingView, isDebtKey } from '@/src/core/shared/budget/funding';
+import { investmentIdOfKey } from '@/src/core/shared/budget/otherIncome';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
 import type { RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
-import type { FirestoreDebt, FirestoreGoal } from '@/src/core/shared/firestore/types';
+import type { MonthBudget } from '@/src/core/shared/budget/monthBudget';
+import type { FirestoreDebt, FirestoreGoal, FirestoreTransaction } from '@/src/core/shared/firestore/types';
 import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { monthOfDay, type EntryLookups } from '../model/entry';
@@ -18,6 +21,21 @@ import { investmentChoices } from '../model/investments';
 import { SAMPLE_ENTRY_LOOKUPS } from './sampleEntry';
 import { useInvestments } from './useInvestments';
 import { walletViewOf, type DreddaAccount } from './useWallets';
+
+/** What came in this month and where it went, for "Paid from income". */
+function incomesOf(budget: MonthBudget, transactions: FirestoreTransaction[], inWallet: (n: number, walletId: string) => number): Pick<EntryLookups, 'incomes' | 'incomeSpent'> {
+  const byId = new Map(transactions.map((t) => [t.id, t]));
+  const incomeSpent: Record<string, number> = {};
+  for (const t of transactions) if (t.type === 'Expense' && !t.bucketItem && t.fundingLineId) incomeSpent[t.fundingLineId] = (incomeSpent[t.fundingLineId] ?? 0) + inWallet(t.amount, t.accountId);
+  const incomes = fundingView(budget).rows.flatMap((r) => {
+    const receipts = (budget.items.find((i) => i.itemId === r.lineId)?.transactionIds ?? []).flatMap((id) => {
+      const t = byId.get(id);
+      return t ? [{ walletId: t.accountId, amount: inWallet(t.amount, t.accountId), date: t.date.toDate() }] : [];
+    });
+    return receipts.length ? [{ lineId: r.lineId, name: r.name, receipts, planned: r.assigned }] : [];
+  });
+  return { incomes, incomeSpent };
+}
 
 /** Every choice New entry offers, for the month of the entry's date. */
 export function useEntryOptions(day: string) {
@@ -44,7 +62,8 @@ export function useEntryOptions(day: string) {
       look: {
         wallets: views.map((w, i) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen, locked: w.locked, currency: accounts[i].currency ?? ctx.base })),
         items: cur.budget.items
-          .filter((i) => !i.archived && !i.closed && i.type !== 'Transfer')
+          // Loans and returns are recorded as what they are, not against an item.
+          .filter((i) => !i.archived && !i.closed && i.type !== 'Transfer' && !isDebtKey(i.itemId) && !investmentIdOfKey(i.itemId))
           .map((i) => ({
             key: i.key,
             itemId: i.itemId,
@@ -68,6 +87,7 @@ export function useEntryOptions(day: string) {
         },
         goals: goals.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name })),
         investments: investmentChoices(invest.investments, invest.now),
+        ...incomesOf(cur.budget, [...cur.transactionsById.values()], (n, walletId) => toDisplay(ctx, n, accounts.find((a) => a.id === walletId)?.currency ?? ctx.base)),
         debts: owed.map((d) => ({ id: d.id, name: d.name, lender: d.lender ?? '', balance: toDisplay(ctx, d.currentBalance, d.currency), side: d.direction ?? ('owe' as const) })),
       },
       debtFor: (id) => {
@@ -75,5 +95,5 @@ export function useEntryOptions(day: string) {
         return d ? { id: d.id, name: d.name, debtType: d.debtType, principalAmount: d.principalAmount, paymentPlan: d.paymentPlan } : null;
       },
     };
-  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget.items, cur.budget.flows.unplannedSpent, cur.transactionsById, categories, goals, debts, settings, invest.investments, invest.now]);
+  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget, cur.transactionsById, categories, goals, debts, settings, invest.investments, invest.now]);
 }

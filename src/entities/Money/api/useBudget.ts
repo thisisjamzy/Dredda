@@ -11,16 +11,20 @@ import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { addMonths, monthKeyOf, type MonthBudget } from '@/src/core/shared/budget/monthBudget';
 import { basketCadenceOf } from '@/src/core/shared/budget/cadence';
+import { debtFundingKey } from '@/src/core/shared/budget/funding';
+import { withoutWaiting } from '@/src/core/shared/budget/otherIncome';
 import { monthTotals, type MonthTotals } from '@/src/core/shared/budget/monthTotals';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { quietDates, type BudgetBasketInfo, type BudgetTx, type ItemDates } from '../model/budget';
 import { withMoves, type BudgetMove, type OverspendNote } from '../model/budgetMoves';
 import type { MonthEntries } from '../model/incomePage';
+import type { IncomeForecastLine } from '../model/incomeHub';
 import type { BasketItemSource } from '../model/baskets';
 import type { HomeWallet } from '../model/home';
 import type { Resolution, WalletTransfer } from '../model/monthMoves';
 import { SAMPLE_BUDGET_BASKETS, SAMPLE_BUDGET_TXS, SAMPLE_CATEGORY_NAMES, SAMPLE_MOVES, SAMPLE_NOTES, SAMPLE_TRANSFERS, sampleMonthBudget, sampleMonthEntries } from './sampleBudget';
 import { SAMPLE_BASKET_ITEMS, SAMPLE_BASKETS, SAMPLE_CATEGORY_TYPES } from './sampleBaskets';
+import { SAMPLE_PLANNED_LOAN } from './sampleDebts';
 import { SAMPLE_WALLETS } from './sampleHome';
 
 export interface BudgetData {
@@ -35,6 +39,10 @@ export interface BudgetData {
   txs: BudgetTx[];
   /** The month's own entries, with the income each was paid from (the income page). */
   entries: MonthEntries;
+  /** Money that might come in and is not a loan, in any month. */
+  forecasts: IncomeForecastLine[];
+  /** Income kept on its own, in no basket. */
+  lineIds: string[];
   dates: ItemDates;
   /** Money given from one part of the plan to another, already counted in the budget and totals. */
   moves: BudgetMove[];
@@ -73,7 +81,7 @@ export function useBudget(monthOrNull: string | null): BudgetData {
     if (!live) {
       const moves = preview === true ? SAMPLE_MOVES.filter((m) => m.month === month) : [];
       const raw = sampleMonthBudget(month);
-      const { budget, totals } = withMoves(raw, monthTotals(raw, now), moves);
+      const { budget, totals } = withMoves(raw, withoutWaiting(monthTotals(raw, now), raw, new Set([debtFundingKey(SAMPLE_PLANNED_LOAN.id)])), moves);
       const names = new Map(SAMPLE_WALLETS.map((w) => [w.id, w.name]));
       return {
         loading: preview === null,
@@ -85,6 +93,8 @@ export function useBudget(monthOrNull: string | null): BudgetData {
         baskets: SAMPLE_BUDGET_BASKETS,
         txs: preview === true ? SAMPLE_BUDGET_TXS : [],
         entries: preview === true ? sampleMonthEntries(month) : { transactions: [], transfers: [] },
+        forecasts: [],
+        lineIds: [],
         dates: quietDates(month, SAMPLE_BASKETS, SAMPLE_BASKET_ITEMS),
         moves,
         notes: preview === true && month === '2026-10' ? SAMPLE_NOTES : [],
@@ -167,6 +177,10 @@ export function useBudget(monthOrNull: string | null): BudgetData {
       baskets: cur.buckets.map((b) => ({ id: b.id, regular: basketCadenceOf(b) !== 'Once', deadline: b.deadline?.toDate() ?? null })),
       txs,
       entries,
+      forecasts: cur.incomeLines.flatMap((l) =>
+        l.forecast && l.expectedOn && !l.archived ? [{ id: l.id, name: l.name, amount: toDisplay(ctx, l.amount, l.currency ?? ctx.base), date: l.expectedOn.toDate(), walletId: l.walletId || null, confidence: l.forecast.confidence, state: l.forecast.state }] : [],
+      ),
+      lineIds: cur.incomeLines.map((l) => l.id),
       dates: quietDates(month, cur.buckets, cur.itemsByBucket),
       categories: categories.map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
       walletName: (id) => (id ? (walletNames.get(id) ?? 'A wallet') : ''),
