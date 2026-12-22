@@ -8,6 +8,19 @@ const nextConfig: NextConfig = {
   // `npm run dev` stays on Turbopack (the service worker is off in
   // development) and `npm run build` uses --webpack to generate it.
   turbopack: {},
+  // Dredda lives at www.dredda.com. Vercel's own address sends people to the
+  // same page there. Preview deployments have other addresses and stay put;
+  // so do API calls and the service worker, which may not be redirected.
+  async redirects() {
+    return [
+      {
+        source: '/:path((?!api/|_next/|sw\\.js|workbox-|swe-worker-).*)',
+        has: [{ type: 'host', value: 'dredda\\.vercel\\.app' }],
+        destination: 'https://www.dredda.com/:path',
+        permanent: true,
+      },
+    ];
+  },
 };
 
 // Ledger data is cached by Firestore's own persistent local cache

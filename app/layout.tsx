@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { Providers, inter, sora } from '@/src/app';
 import '@/src/styles/index.css';
 
-// Shared links need full image addresses: set NEXT_PUBLIC_SITE_URL to the live address.
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://dredda.app';
+// Shared links need full image addresses. NEXT_PUBLIC_SITE_URL can name another one.
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.dredda.com';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
