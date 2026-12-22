@@ -16,7 +16,7 @@ Dredda is a personal finance app that is planned to become a fully digital, mobi
 - **Finance only.** Leave out everything about time, tasks, projects, areas, calendars and scheduling.
 - **Brand.** Black `#000000`, red `#E9041E`, white; Sora SemiBold for headings and amounts, Inter for the rest. Red never means an error. Full tokens are in the handover and the design file's variables.
 - **Writing.** UK English, plain words, no em dashes anywhere (code comments, UI text, docs).
-- **Layout.** One main heading per page; page title and its icon buttons on one row; menus anchored to their button, never bottom sheets; a calendar is a real month grid. A list with sections is one list: its name on the left, small tabs on the far right of the same row (never full width), one drop-down there on a phone, no stacked or foldable sections. Nothing runs off the screen.
+- **Layout.** One main heading per page; page title and its icon buttons on one row; menus anchored to their button, never bottom sheets; a pop-up in the middle of the page takes at least 70% of the window's width on tablet and desktop, up to 1600px (`src/shared/ui/Overlay.module.css`), with its fields two to a row and its buttons on the right at their own size (`PopupLayout.module.css`); a calendar is a real month grid. A list with sections is one list: its name on the left, small tabs on the far right of the same row (never full width), one drop-down there on a phone, no stacked or foldable sections. Nothing runs off the screen.
 - **Money must come from somewhere.** No "add money": only expense, income, savings, transfer or debt entries. Calculated figures are never editable.
 
 ## Where things are

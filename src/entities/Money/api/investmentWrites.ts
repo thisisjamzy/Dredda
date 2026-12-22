@@ -7,7 +7,7 @@ import { arrayRemove, arrayUnion, deleteDoc, getDoc, serverTimestamp, Timestamp,
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
 import { createTransactionWithAggregation, deleteTransactionWithAggregation, updateTransactionWithAggregation, writeTransactionContribution, type CreateTransactionInput } from '@/src/core/shared/firestore/aggregation';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
-import { accountRef, categoryRef, investmentRef } from '@/src/core/shared/firestore/refs';
+import { accountRef, bucketLineItemRef, categoryRef, investmentRef, transactionRef } from '@/src/core/shared/firestore/refs';
 import type { FirestoreInvestmentPlan, InvestmentPart } from '@/src/core/shared/firestore/types';
 import { guardWrite } from '@/src/core/shared/firestore/writeGuard';
 import { runRefTransaction, setDocWithRef } from '@/src/core/shared/refs/registry';
@@ -115,7 +115,9 @@ export async function editInvestment(uid: string, before: InvestmentSource, d: I
   const first = before.opening ? null : firstPutIn(before);
   if (first && d.walletId && (Math.abs(first.amount - d.amount) > 0.005 || first.walletId !== d.walletId || first.date.toDateString() !== d.startDate.toDateString())) {
     const note = first.note === `Put into ${before.name}` ? `Put into ${d.name.trim()}` : first.note;
-    await updateTransactionWithAggregation(uid, { id: first.id, date: d.startDate, type: 'Expense', description: note, accountId: d.walletId, categoryId: await ensureCategory(uid, 'put_in'), amount: d.amount, direction: 'Outflow' }, ctx);
+    // An expense of an investment basket keeps the category its item gave it.
+    const saved = first.paid?.item ? (await getDoc(transactionRef(uid, first.id))).data() : undefined;
+    await updateTransactionWithAggregation(uid, { id: first.id, date: d.startDate, type: 'Expense', description: note, accountId: d.walletId, categoryId: saved ? (saved.categoryId ?? null) : await ensureCategory(uid, 'put_in'), amount: d.amount, direction: 'Outflow' }, ctx);
   }
   await updateDoc(investmentRef(uid, before.id), fieldsOf(d));
 }
@@ -185,10 +187,12 @@ export async function unsettleReturn(uid: string, id: string, due: string): Prom
   await updateDoc(investmentRef(uid, id), { settled: settled.filter((s) => s.due !== due), updatedAt: serverTimestamp() });
 }
 
-/** More money in: fresh from a wallet, or its own returns going back in. */
-export async function putMoreIn(uid: string, investment: { id: string; name: string }, part: 'put_in' | 'reinvested', m: InvestmentMove, ctx: CurrencyContext): Promise<Undo> {
+/** More money in: fresh from a wallet, or its own returns going back in. Fresh money for a basket's investment counts in its basket item. */
+export async function putMoreIn(uid: string, investment: { id: string; name: string; basketItem?: { bucketId: string; itemId: string } | null }, part: 'put_in' | 'reinvested', m: InvestmentMove, ctx: CurrencyContext): Promise<Undo> {
   const money = await entryOf(uid, investment, part, m);
-  await createTransactionWithAggregation(money, ctx);
+  const link = part === 'put_in' ? investment.basketItem : null;
+  const item = link ? (await getDoc(bucketLineItemRef(uid, link.bucketId, link.itemId))).data() : undefined;
+  await createTransactionWithAggregation(link && item ? { ...money, categoryId: item.categoryId || money.categoryId, bucketItem: link } : money, ctx);
   return takeBack(money.id, ctx);
 }
 

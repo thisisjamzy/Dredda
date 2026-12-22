@@ -38,7 +38,7 @@ export function PaymentLinkDialog({ onClose, payment: p, onDone }: { onClose: ()
 
   const save = async () => {
     const to = item ? { bucketId: item.bucketId, itemId: item.itemId } : gone ? p.item : null;
-    const { ok, value } = await run((uid) => linkPayment(uid, p.id, { item: to, income: income === NONE ? null : income }));
+    const { ok, value } = await run((uid, ctx) => linkPayment(uid, p.id, { item: to, income: income === NONE ? null : income }, ctx));
     if (!ok) return;
     onDone(item ? `${p.name} linked to ${item.name}` : 'Saved', value ?? undefined);
     onClose();

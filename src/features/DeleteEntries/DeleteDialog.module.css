@@ -21,6 +21,7 @@
 }
 
 .lead {
+  composes: words from '../../shared/ui/PopupLayout.module.css';
   color: var(--color-text-muted);
 }
 
@@ -60,6 +61,7 @@
 }
 
 .actions {
+  composes: actions from '../../shared/ui/PopupLayout.module.css';
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);

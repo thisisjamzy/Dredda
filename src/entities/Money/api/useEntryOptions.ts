@@ -77,6 +77,7 @@ export function useEntryOptions(day: string) {
             accountId: i.accountId,
             planned: i.available,
             due: i.due,
+            invests: i.type === 'Expense' && Boolean(cur.buckets.find((b) => b.id === i.bucketId)?.investment),
           })),
         categories: categories.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
         unplanned: {
@@ -95,5 +96,5 @@ export function useEntryOptions(day: string) {
         return d ? { id: d.id, name: d.name, debtType: d.debtType, principalAmount: d.principalAmount, paymentPlan: d.paymentPlan } : null;
       },
     };
-  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget, cur.transactionsById, categories, goals, debts, settings, invest.investments, invest.now]);
+  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget, cur.buckets, cur.transactionsById, categories, goals, debts, settings, invest.investments, invest.now]);
 }

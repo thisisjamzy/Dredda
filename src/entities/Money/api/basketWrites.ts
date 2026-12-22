@@ -15,6 +15,7 @@ import {
   type CreateBucketInput,
   type CreateBucketLineItemInput,
 } from '@/src/core/shared/firestore/aggregation';
+import { bringInPastExpenses } from '@/src/core/shared/firestore/basketInvestments';
 import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
 
 /** A new basket and the items it starts with. */
@@ -56,11 +57,14 @@ export function savedBucketInput(b: FirestoreBucket): CreateBucketInput {
     ...keep('targetAmount'),
     ...keep('cadence'),
     ...keep('cadenceRule'),
+    ...keep('investment'),
   } as CreateBucketInput;
 }
 
-export async function editBasket(uid: string, basketId: string, input: CreateBucketInput): Promise<void> {
+/** `past`: the expenses it already holds become investments too, in the currency amounts are kept in. */
+export async function editBasket(uid: string, basketId: string, input: CreateBucketInput, past?: { currency: string } | null): Promise<void> {
   await updateBucket(uid, basketId, input);
+  if (past && input.investment) await bringInPastExpenses(uid, basketId, past.currency);
 }
 
 /** Delete is an archive: what was paid stays, and Undo (or Settings, archived baskets) brings it back. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { PieChart, Trash2, WalletCards } from 'lucide-react';
+import { PieChart, Trash2, TrendingUp, WalletCards } from 'lucide-react';
 import { amount, deleteEffects, fcfa, joinNames, type LedgerRow } from '@/src/entities/Money';
 import { Button, Dialog } from '@/src/shared/ui';
 import { useDeleteEntries } from './useDeleteEntries';
@@ -23,6 +23,7 @@ export function DeleteDialog({ rows, open, onClose, onDeleted }: Props) {
   const { run, busy, error, clearError } = useDeleteEntries();
   const effects = deleteEffects(rows);
   const one = rows.length === 1;
+  const invested = rows.filter((r) => r.bucketId && r.investment?.part === 'put_in').reduce((s, r) => s + Math.abs(r.amount), 0);
   const title = one ? `Delete ${rows[0].title}?` : `Delete ${rows.length} transactions?`;
   const budget = [
     ...effects.baskets.map((b) => `${joinNames(b.names)} ${b.names.length === 1 ? 'shows' : 'show'} ${amount(b.amount)} less paid in ${b.month}.`),
@@ -63,6 +64,15 @@ export function DeleteDialog({ rows, open, onClose, onDeleted }: Props) {
               <div>
                 <p className={styles.effectTitle}>The budget changes</p>
                 <p className={styles.effectText}>{budget}</p>
+              </div>
+            </li>
+          )}
+          {invested > 0 && (
+            <li>
+              <TrendingUp size={20} aria-hidden className={styles.icon} />
+              <div>
+                <p className={styles.effectTitle}>Your investments change</p>
+                <p className={styles.effectText}>{amount(invested)} less is put in. An investment with nothing left in it goes too, unless you have filled it in.</p>
               </div>
             </li>
           )}

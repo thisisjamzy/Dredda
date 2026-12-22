@@ -75,15 +75,17 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
             {error}
           </p>
         )}
-        {editing && (
-          <PressButton className={styles.delete} onClick={remove} disabled={busy}>
-            <Trash2 size={16} aria-hidden />
-            Delete this item
-          </PressButton>
-        )}
-        <Button onClick={save} loading={busy}>
-          {editing ? 'Save changes' : addLabel}
-        </Button>
+        <div className={styles.footer}>
+          {editing && (
+            <PressButton className={styles.delete} onClick={remove} disabled={busy}>
+              <Trash2 size={16} aria-hidden />
+              Delete this item
+            </PressButton>
+          )}
+          <Button onClick={save} loading={busy}>
+            {editing ? 'Save changes' : addLabel}
+          </Button>
+        </div>
       </div>
     </Dialog>
   );

@@ -1,4 +1,5 @@
 .body {
+  composes: form from '../../../shared/ui/PopupLayout.module.css';
   display: grid;
   gap: var(--space-4);
 }

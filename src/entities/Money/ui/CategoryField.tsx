@@ -38,7 +38,7 @@ export function CategoryField({ value, onChange, categories, type, label = 'Cate
   };
 
   return (
-    <div className={styles.field}>
+    <div data-field className={styles.field}>
       <Select
         label={label}
         showLabel

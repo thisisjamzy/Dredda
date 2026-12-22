@@ -32,7 +32,7 @@ export function Select<V extends string>({ value, options, onChange, label, show
   const labelId = useId();
   const chosen = options.find((o) => o.value === value);
   return (
-    <div className={`${styles.field} ${className ?? ''}`}>
+    <div data-field className={`${styles.field} ${className ?? ''}`}>
       {showLabel && (
         <span id={labelId} className={styles.label}>
           {label}

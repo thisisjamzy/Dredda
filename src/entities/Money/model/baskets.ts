@@ -27,6 +27,8 @@ export interface BasketSource extends CadenceBasket {
   archived: boolean;
   deadline: Stamp | null;
   targetAmount?: number | null;
+  /** Every expense in it is also money put into an investment. */
+  investment?: boolean | null;
   defaultPaidFrom?: string | null;
   repeats?: 'monthly' | 'once' | null;
   kind?: 'Fixed' | 'Variable';

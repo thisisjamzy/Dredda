@@ -101,7 +101,7 @@ export function AddMoneyDialog({ onClose, now, wallets, onDone, investment: v }:
   const save = async () => {
     setTried(true);
     if (problem) return;
-    const { ok, value } = await run((uid, ctx) => putMoreIn(uid, v, 'put_in', { amount: n, date: toDate(day), walletId: walletId!, note }, ctx));
+    const { ok, value } = await run((uid, ctx) => putMoreIn(uid, v.source, 'put_in', { amount: n, date: toDate(day), walletId: walletId!, note }, ctx));
     if (!ok) return;
     onDone(`${amount(n)} added to ${v.name}`, value ?? undefined);
     onClose();

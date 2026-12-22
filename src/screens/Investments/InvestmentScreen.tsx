@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarX, Check, ChevronDown, Download, MoreHorizontal, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
@@ -10,6 +11,7 @@ import {
   amount,
   handOverDebtMessage,
   historyRows,
+  incomeHref,
   investmentFacts,
   investmentView,
   isSettled,
@@ -24,13 +26,16 @@ import {
   unsettleReturn,
   useDone,
   useInvestments,
+  useMoneyFrom,
   useWalletWriter,
   Words,
   type ExpectedReturn,
   type HistoryRow,
+  type InvestmentEntry,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { AddMoneyDialog, CatchUpDialog, CloseInvestmentDialog, DeleteInvestmentDialog, InvestmentDialog, ReinvestDialog, ReturnDialog } from '@/src/features/Investments';
+import { PaymentLinkDialog } from '@/src/features/LinkPayments';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { DebtCard } from '@/src/widgets/DebtsOverview';
 import { DateTile, recordStyles as styles } from '@/src/widgets/MoneyRecord';
@@ -54,6 +59,9 @@ export function InvestmentScreen({ id }: { id: string }) {
   const { now, wallets, walletName } = data;
   const source = data.investments.find((i) => i.id === id);
   const v = useMemo(() => (source ? investmentView(source, now) : null), [source, now]);
+  const { money, loading: moneyLoading } = useMoneyFrom(source, data.investments);
+  const [picking, setPicking] = useState(false);
+  const [linking, setLinking] = useState<InvestmentEntry | null>(null);
   const [menu, setMenu] = useState(false);
   const [form, setForm] = useState<Form>(null);
   /** The expected return being recorded; null for the oldest one open. */
@@ -106,6 +114,7 @@ export function InvestmentScreen({ id }: { id: string }) {
   const history = historyRows(v, walletName);
   const rows = all ? history : history.slice(0, FEW);
   const start = startLine(v, walletName);
+  const putIns = source.entries.filter((e) => e.part === 'put_in').sort((a, b) => b.date.getTime() - a.date.getTime());
   const said = source.closed ? { out: 'You took your money out', sold: 'You sold your share', failed: 'It failed' }[source.closed.way] : '';
   // Reinvesting starts from the wallet its returns go to, or last went to.
   const landsIn = source.plan?.walletId ?? source.entries.filter((e) => e.part === 'return').at(-1)?.walletId ?? null;
@@ -230,6 +239,55 @@ export function InvestmentScreen({ id }: { id: string }) {
               <p className={styles.muted}>
                 <Words text={payback.line} />
               </p>
+            </section>
+          )}
+          {money.length > 0 && !moneyLoading && (
+            <section aria-labelledby="investment-from">
+              <div className={styles.between}>
+                <h2 id="investment-from" className={styles.h2}>
+                  Paid from income
+                </h2>
+                <div className={styles.anchor}>
+                  <PressButton className={styles.link} aria-haspopup={putIns.length > 1 ? 'menu' : 'dialog'} aria-expanded={putIns.length > 1 ? picking : undefined} onClick={() => (putIns.length > 1 ? setPicking((p) => !p) : setLinking(putIns[0]))}>
+                    Change
+                  </PressButton>
+                  <AnchoredMenu open={picking} onClose={() => setPicking(false)} label="Which payment?" align="end" className={styles.menu}>
+                    {putIns.map((e) => (
+                      <MenuRow
+                        key={e.id}
+                        icon={ArrowUpRight}
+                        title={amount(e.amount)}
+                        note={`${day(e.date)}, from ${walletName(e.walletId)}`}
+                        onClick={() => {
+                          setPicking(false);
+                          setLinking(e);
+                        }}
+                      />
+                    ))}
+                  </AnchoredMenu>
+                </div>
+              </div>
+              <dl className={styles.facts}>
+                {money.map((m) => (
+                  <div key={m.incomes.map((i) => i.id).join('|') || 'none'}>
+                    <dt>
+                      {m.incomes.length === 0
+                        ? 'Not from an income'
+                        : m.incomes.map((i, n) => (
+                            <span key={i.id}>
+                              {n > 0 && ' and '}
+                              <Link href={incomeHref(i.id)} className={own.income}>
+                                {i.name}
+                              </Link>
+                            </span>
+                          ))}
+                    </dt>
+                    <dd>
+                      <Amount value={m.amount} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </section>
           )}
           <section className={styles.details}>
@@ -370,6 +428,7 @@ export function InvestmentScreen({ id }: { id: string }) {
         </div>
       </div>
 
+      {linking && <PaymentLinkDialog onClose={() => setLinking(null)} payment={{ id: linking.id, name: linking.note || v.name, date: linking.date, amount: linking.amount, item: linking.paid?.item ?? null, incomeId: linking.paid ? linking.paid.incomeId : null, said: linking.paid?.said ?? false }} onDone={done} />}
       {form === 'edit' && <InvestmentDialog onClose={close} now={now} wallets={wallets} investment={source} onDone={done} onDelete={() => setForm('delete')} />}
       {form === 'return' && <ReturnDialog onClose={close} now={now} investment={v} due={answering ?? undefined} wallets={wallets} onDone={done} />}
       {form === 'late' && <CatchUpDialog onClose={close} investment={v} wallets={wallets} onDone={done} />}

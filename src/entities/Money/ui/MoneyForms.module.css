@@ -2,6 +2,7 @@
    Investments, sections 3 to 5). */
 
 .body {
+  composes: form from '../../../shared/ui/PopupLayout.module.css';
   display: grid;
   gap: var(--space-5);
 }

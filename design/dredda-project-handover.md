@@ -89,6 +89,7 @@ These are James's decisions. Do not reverse them without asking.
 - A basket holds items. Each item has a category, a due date and a wallet.
 - Every expense sits in a basket. Each month has its own **one-time basket** for that month's extra expenses.
 - A basket can be shared or printed like a receipt, and the user chooses what it shows.
+- **Investment basket (James, 22 December 2026).** A switch in the New basket and Edit basket forms, for things to pay for; nothing else about the basket looks different. It plans what will be spent to invest. Every expense recorded in it is an ordinary expense (the money leaves the wallet and counts in the budget and for the income it was planned from) and is also money put into an investment. Each item has one investment: the first expense makes it, later ones add to it, and after it is closed the next one starts another. Changing or deleting the expense changes the investment; an investment left with nothing in it goes too, unless somebody has filled it in. Marking a basket that already holds expenses offers to bring them in. Turning the switch off keeps the investments already made.
 
 ### Investments (19 December 2026)
 - An investment is money put into something that should pay back: a business, a bond, a scheme. It mirrors a debt you are owed, and sits under **Track**, next to Debts.
@@ -96,6 +97,7 @@ These are James's decisions. Do not reverse them without asking.
 - Expected returns have a cadence (every day, week, month or year) and are either a **fixed amount** or a **percentage of what was put in**. Returns land in a chosen wallet, and show in the Payments calendar.
 - A return is recorded against its investment, either from the investment or as an income in a new entry ("Basket or investment"). A late return shows as overdue, like a debt payment.
 - **Recovered** is returns received divided by everything put in. **Still to recover** is what is put in minus returns. After that point every return is profit.
+- **Paid from income (22 December 2026):** an investment's page says which income its money came from, with a link to that income, and lets people change it for each payment. It is the income the expense was paid from, or the one its basket item is planned from.
 - **Reinvesting** happens later, from the wallet: returns sitting in a wallet are moved back into the investment and count as more money put in. There is no reinvesting while recording a return.
 - **Add more money** puts fresh money in from a wallet. Closing asks how it ended: money taken out, a share sold, or a failure (what did not come back is a loss).
 - **What is in a wallet:** every wallet shows its money by where it came from: free money (income and transfers in), returns from each investment and savings. Spending uses free money first, then returns. Savings are never touched unless the user chooses.
@@ -148,6 +150,7 @@ Home is the hub. It shows the total, spendable and savings, some wallets, recent
 - **New direction, from `Design Inspo/Budgets`:** The main card holds the total, a thin line and two supporting figures. On desktop, the summary sits in a 400 wide left column and the list or chart in the 848 wide right column. Done on all the Baskets list screens except the empty one, and on the main Budget screen. Budget's other screens still show the older layout.
 - **Inside a basket (18 December):** no back button row on web or tablet; the three-dot menu sits right after the page title. The basket card shows the whole basket, never a month. Choosing a month and filtering items live in the three-dot menu (Edit basket, See one month, Filter items, Share or print). On desktop the figures beside the card are a bordered grid of 3 columns and 2 rows; tablet and mobile keep 2 by 2.
 - Forms are full screen on mobile and a pop-up on tablet and desktop. New entry is the exception: a page of its own on every size.
+- **Pop-ups are wide (James, 22 December 2026):** a pop-up in the middle of the page takes at least 70% of the window's width on tablet and desktop, up to 1600. Its fields sit two to a row, longer text keeps to a readable line, and its buttons sit on the right at their own size, never stretched across. The frames in the design file still show the older, narrow pop-ups; this rule wins.
 - **Dredda cards (19 December):** label at the top, the amount, then the note (such as "Across 2 debts") just under the amount, then the line and the chip rows. The mixed debts card is labelled "Total Debt", as James set it.
 - Keep it simple, but never bare. Do not ask people for data the app already has.
 

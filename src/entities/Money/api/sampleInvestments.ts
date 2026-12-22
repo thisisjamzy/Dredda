@@ -19,7 +19,7 @@ export const SAMPLE_INVESTMENTS: InvestmentSource[] = [
     notes: 'Layers, 400 birds in Buea',
     startDate: at(2026, 6, 1),
     plan: { mode: 'fixed', value: 25000, every: 'month', first: at(2026, 7, 1), from: at(2026, 6, 1), walletId: 'everyday' },
-    entries: [entry('p-in', 'put_in', at(2026, 6, 1), 300000, 'everyday'), ...returns('p', at(2026, 7, 1), 'month', 6, 25000, 'everyday'), entry('p-more', 'reinvested', at(2026, 11, 2), 50000, 'everyday')],
+    entries: [{ ...entry('p-in', 'put_in', at(2026, 6, 1), 300000, 'everyday'), paid: { item: null, incomeId: 'pay', said: false } }, ...returns('p', at(2026, 7, 1), 'month', 6, 25000, 'everyday'), entry('p-more', 'reinvested', at(2026, 11, 2), 50000, 'everyday')],
   },
   {
     ...base,
@@ -29,7 +29,7 @@ export const SAMPLE_INVESTMENTS: InvestmentSource[] = [
     notes: 'Bike for town rides',
     startDate: at(2026, 9, 7),
     plan: { mode: 'fixed', value: 12000, every: 'week', first: at(2026, 9, 14), from: at(2026, 9, 7), walletId: 'mtn' },
-    entries: [entry('t-in', 'put_in', at(2026, 9, 7), 450000, 'everyday'), ...returns('t', at(2026, 9, 14), 'week', 13, 12000, 'mtn')],
+    entries: [{ ...entry('t-in', 'put_in', at(2026, 9, 7), 300000, 'everyday'), paid: { item: null, incomeId: 'takings', said: false } }, { ...entry('t-in-2', 'put_in', at(2026, 9, 7), 150000, 'everyday'), paid: { item: null, incomeId: null, said: true } }, ...returns('t', at(2026, 9, 14), 'week', 13, 12000, 'mtn')],
   },
   {
     ...base,

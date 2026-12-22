@@ -4,6 +4,7 @@
 // is worked out from them. Pure, tested in test/moneyInvestments.test.ts.
 
 import { dayOfReturn, returnsInMonth, type ReturnDay, type ReturnEvery } from '@/src/core/shared/budget/investmentReturns';
+import { isDebtKey } from '@/src/core/shared/budget/funding';
 import type { FieldDef, ListQuery } from '@/src/core/shared/listQuery/engine';
 import type { InvestmentPart } from '@/src/core/shared/firestore/types';
 import { dayKeyOf } from './basketForm';
@@ -25,6 +26,15 @@ export interface InvestmentPlan {
   walletId: string | null;
 }
 
+/** What an entry says of the income that paid for it, as stored (incomeLedger.ts reads it the same way). */
+export interface PaidFrom {
+  item: { bucketId: string; itemId: string } | null;
+  /** Undefined: whatever its item is planned from. Null: not from an income. */
+  incomeId: string | null | undefined;
+  /** Somebody said "not from an income" here. */
+  said: boolean;
+}
+
 /** One transaction of an investment. */
 export interface InvestmentEntry {
   id: string;
@@ -37,6 +47,8 @@ export interface InvestmentEntry {
   due: string | null;
   /** An income of its own already counts it in its month. */
   elsewhere?: boolean;
+  /** Money put in: the basket item it was planned as, and the income it was said to be paid from (see PaidFrom). */
+  paid?: PaidFrom;
 }
 
 /** A past return with no transaction: its money was in the wallets already, so it names no wallet. */
@@ -55,6 +67,8 @@ export interface InvestmentSource {
   plan: InvestmentPlan | null;
   missed: string[];
   closed: { way: CloseInvestmentWay; date: Date } | null;
+  /** The investment basket's item its money is planned as. */
+  basketItem?: { bucketId: string; itemId: string } | null;
   entries: InvestmentEntry[];
 }
 
@@ -391,6 +405,38 @@ export function startLine(v: InvestmentView, walletName: (id: string | null) => 
   const day = `${fullDay(s.startDate).slice(4)}`;
   const value = s.opening ? s.opening.putIn : (firstPutIn(s)?.amount ?? 0);
   return { note: `${day}${first?.walletId ? `, from ${walletName(first.walletId)}` : ''}${s.opening ? ', before Dredda' : ''}`, amount: marked(value) };
+}
+
+/** The incomes one entry was paid from: what it says itself, or what its item is planned from (`plan`). */
+export function incomesOfEntry(p: PaidFrom | undefined, plan: string[]): string[] {
+  if (!p) return [];
+  if (p.incomeId) return [p.incomeId];
+  if (!p.item) return [];
+  // A payment of something planned from a loan never names the loan: its part counts all the same.
+  return p.incomeId === null ? (p.said ? [] : plan.filter(isDebtKey)) : plan;
+}
+
+/** Money put in from the same incomes. */
+export interface MoneyFrom {
+  /** Empty: not from an income. */
+  incomes: { id: string; name: string }[];
+  amount: number;
+  entries: InvestmentEntry[];
+}
+
+/** Where the money put in came from, the biggest first. */
+export function moneyFrom(s: InvestmentSource, planOf: (item: { bucketId: string; itemId: string }, date: Date) => string[], nameOf: (id: string) => string): MoneyFrom[] {
+  const groups = new Map<string, MoneyFrom>();
+  for (const e of s.entries) {
+    if (e.part !== 'put_in') continue;
+    const ids = [...new Set(incomesOfEntry(e.paid, e.paid?.item ? planOf(e.paid.item, e.date) : []))];
+    const key = [...ids].sort().join('|');
+    const g = groups.get(key) ?? { incomes: ids.map((id) => ({ id, name: nameOf(id) })), amount: 0, entries: [] };
+    g.amount = r2(g.amount + e.amount);
+    g.entries.push(e);
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => b.amount - a.amount);
 }
 
 // ---- What a form says before saving ----

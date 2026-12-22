@@ -11,6 +11,7 @@ import {
   fcfa,
   monthWord,
   OFTEN_CHOICES,
+  Optional,
   savedBucketInput,
   useWalletWriter,
   type BasketDraft,
@@ -18,7 +19,7 @@ import {
   type BasketSource,
 } from '@/src/entities/Money';
 import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
-import { Button, ChoiceChips, DateField, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
+import { Button, Checkbox, ChoiceChips, DateField, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
 import styles from './EditBasket.module.css';
 
 type Props = {
@@ -41,6 +42,10 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
   const [draft, setDraft] = useState<BasketDraft>(initial);
   const [tried, setTried] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [past, setPast] = useState(true);
+  // Just marked, with expenses already in it: they can become investments too.
+  const [unfinished, setUnfinished] = useState(false);
+  const hasPast = draft.invests && (!initial.invests || unfinished) && Object.values(plan.paid).some((n) => n > 0.5);
   const { run, busy, error, clearError } = useWalletWriter();
   const problems = basketProblems({ ...draft, each: '1', walletId: draft.walletId ?? 'x', fromId: draft.fromId ?? 'x', toId: 'y' }, names, plan.name);
   const set = (patch: Partial<BasketDraft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -61,7 +66,8 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
       setTried(true);
       return;
     }
-    const { ok } = await run((uid) => editBasket(uid, plan.id, editedBucketInput(savedBucketInput(bucket!), { ...draft, fromId: draft.walletId }, draft.often !== initial.often)));
+    const { ok } = await run((uid, ctx) => editBasket(uid, plan.id, editedBucketInput(savedBucketInput(bucket!), { ...draft, fromId: draft.walletId }, draft.often !== initial.often), hasPast && past ? { currency: ctx.base } : null));
+    setUnfinished(!ok && hasPast && past);
     if (ok) {
       onSaved(`${draft.name.trim()} saved`);
       close();
@@ -156,19 +162,26 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
             <Select label="Ends" showLabel value={draft.endMonth ?? ''} options={[{ value: '', label: 'No end date' }, ...months.slice(12)]} onChange={(v) => set({ endMonth: v || null })} />
           </div>
         )}
+        {draft.kind === 'expense' && (
+          <Optional title="Investment basket" note="Every expense you record in it is also money put into an investment, which you can fill in later" on={draft.invests} onChange={(invests) => set({ invests })}>
+            {hasPast ? <Checkbox checked={past} onChange={setPast} label="Also for the expenses already in it" hideLabel={false} /> : undefined}
+          </Optional>
+        )}
         <p className={styles.muted}>Changing how often or the wallet changes the basket for the months ahead. Each item keeps its own date and wallet.</p>
         {error && (
           <p className={styles.problem} role="alert">
             {error}
           </p>
         )}
-        <PressButton className={styles.deleteLink} onClick={() => setDeleting(true)}>
-          <Trash2 size={16} aria-hidden />
-          Delete this basket
-        </PressButton>
-        <Button onClick={save} loading={busy}>
-          Save changes
-        </Button>
+        <div className={styles.footer}>
+          <PressButton className={styles.deleteLink} onClick={() => setDeleting(true)}>
+            <Trash2 size={16} aria-hidden />
+            Delete this basket
+          </PressButton>
+          <Button onClick={save} loading={busy}>
+            Save changes
+          </Button>
+        </div>
       </div>
     </Dialog>
   );

@@ -1,6 +1,7 @@
 /* Close for a month, and Postpone (design page Payments calendar, section 2). */
 
 .body {
+  composes: form from '../../shared/ui/PopupLayout.module.css';
   display: grid;
   gap: var(--space-5);
 }

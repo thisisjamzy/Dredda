@@ -129,7 +129,7 @@ test('an old repayment that missed its plan is offered, linked, and taken back e
     assert.equal(old.v.uses[0].spent, 0, shape);
     assert.deepEqual(old.matches.map((m) => m.id), [id], shape);
 
-    const undo = await linkPayments(UID, old.matches.map((m) => ({ id: m.id, item: { bucketId: m.bucketId, itemId: m.itemId } })));
+    const undo = await linkPayments(UID, old.matches.map((m) => ({ id: m.id, item: { bucketId: m.bucketId, itemId: m.itemId } })), ctx);
     const now = await pageOf(line);
     assert.deepEqual([now.v.uses[0].spent, now.v.left, now.matches.length], [120000, 780000, 0], shape);
     assert.equal((await scheduleOf(van))[0].repaymentId, made.repaymentId);
@@ -152,7 +152,7 @@ test('what Dreda saved on a loan\'s item as "not from an income" counts for the 
   const p = await pageOf(line);
   assert.deepEqual([p.v.uses[0].spent, p.v.spentOffPlan, p.matches.length], [120000, 0, 0]);
   // Said in Dredda, "not from an income" is kept, and is not offered again.
-  const undo = await linkPayment(UID, id, { item: { bucketId: 'debt-repayments', itemId }, income: null });
+  const undo = await linkPayment(UID, id, { item: { bucketId: 'debt-repayments', itemId }, income: null }, ctx);
   const q = await pageOf(line);
   assert.deepEqual([q.v.uses[0].spent, q.matches.length], [0, 0]);
   await undo(UID);
@@ -164,9 +164,9 @@ test('a payment can be put on another income by hand, or on none', async () => {
   await payDebt(UID, van, { amount: 120000, date: DEC(20), walletId: wallet, note: '', scheduledId: null, planned: false }, ctx);
   const t = (await all(transactionsRef(UID))).find((x) => x.isDebtRepayment)!;
   const tenant = (await budgetOf('2026-12')).find('Tenant').itemId;
-  await linkPayment(UID, t.id, { item: null, income: tenant });
+  await linkPayment(UID, t.id, { item: null, income: tenant }, ctx);
   assert.deepEqual([(await pageOf(tenant)).v.spentOffPlan, (await pageOf(line)).v.spent, (await scheduleOf(van))[0].repaymentId], [120000, 0, null]);
-  await linkPayment(UID, t.id, { item: null, income: null });
+  await linkPayment(UID, t.id, { item: null, income: null }, ctx);
   assert.equal((await pageOf(tenant)).v.spent, 0);
 });
 

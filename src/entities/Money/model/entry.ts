@@ -76,6 +76,8 @@ export interface EntryItem {
   /** Planned for the month, and the next date it is due: a bill has one. For the preview. */
   planned?: number;
   due?: Date | null;
+  /** In an investment basket: an expense on it is also money put into an investment. */
+  invests?: boolean;
 }
 
 export interface EntryCategory {

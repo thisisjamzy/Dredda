@@ -202,6 +202,7 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
           </div>
           <p className={styles.line}>
             {view.line}
+            {source?.investment && ', investment basket'}
             {!view.wholeBasket && month !== current && <span className={styles.monthTag}>, showing {view.months.find((m) => m.month === month)?.label ?? month}</span>}
           </p>
         </div>

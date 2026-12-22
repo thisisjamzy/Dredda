@@ -8,6 +8,11 @@
   min-width: 0;
 }
 
+.income {
+  color: var(--color-text-link);
+  font-weight: var(--weight-semibold);
+}
+
 .historyHead,
 .wideCell {
   display: none;

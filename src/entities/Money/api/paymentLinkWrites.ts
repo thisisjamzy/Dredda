@@ -9,7 +9,9 @@
 import { deleteField, getDoc, getDocs, query, runTransaction, where } from 'firebase/firestore';
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
 import { storedLink, syncLinkedItemPayment } from '@/src/core/shared/firestore/aggregation';
+import { followBasketInvestment, investmentFields, settleBasketInvestment } from '@/src/core/shared/firestore/basketInvestments';
 import { bucketLineItemRef, debtRef, repaymentsRef, transactionRef } from '@/src/core/shared/firestore/refs';
+import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import type { FirestoreScheduledRepayment, FirestoreTransaction } from '@/src/core/shared/firestore/types';
 
 type Undo = (uid: string) => Promise<void>;
@@ -26,21 +28,24 @@ type Fields = Pick<FirestoreTransaction, 'bucketItem' | 'fundingLineId' | 'fundi
 
 const same = (a: Item | null | undefined, b: Item | null | undefined) => (a?.itemId ?? null) === (b?.itemId ?? null) && (a?.bucketId ?? null) === (b?.bucketId ?? null);
 
-async function setFields(uid: string, id: string, next: Fields): Promise<{ before: Fields; payment: FirestoreTransaction }> {
+async function setFields(uid: string, id: string, next: Fields, currency: string): Promise<{ before: Fields; payment: FirestoreTransaction }> {
   const ref = transactionRef(uid, id);
   const { before, payment } = await runTransaction(getFirebaseFirestore(), async (tx) => {
     const data = (await tx.get(ref)).data();
     if (!data) throw new Error('This payment is not there any more.');
     if (data.excluded) throw new Error('This payment is left out of your figures, so it cannot be linked.');
     if (next.bucketItem && !(await tx.get(bucketLineItemRef(uid, next.bucketItem.bucketId, next.bucketItem.itemId))).exists()) throw new Error('That item is not there any more.');
+    const invested = await followBasketInvestment(tx, uid, data, { link: next.bucketItem ?? null, type: data.type, direction: data.direction, date: data.date.toDate(), debt: Boolean(data.isDebtRepayment || data.linkedDebtId) }, currency);
+    invested.write();
     const or = <T>(v: T | undefined) => (v === undefined ? deleteField() : v);
-    tx.update(ref, { bucketItem: or(next.bucketItem), fundingLineId: or(next.fundingLineId), fundingSource: or(next.fundingSource) } as never);
+    tx.update(ref, { bucketItem: or(next.bucketItem), fundingLineId: or(next.fundingLineId), fundingSource: or(next.fundingSource), ...investmentFields(invested) } as never);
     return { before: { bucketItem: data.bucketItem, fundingLineId: data.fundingLineId, fundingSource: data.fundingSource }, payment: { ...data, id } as FirestoreTransaction };
   });
   if (!same(before.bucketItem, next.bucketItem)) {
     if (before.bucketItem) await syncLinkedItemPayment(uid, storedLink(before.bucketItem)!, id, 'expense', null);
     if (next.bucketItem) await syncLinkedItemPayment(uid, next.bucketItem, id, 'expense', { amount: payment.amount, date: payment.date.toDate() });
   }
+  await settleBasketInvestment(uid, payment.linkedInvestmentId);
   return { before, payment };
 }
 
@@ -79,29 +84,29 @@ async function followSchedule(uid: string, payment: FirestoreTransaction, from: 
 }
 
 /** Links one payment to a planned item, an income, or neither. */
-export async function linkPayment(uid: string, id: string, to: PaymentTarget): Promise<Undo> {
+export async function linkPayment(uid: string, id: string, to: PaymentTarget, ctx: Pick<CurrencyContext, 'base'>): Promise<Undo> {
   const next: Fields = {
     bucketItem: to.item ? { bucketId: to.item.bucketId, itemId: to.item.itemId } : null,
     // "Not from an income" on an item has no source: Dreda's own null always has one, and
     // on an item planned from a loan it says nothing (incomeLedger.ts).
     ...(to.income === 'plan' ? {} : { fundingLineId: to.income, fundingSource: to.income === null && to.item ? null : ('user' as const) }),
   };
-  const { before, payment } = await setFields(uid, id, next);
+  const { before, payment } = await setFields(uid, id, next, ctx.base);
   const schedule = await followSchedule(uid, payment, before.bucketItem ?? null, to.item);
   return async (u) => {
     await schedule?.(u);
-    await setFields(u, id, before);
+    await setFields(u, id, before, ctx.base);
   };
 }
 
 /** Links several payments, each to the item confirmed for it. If one fails, the ones before it are taken back. */
-export async function linkPayments(uid: string, list: { id: string; item: Item }[]): Promise<Undo> {
+export async function linkPayments(uid: string, list: { id: string; item: Item }[], ctx: Pick<CurrencyContext, 'base'>): Promise<Undo> {
   const undos: Undo[] = [];
   const back: Undo = async (u) => {
     for (const undo of [...undos].reverse()) await undo(u);
   };
   try {
-    for (const l of list) undos.push(await linkPayment(uid, l.id, { item: l.item, income: 'plan' }));
+    for (const l of list) undos.push(await linkPayment(uid, l.id, { item: l.item, income: 'plan' }, ctx));
   } catch (caught) {
     await back(uid);
     throw caught;

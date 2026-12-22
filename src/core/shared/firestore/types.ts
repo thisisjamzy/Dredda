@@ -178,6 +178,8 @@ export interface FirestoreInvestment {
    *  the wallets' balances (its amount), or a day a bigger payment covered (0). */
   settled?: { due: string; amount: number }[];
   closed: { way: 'out' | 'sold' | 'failed'; date: Timestamp } | null;
+  /** The investment basket's item whose expenses it is made of (basketInvestments.ts). */
+  basketItem?: BucketItemLink | null;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -703,6 +705,9 @@ export interface FirestoreBucket {
   // Kept by the app, not the user: 'debt_repayments' holds scheduled debt
   // repayments' budget lines (src/shared/firestore/debtSchedule.ts).
   managed?: 'debt_repayments' | null;
+  // Dredda's own (not in Dreda): every expense recorded in it is also money
+  // put into an investment (basketInvestments.ts).
+  investment?: boolean | null;
   // The New basket form's defaults for the items added to it (all
   // optional; older baskets read as none): the category, the first month,
   // whether items repeat, where they're paid from ('account:<id>',
@@ -764,6 +769,8 @@ export interface FirestoreBucketLineItem {
   ref?: string | null;
   id: string;
   goalId: string;
+  // Dredda's own: the investment an investment basket's expenses go into.
+  investmentId?: string | null;
   name: string;
   description: string;
   amount: number;

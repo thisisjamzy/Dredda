@@ -169,6 +169,7 @@
 }
 
 .doneActions {
+  composes: centredActions from '../../shared/ui/PopupLayout.module.css';
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);

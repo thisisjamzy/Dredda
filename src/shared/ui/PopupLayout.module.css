@@ -1,0 +1,79 @@
+/* How a pop-up uses its width (James, 22 December 2026: at least 70% of the
+ * window). Compose these in a pop-up's own styles. They answer to the
+ * pop-up's width, so the same form is one column on a phone or in a page. */
+
+/* A form: fields sit two to a row, everything else takes the whole row. */
+.form {
+  align-items: start;
+}
+
+/* Cancel and Save, on the right, as wide as they need to be. */
+.actions {
+  min-width: 0;
+}
+
+/* Something to press on the left (Delete), the button that saves on the right. */
+.footer {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The same under centred words. */
+.centredActions {
+  min-width: 0;
+}
+
+/* Words to read keep to a line that is easy to follow. */
+.words {
+  max-width: 42rem;
+}
+
+@container popup (min-width: 34rem) {
+  .form.form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3);
+  }
+
+  .form > * {
+    grid-column: 1 / -1;
+  }
+
+  .form > [data-field] {
+    grid-column: auto;
+  }
+
+  /* One on its own takes the row, so no half is left empty. */
+  .form > :not([data-field]) + [data-field]:not(:has(+ [data-field])),
+  .form > [data-field]:first-child:not(:has(+ [data-field])) {
+    grid-column: 1 / -1;
+  }
+
+  .actions.actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .centredActions.centredActions {
+    display: flex;
+    justify-content: center;
+  }
+
+  .footer.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .footer.footer > button:last-child {
+    width: auto;
+    min-width: 11rem;
+    margin-left: auto;
+  }
+
+  .actions.actions > button,
+  .centredActions.centredActions > button,
+  .centredActions.centredActions > a {
+    width: auto;
+    min-width: 11rem;
+  }
+}

@@ -68,6 +68,7 @@ export { linkPayment, linkPayments, type PaymentTarget } from './api/paymentLink
 export { PastReturns, type PaidInto } from './ui/PastReturns';
 export * from './model/walletParts';
 export { useInvestments, type InvestmentsData } from './api/useInvestments';
+export { useMoneyFrom } from './api/useMoneyFrom';
 export { useHeldReturns } from './api/useHeldReturns';
 export * from './api/investmentWrites';
 export * from './api/incomeWrites';

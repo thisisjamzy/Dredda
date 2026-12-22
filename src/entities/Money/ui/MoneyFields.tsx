@@ -17,7 +17,7 @@ export { styles as formStyles };
 export const toDate = (day: string) => dateOfDay(day) ?? new Date(NaN);
 
 /** A switch with a line under its name; what it needs opens below it. */
-export function Optional({ title, note, on, onChange, children }: { title: string; note: string; on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+export function Optional({ title, note, on, onChange, children }: { title: string; note: string; on: boolean; onChange: (on: boolean) => void; children?: ReactNode }) {
   return (
     <div className={styles.optional}>
       <Switch
@@ -32,7 +32,7 @@ export function Optional({ title, note, on, onChange, children }: { title: strin
         }
       />
       <AnimatePresence initial={false}>
-        {on && (
+        {on && children && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring}>
             <div className={styles.optionalBody}>{children}</div>
           </motion.div>

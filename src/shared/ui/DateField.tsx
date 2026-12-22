@@ -35,7 +35,7 @@ export function DateField({ label, value, onChange, placeholder = 'Choose a date
   const date = toDate(value);
   const shown = date ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : placeholder;
   return (
-    <div className={`${styles.field} ${className ?? ''}`}>
+    <div data-field className={`${styles.field} ${className ?? ''}`}>
       <span id={labelId} className={styles.label}>
         {label}
       </span>

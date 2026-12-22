@@ -82,6 +82,7 @@ import type {
   InvestmentPart,
 } from './types';
 import { guardWrite } from './writeGuard';
+import { followBasketInvestment, investmentFields, settleBasketInvestment } from './basketInvestments';
 import { debtFigures, splitChanged } from '../debt/interest';
 import { markRefDeleted, setDocWithRef, stampOrRestoreRef, stampRef, runRefTransaction } from '@/src/core/shared/refs/registry';
 
@@ -392,7 +393,10 @@ export async function createTransactionWithAggregationWrite(input: CreateTransac
 
   await runRefTransaction(db, async (tx) => {
     const accountSnap = await tx.get(accountRef(uid, input.accountId));
-    writeTransactionContribution(tx, uid, input, accountSnap.data(), ctx);
+    // An expense in an investment basket is money put into its investment.
+    const invested = input.investment ? null : await followBasketInvestment(tx, uid, null, { link: input.bucketItem ?? null, type: input.type, direction: input.direction, date: input.date, debt: Boolean(input.isDebtRepayment || input.linkedDebtId) }, ctx.base);
+    writeTransactionContribution(tx, uid, invested?.investment ? { ...input, investment: invested.investment } : input, accountSnap.data(), ctx);
+    invested?.write();
   });
 
   if (input.bucketItem) {
@@ -451,6 +455,7 @@ export async function updateTransactionWithAggregation(
   let oldMonth = '';
   let oldCategoryId: string | null = null;
   let oldLink: BucketItemLink | null = null;
+  let investmentBefore: string | null = null;
 
   await runRefTransaction(db, async (tx) => {
     const beforeSnap = await tx.get(transactionRef(uid, input.id));
@@ -486,6 +491,15 @@ export async function updateTransactionWithAggregation(
     if (accountIds.some((id) => accountSnaps.get(id)?.data()?.frozen)) {
       throw new Error('One of these wallets is frozen, unfreeze it before editing this transaction.');
     }
+    investmentBefore = before.linkedInvestmentId ?? null;
+    const invested = await followBasketInvestment(
+      tx,
+      uid,
+      before,
+      { link: input.bucketItem === undefined ? oldLink : input.bucketItem, type: input.type, direction: input.direction, date: input.date, debt: Boolean(before.isDebtRepayment || before.linkedDebtId) },
+      ctx.base
+    );
+    invested.write();
 
     tx.update(transactionRef(uid, input.id), {
       date: dateTimestamp,
@@ -503,6 +517,7 @@ export async function updateTransactionWithAggregation(
       ...(input.fundingSource !== undefined ? { fundingLineId: input.fundingLineId ?? null, fundingSource: input.fundingSource } : {}),
       ...(input.followsPlan ? { fundingLineId: deleteField(), fundingSource: deleteField() } : {}),
       ...unaccountedFlag,
+      ...investmentFields(invested),
       updatedAt: dateTimestamp,
     });
 
@@ -649,8 +664,7 @@ export async function updateTransactionWithAggregation(
   if (newLink) {
     await syncLinkedItemPayment(uid, newLink, input.id, 'expense', { amount: input.amount, date: input.date });
   }
-
-
+  await settleBasketInvestment(uid, investmentBefore);
 }
 
 /**
@@ -670,6 +684,7 @@ export async function deleteTransactionWithAggregation(uid: string, transactionI
   let categoryId: string | null = null;
   let month = '';
   let link: BucketItemLink | null = null;
+  let investmentBefore: string | null = null;
 
   await runRefTransaction(db, async (tx) => {
     const beforeSnap = await tx.get(transactionRef(uid, transactionId));
@@ -677,6 +692,7 @@ export async function deleteTransactionWithAggregation(uid: string, transactionI
     if (!before) throw new Error('This transaction no longer exists.');
     assertCounted(before);
     link = before.bucketItem ?? null;
+    investmentBefore = before.linkedInvestmentId ?? null;
     const accountId = before.accountId;
     categoryId = before.categoryId ?? null;
     month = before.month ?? monthKey(before.date.toDate());
@@ -741,6 +757,7 @@ export async function deleteTransactionWithAggregation(uid: string, transactionI
   });
 
   if (link) await syncLinkedItemPayment(uid, link, transactionId, 'expense', null);
+  await settleBasketInvestment(uid, investmentBefore);
 }
 
 /**
@@ -1237,11 +1254,13 @@ export interface BasketDefaults {
   fundingLineId?: string | null;
   // New items paid from (brief "income links", 7 Dec 2026).
   defaultLineId?: string | null;
+  // Dredda's own: see FirestoreBucket.investment.
+  investment?: boolean | null;
 }
 
 const basketDefaults = (input: BasketDefaults) => ({
   ...Object.fromEntries(
-    (['categoryId', 'startMonth', 'repeats', 'defaultPaidFrom', 'automationDefault', 'targetAmount', 'cadence', 'cadenceRule', 'fundingLineId'] as const)
+    (['categoryId', 'startMonth', 'repeats', 'defaultPaidFrom', 'automationDefault', 'targetAmount', 'cadence', 'cadenceRule', 'fundingLineId', 'investment'] as const)
       .filter((k) => input[k] !== undefined)
       .map((k) => [k, input[k] ?? null])
   ),
@@ -1314,7 +1333,7 @@ export async function duplicateBucket(uid: string, goalId: string): Promise<stri
   const items = await getDocs(bucketLineItemsRef(uid, goalId));
   for (const item of items.docs) {
     const data = item.data() as unknown as Record<string, unknown>;
-    const { ref: _r, id: _i, payments: _p, expenseId: _e, transferId: _t, completed: _c, completedAt: _ca, closedMonths: _cm, createdAt: _cr, updatedAt: _u, ...rest } = data;
+    const { ref: _r, id: _i, payments: _p, expenseId: _e, transferId: _t, completed: _c, completedAt: _ca, closedMonths: _cm, investmentId: _in, createdAt: _cr, updatedAt: _u, ...rest } = data;
     await setDocWithRef(uid, 'basketItem', bucketLineItemRef(uid, id, crypto.randomUUID()), {
       ...rest,
       goalId: id,
@@ -1893,6 +1912,7 @@ async function recordBucketLineItemPaymentWrite(
       tx.get(bucketRef(uid, goalId)),
     ]);
     const closes = fullyPaid && bucketSnap.data()?.kind !== 'Fixed' && !itemRepeats(lineItemSnap.data() ?? {}, bucketSnap.data());
+    const invested = await followBasketInvestment(tx, uid, null, { link: bucketItem, type: categoryType, direction, date: input.date, debt: false }, ctx.base);
     const unaccounted = Boolean(input.fromUnaccounted);
     // Paid straight from the Unjustified wallet: no real wallet to route
     // the money through, so no paired transfer.
@@ -1936,6 +1956,7 @@ async function recordBucketLineItemPaymentWrite(
         direction,
         createdBy: uid,
         bucketItem,
+        investment: invested.investment,
         incomeSubtype: categoryType === 'Income' ? (input.incomeSubtype ?? null) : null,
         ...(input.fundingSource !== undefined ? { fundingLineId: input.fundingLineId, fundingSource: input.fundingSource } : {}),
         ...(unaccounted ? { isUnjustifiedAdjustment: true, pairedTransferId } : {}),
@@ -1945,6 +1966,7 @@ async function recordBucketLineItemPaymentWrite(
       accountData,
       ctx
     );
+    invested.write();
     if (unaccounted && !direct && direction === 'Inflow') {
       // Income that was already counted in a check: out again to the
       // Unjustified wallet, so the wallet nets to no change.

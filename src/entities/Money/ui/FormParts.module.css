@@ -5,6 +5,7 @@
 }
 
 .actions {
+  composes: actions from '../../../shared/ui/PopupLayout.module.css';
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
   gap: var(--space-3);

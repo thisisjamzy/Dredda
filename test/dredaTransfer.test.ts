@@ -301,8 +301,13 @@ test("Dredda's own writer remakes the golden package's files exactly, from the s
 test('a Full backup holds the Dredda collections too and comes back through the import', async () => {
   const pkg = await golden();
   const docs = decodeRows(pkg.rows, makers).map((d) => ({ path: d.path, data: d.data }));
+  // An investment basket: the mark, its item's investment, and the investment's own way back (basketInvestments.ts).
+  const basket = docs.find((d) => /^goals\/[^/]+$/.test(d.path) && d.path !== 'goals/debt-repayments')!;
+  const item = docs.find((d) => d.path.startsWith(`${basket.path}/lineItems/`))!;
+  Object.assign(basket.data, { investment: true });
+  Object.assign(item.data, { investmentId: 'inv-1' });
   docs.push(
-    { path: 'investments/inv-1', data: { name: 'Njangi', startDate: new Timestamp(1790000000, 0), missed: [], amount: 50000 } },
+    { path: 'investments/inv-1', data: { name: 'Njangi', startDate: new Timestamp(1790000000, 0), missed: [], amount: 50000, basketItem: { bucketId: 'b-farm', itemId: 'i-hens' } } },
     { path: 'exchanges/x-1', data: { fromAmount: 100, fromCurrency: 'EUR', toAmount: 65000, toCurrency: 'XAF', date: new Timestamp(1790000000, 0) } },
     { path: 'rateHistory/2026-12-20', data: { day: '2026-12-20', rates: { EUR: 655.96 } } },
   );
@@ -317,6 +322,8 @@ test('a Full backup holds the Dredda collections too and comes back through the 
   assert.deepEqual(check.blockers, []);
   const plan = planWrites(decodeRows(read.pkg.rows, makers), check, UID, BATCH);
   assert.equal(plan.counts.investments, 1);
+  const written = (end: string) => plan.writes.find((w) => w.path.endsWith(end))!.data as Record<string, unknown>;
+  assert.deepEqual([written(basket.path).investment, written(item.path).investmentId, written('investments/inv-1').basketItem], [true, 'inv-1', { bucketId: 'b-farm', itemId: 'i-hens' }]);
   const proof = proveImport({ manifest: read.pkg.manifest, rows: read.pkg.rows, after: held(plan.writes), now: new Date('2026-12-21T12:00:00Z') });
   assert.deepEqual(proof.differences.filter((d) => d.group !== 'stats'), []);
 });

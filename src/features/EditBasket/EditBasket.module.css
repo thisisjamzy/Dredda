@@ -1,4 +1,5 @@
 .body {
+  composes: form from '../../shared/ui/PopupLayout.module.css';
   display: grid;
   gap: var(--space-4);
 }
@@ -79,8 +80,13 @@
 }
 
 .actions {
+  composes: actions from '../../shared/ui/PopupLayout.module.css';
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
   margin-top: var(--space-3);
+}
+
+.footer {
+  composes: footer from '../../shared/ui/PopupLayout.module.css';
 }

@@ -62,6 +62,8 @@ export interface BasketDraft {
   /** yyyy-MM: the last month, or null for no end. */
   endMonth: string | null;
   items: ItemDraft[];
+  /** Things to pay for: every expense in it is also money put into an investment. */
+  invests: boolean;
   // Money coming in
   incomeMode: IncomeMode;
   each: string;
@@ -100,6 +102,7 @@ export function emptyBasket(kind: BasketKindChoice, now: Date): BasketDraft {
     startMonth: monthKeyOfDate(now),
     endMonth: null,
     items: [],
+    invests: false,
     incomeMode: 'lump_sum',
     each: '',
     expectedOn: kind === 'income' ? 28 : 1,
@@ -198,6 +201,7 @@ export function bucketInputOf(d: BasketDraft, currency: string): CreateBucketInp
     defaultPaidFrom: (d.kind === 'savings' ? d.fromId : d.walletId) ? `account:${d.kind === 'savings' ? d.fromId : d.walletId}` : null,
     categoryId: d.kind === 'income' ? d.categoryId : null,
     targetAmount: d.kind === 'savings' && amountOf(d.target) > 0 ? amountOf(d.target) : null,
+    ...(d.kind === 'expense' && d.invests ? { investment: true } : {}),
   };
 }
 
@@ -256,7 +260,7 @@ export function itemInputsOf(d: BasketDraft, savingsCategoryId: string | null): 
 
 /** Edit basket: the fields of a saved bucket the form shows. */
 export function draftOfBucket(
-  b: { name: string; type?: string; cadence?: BasketCadence | null; repeats?: 'monthly' | 'once' | null; kind?: 'Fixed' | 'Variable'; deadline: { toDate(): Date } | null; startMonth?: string | null; defaultPaidFrom?: string | null; targetAmount?: number | null },
+  b: { name: string; type?: string; cadence?: BasketCadence | null; repeats?: 'monthly' | 'once' | null; kind?: 'Fixed' | 'Variable'; deadline: { toDate(): Date } | null; startMonth?: string | null; defaultPaidFrom?: string | null; targetAmount?: number | null; investment?: boolean | null },
   now: Date,
 ): BasketDraft {
   const kind: BasketKindChoice = b.type === 'Income' ? 'income' : b.type === 'Savings' ? 'savings' : 'expense';
@@ -267,6 +271,7 @@ export function draftOfBucket(
   return {
     ...emptyBasket(kind, now),
     name: b.name,
+    invests: Boolean(b.investment),
     often,
     neededBy: often === 'once' && deadline ? dayKeyOf(deadline) : '',
     endMonth: often !== 'once' && deadline ? monthKeyOfDate(deadline) : null,
@@ -296,6 +301,7 @@ export function editedBucketInput(saved: CreateBucketInput, d: BasketDraft, ofte
     startMonth: d.startMonth ? next.startMonth : saved.startMonth,
     defaultPaidFrom: next.defaultPaidFrom,
     targetAmount: d.kind === 'savings' ? next.targetAmount : saved.targetAmount,
+    ...(d.invests || saved.investment ? { investment: d.kind === 'expense' && d.invests } : {}),
   };
 }
 

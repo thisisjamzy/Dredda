@@ -197,7 +197,7 @@ export function previewOf(d: EntryDraft, look: EntryLookups, now: Date): EntryPr
     chip: d.type === 'debt' ? null : (rowBudget(row) ?? rowChip(row)),
     keys: keysOf(d, look, now),
     changes: amountOfEntry(d.amount) > 0 ? changesOf(d, look) : [],
-    fine: `Nothing is saved until you press ${SAVE_LABEL[d.type]}.`,
+    fine: `${d.type === 'expense' && itemOf(d, look.items)?.invests ? 'It is also saved as money put into an investment. ' : ''}Nothing is saved until you press ${SAVE_LABEL[d.type]}.`,
   };
 }
 

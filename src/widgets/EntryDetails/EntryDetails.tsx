@@ -137,6 +137,12 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
         </div>
       )}
 
+      {row.investment && (
+        <Link className={styles.link} href={`/investments/${encodeURIComponent(row.investment.id)}`}>
+          See the investment
+        </Link>
+      )}
+
       <div className={styles.actions}>
         <ButtonLink variant="outline" href={`/edit/${encodeURIComponent(row.id)}${row.record === 'transfer' ? '?kind=transfer' : ''}`}>
           <Pencil size={18} aria-hidden />

@@ -19,6 +19,7 @@ import {
   KIND_CHOICES,
   monthWord,
   OFTEN_CHOICES,
+  Optional,
   SAVE_OFTEN_CHOICES,
   savingsForecast,
   amountOf,
@@ -186,6 +187,7 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
                 )}
                 <Select label="Pay from" showLabel value={draft.walletId ?? ''} options={[{ value: '', label: 'Choose later' }, ...spendWallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />
               </div>
+              <Optional title="Investment basket" note="Every expense you record in it is also money put into an investment, which you can fill in later" on={draft.invests} onChange={(invests) => set({ invests })} />
               <p className={styles.muted}>Each item starts with this date and wallet. You can change any of them. The total comes from the items.</p>
             </>
           )}

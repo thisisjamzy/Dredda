@@ -21,8 +21,11 @@
   --menu-width: 280px;
   --install-panel-width: 336px;
   /* Dialogs and the side panel, from the Transactions frames. */
+  /* A pop-up is at least 70% of the window (James, 22 December 2026). */
+  --dialog-share: 70vw;
   --dialog-width: 520px;
   --dialog-wide-width: 780px;
+  --dialog-max-width: 1600px;
   --dialog-top: 120px;
   --search-width: 640px;
   --panel-width: 520px;
