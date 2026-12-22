@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { motion } from 'motion/react';
+import { ChevronRight } from 'lucide-react';
 import { amount, type IncomePlanView } from '@/src/entities/Money';
 import { spring } from '@/src/shared/motion/tokens';
 import styles from './BudgetPages.module.css';
@@ -8,7 +10,7 @@ import styles from './BudgetPages.module.css';
 const share = (part: number, whole: number) => (whole > 0 ? Math.min(1, part / whole) : 0);
 
 /** Each income: what it brings, what came in, and what it already pays for. */
-export function IncomeRows({ view }: { view: IncomePlanView }) {
+export function IncomeRows({ view, href }: { view: IncomePlanView; href: (id: string) => string }) {
   return (
     <section aria-labelledby="income-rows">
       <h2 id="income-rows" className="visually-hidden">
@@ -25,7 +27,10 @@ export function IncomeRows({ view }: { view: IncomePlanView }) {
         {view.rows.map((r) => (
           <li key={r.id} className={styles.income}>
             <span className={styles.incomeName}>
-              <span className={styles.name}>{r.name}</span>
+              <Link href={href(r.id)} className={styles.incomeLink}>
+                {r.name}
+                <ChevronRight size={14} aria-hidden />
+              </Link>
               <span className={styles.muted}>{r.detail}</span>
             </span>
             <span className={styles.incomeExpected}>{amount(r.expected)}</span>

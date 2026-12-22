@@ -37,6 +37,7 @@ export * from './model/budget';
 export { useBudget, type BudgetData } from './api/useBudget';
 export * from './model/budgetMoves';
 export * from './model/budgetPlan';
+export * from './model/incomePage';
 export * from './model/budgetItem';
 export * from './model/monthMoves';
 export * from './api/budgetWrites';

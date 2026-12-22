@@ -69,9 +69,30 @@
 .income {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  position: relative;
   gap: var(--space-3);
   padding-block: var(--space-5);
   border-bottom: var(--border-thin) solid var(--color-border);
+}
+
+.incomeLink {
+  color: var(--color-text-primary);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+/* Beside the last word, so a long name wraps as text. */
+.incomeLink > svg {
+  display: inline;
+  margin-left: var(--space-1);
+  vertical-align: middle;
+}
+
+/* The whole row opens the income. */
+.incomeLink::after {
+  position: absolute;
+  inset: 0;
+  content: '';
 }
 
 .incomeName {
@@ -239,6 +260,15 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) repeat(4, minmax(0, 7rem));
     column-gap: var(--space-3);
+  }
+
+  /* The name's column is narrow here: no arrow, an underline on hover. */
+  .incomeLink > svg {
+    display: none;
+  }
+
+  .income:hover .incomeLink {
+    text-decoration: underline;
   }
 
   .incomeHead {

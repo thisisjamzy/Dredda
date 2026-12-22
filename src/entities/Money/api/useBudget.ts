@@ -15,10 +15,11 @@ import { monthTotals, type MonthTotals } from '@/src/core/shared/budget/monthTot
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { quietDates, type BudgetBasketInfo, type BudgetTx, type ItemDates } from '../model/budget';
 import { withMoves, type BudgetMove, type OverspendNote } from '../model/budgetMoves';
+import type { MonthEntries } from '../model/incomePage';
 import type { BasketItemSource } from '../model/baskets';
 import type { HomeWallet } from '../model/home';
 import type { Resolution, WalletTransfer } from '../model/monthMoves';
-import { SAMPLE_BUDGET_BASKETS, SAMPLE_BUDGET_TXS, SAMPLE_CATEGORY_NAMES, SAMPLE_MOVES, SAMPLE_NOTES, SAMPLE_TRANSFERS, sampleMonthBudget } from './sampleBudget';
+import { SAMPLE_BUDGET_BASKETS, SAMPLE_BUDGET_TXS, SAMPLE_CATEGORY_NAMES, SAMPLE_MOVES, SAMPLE_NOTES, SAMPLE_TRANSFERS, sampleMonthBudget, sampleMonthEntries } from './sampleBudget';
 import { SAMPLE_BASKET_ITEMS, SAMPLE_BASKETS, SAMPLE_CATEGORY_TYPES } from './sampleBaskets';
 import { SAMPLE_WALLETS } from './sampleHome';
 
@@ -32,6 +33,8 @@ export interface BudgetData {
   baskets: BudgetBasketInfo[];
   /** Entries in the month and the five before it, and in the months the picker lists. */
   txs: BudgetTx[];
+  /** The month's own entries, with the income each was paid from (the income page). */
+  entries: MonthEntries;
   dates: ItemDates;
   /** Money given from one part of the plan to another, already counted in the budget and totals. */
   moves: BudgetMove[];
@@ -81,6 +84,7 @@ export function useBudget(monthOrNull: string | null): BudgetData {
         wallets: SAMPLE_WALLETS,
         baskets: SAMPLE_BUDGET_BASKETS,
         txs: preview === true ? SAMPLE_BUDGET_TXS : [],
+        entries: preview === true ? sampleMonthEntries(month) : { transactions: [], transfers: [] },
         dates: quietDates(month, SAMPLE_BASKETS, SAMPLE_BASKET_ITEMS),
         moves,
         notes: preview === true && month === '2026-10' ? SAMPLE_NOTES : [],
@@ -141,6 +145,11 @@ export function useBudget(monthOrNull: string | null): BudgetData {
       amount: toDisplay(ctx, t.amount, currency.get(t.fromAccountId) ?? ctx.base),
       itemId: t.bucketItem?.itemId ?? null,
     }));
+    const shown = (n: number, walletId: string) => toDisplay(ctx, n, currency.get(walletId) ?? ctx.base);
+    const entries: MonthEntries = {
+      transactions: [...cur.transactionsById.values()].map((t) => ({ ...t, amount: shown(t.amount, t.accountId) })),
+      transfers: [...cur.transfersById.values()].map((t) => ({ ...t, amount: shown(t.amount, t.fromAccountId) })),
+    };
     const { budget, totals } = withMoves(cur.budget, cur.totals, moves);
     return {
       loading: cur.loading || txLoading,
@@ -157,6 +166,7 @@ export function useBudget(monthOrNull: string | null): BudgetData {
       wallets,
       baskets: cur.buckets.map((b) => ({ id: b.id, regular: basketCadenceOf(b) !== 'Once', deadline: b.deadline?.toDate() ?? null })),
       txs,
+      entries,
       dates: quietDates(month, cur.buckets, cur.itemsByBucket),
       categories: categories.map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
       walletName: (id) => (id ? (walletNames.get(id) ?? 'A wallet') : ''),

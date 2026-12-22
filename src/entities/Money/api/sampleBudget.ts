@@ -6,6 +6,7 @@
 import { buildMonthBudget, monthKeyOf, type MonthBudgetInput } from '@/src/core/shared/budget/monthBudget';
 import { basketCadenceOf } from '@/src/core/shared/budget/cadence';
 import type { BudgetBasketInfo, BudgetTx } from '../model/budget';
+import type { MonthEntries } from '../model/incomePage';
 import type { BudgetMove, OverspendNote } from '../model/budgetMoves';
 import type { WalletTransfer } from '../model/monthMoves';
 import { SAMPLE_BASKET_CATEGORIES, SAMPLE_BASKET_ITEMS, SAMPLE_BASKET_PAYMENTS, SAMPLE_BASKETS, SAMPLE_CATEGORY_TYPES } from './sampleBaskets';
@@ -99,6 +100,22 @@ export const SAMPLE_TRANSFERS: WalletTransfer[] = [
   { id: 'move-cash', date: new Date(2026, 11, 1, 9), fromId: 'everyday', toId: 'cash', amount: 20000 },
   { id: 'move-roof', date: new Date(2026, 11, 1, 10), fromId: 'everyday', toId: 'rainy', amount: 25000, itemId: 'roof-start' },
 ];
+
+/** The month's entries for the income page. The shoe repair says which income paid for it. */
+export const sampleMonthEntries = (month: string): MonthEntries => ({
+  transactions: SAMPLE_BUDGET_TXS.filter((t) => t.month === month).map((t) => ({
+    id: t.id,
+    date: { toDate: () => t.date },
+    amount: t.amount,
+    direction: t.type === 'Income' ? 'Inflow' : 'Outflow',
+    type: t.type,
+    accountId: t.walletId,
+    description: t.name,
+    bucketItem: t.itemId ? { itemId: t.itemId } : null,
+    ...(t.name === 'Shoe repair' ? { fundingLineId: 'tenant-rent', fundingSource: 'user' as const } : {}),
+  })),
+  transfers: [],
+});
 
 /** One month of the sample, built by Dreda's engine. */
 export const sampleMonthBudget = (month: string) => buildMonthBudget(sampleMonthInput(month));

@@ -248,6 +248,11 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
               {group.closed.note && <p className={styles.muted}>{group.closed.note}</p>}
             </section>
           )}
+          {type === 'Income' && item && (
+            <ButtonLink variant="secondary" href={`/budget/income/${encodeURIComponent(source.id)}${month === current ? '' : `?month=${month}`}`}>
+              See what it pays for
+            </ButtonLink>
+          )}
           <dl className={styles.facts}>
             {type !== 'Income' && (
               <div>

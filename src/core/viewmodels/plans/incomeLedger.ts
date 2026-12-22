@@ -94,6 +94,8 @@ export interface LedgerEntry {
   receivedWallet: string | null;
   plannedUses: { itemId: string; name: string; planned: number; spent: number }[];
   unplannedUses: { transactionId: string; amount: number; source: 'item' | 'suggested' | 'user' | null; description: string }[];
+  /** Every payment and transfer counted against it, and how much of each (Dredda's own, for the income page). */
+  payments: { transactionId: string; amount: number }[];
   /** Unplanned transfers counted against it. */
   movedOut: number;
   /** Received less everything spent from it. */
@@ -147,6 +149,7 @@ export function incomeLedger(
       receivedWallet: null,
       plannedUses: uses,
       unplannedUses: [],
+      payments: [],
       movedOut: 0,
       left: 0,
       deviations: [],
@@ -170,6 +173,12 @@ export function incomeLedger(
 
   const notFrom = new Map<string, { walletId: string; amount: number; beforeTracking: number; transactionIds: string[] }>();
   const otherIncomeTx: { t: LedgerTransaction; line: string; planned: string[] }[] = [];
+  const paid = (lineId: string, transactionId: string, amount: number) => {
+    const list = entries.get(lineId)!.payments;
+    const same = list.find((p) => p.transactionId === transactionId);
+    if (same) same.amount = r2(same.amount + amount);
+    else if (amount > 0.004) list.push({ transactionId, amount: r2(amount) });
+  };
   // Relocations: a transfer from a line's wallet to the wallet of an item it pays is not spending.
   const relocation = (t: LedgerTransaction, line: string) => {
     const e = entries.get(line);
@@ -188,6 +197,7 @@ export function incomeLedger(
       if (relocation(t, t.fundingLineId)) continue;
       const e = entries.get(t.fundingLineId)!;
       e.movedOut = r2(e.movedOut + t.amount);
+      paid(e.lineId, t.id, t.amount);
       e.deviations.push({
         kind: 'unplanned_transfer',
         lineId: e.lineId,
@@ -213,11 +223,15 @@ export function incomeLedger(
           const room = index === item.funding.length - 1 ? rest : Math.max(0, use.planned - use.spent);
           const take = Math.min(rest, room);
           use.spent = r2(use.spent + take);
+          paid(f.lineId, t.id, take);
           rest = r2(rest - take);
         });
         if (rest > 0.004) {
           const use = entries.get(item.funding[0].lineId)?.plannedUses.find((u) => u.itemId === item.itemId);
-          if (use) use.spent = r2(use.spent + rest);
+          if (use) {
+            use.spent = r2(use.spent + rest);
+            paid(item.funding[0].lineId, t.id, rest);
+          }
         }
       } else addNotFrom(notFrom, t, true);
       continue;
@@ -228,6 +242,7 @@ export function incomeLedger(
       addNotFrom(notFrom, t, false);
       continue;
     }
+    paid(e.lineId, t.id, t.amount);
     const use = item ? e.plannedUses.find((u) => u.itemId === item.itemId) : undefined;
     if (use) {
       use.spent = r2(use.spent + t.amount);

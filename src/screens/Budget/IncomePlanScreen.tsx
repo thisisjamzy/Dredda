@@ -47,7 +47,7 @@ export function IncomePlanScreen() {
             />
             <Figures figures={figures} />
           </div>
-          <div className={styles.main}>{view.rows.length ? <IncomeRows view={view} /> : <p className={styles.muted}>No income is expected in {monthWord(month)}. Add a basket for money coming in.</p>}</div>
+          <div className={styles.main}>{view.rows.length ? <IncomeRows view={view} href={(id) => `/budget/income/${encodeURIComponent(id)}${month === current ? '' : `?month=${month}`}`} /> : <p className={styles.muted}>No income is expected in {monthWord(month)}. Add a basket for money coming in.</p>}</div>
         </div>
       )}
     </div>

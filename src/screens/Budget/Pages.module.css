@@ -180,6 +180,12 @@
   font-weight: var(--weight-semibold);
 }
 
+/* What was spent of what was planned, with what is left under it. */
+.rowFigures {
+  display: grid;
+  justify-items: end;
+}
+
 .rowAmount {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
