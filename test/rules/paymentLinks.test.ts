@@ -118,7 +118,7 @@ test('the same from New entry', async () => {
 });
 
 test('an old repayment that missed its plan is offered, linked, and taken back exactly as it was', async () => {
-  const { van, line, itemId } = await vanLoan();
+  const { van, line } = await vanLoan();
   const debt = { ...(await getDoc(debtRef(UID, van))).data()!, id: van };
   const made = await recordRepayment(UID, debt, { amount: 120000, date: DEC(20), notes: '', method: 'manual', accountId: wallet, categoryId: null }, ctx);
   const id = made.transactionId!;

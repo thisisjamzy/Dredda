@@ -29,6 +29,7 @@ import { firstName } from '@/src/entities/Session';
 import { CloseDebtDialog, DebtDialog, DeleteDebtDialog, MoveDueDialog, PaymentPlanDialog, PlanRepaymentDialog, RepayDialog } from '@/src/features/Debts';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { DebtCard } from '@/src/widgets/DebtsOverview';
+import { LoanSpending } from './LoanSpending';
 import { DateTile, recordStyles as styles } from '@/src/widgets/MoneyRecord';
 import { MenuRow, PageHead } from '@/src/widgets/PageHeader';
 import { spring } from '@/src/shared/motion/tokens';
@@ -294,6 +295,7 @@ export function DebtScreen({ id }: { id: string }) {
               )}
             </section>
           )}
+          {!owed && <LoanSpending debt={source} />}
           <section aria-labelledby="debt-repayments">
             <h2 id="debt-repayments" className={styles.h2}>
               Repayments

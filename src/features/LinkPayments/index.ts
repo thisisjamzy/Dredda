@@ -1,4 +1,4 @@
 export { LinkPaymentsDialog } from './LinkPaymentsDialog';
 export { PaymentLinkDialog } from './PaymentLinkDialog';
-export { LinkHint } from './LinkHint';
+export { LinkHint, LinkLine } from './LinkHint';
 export { useLinkPayments } from './useLinkPayments';

@@ -281,6 +281,10 @@ export interface PlannedSpend {
   spent: number;
   /** "5 000 more", "7 000 less", "As planned", "Not paid yet". */
   word: string;
+  /** The same, in full: "5 000 more than planned", "Paid as planned". */
+  how: string;
+  /** "Tue 8 Dec" once paid, "Due Fri 18 Dec" before. */
+  day: string;
   /** More or less than planned: said in black, not grey. */
   differs: boolean;
 }
@@ -290,6 +294,8 @@ export function plannedSpends(input: {
   uses: { itemId: string; bucketId: string; name: string; basket: string; planned: number; spent: number }[];
   payments: { date: Date; itemId?: string | null }[];
   budget: Pick<MonthBudget, 'items'>;
+  /** The month is over: what was not spent is "less", no longer "to go". */
+  ended: boolean;
   /** A loan that came in short: these parts of the plan are not covered. */
   short?: Map<string, number>;
 }): PlannedSpend[] {
@@ -300,10 +306,12 @@ export function plannedSpends(input: {
     const due = item?.dueDates[0] ?? item?.due ?? null;
     const gap = r2(u.spent - u.planned);
     const unpaid = u.spent <= 0.5;
-    // Part of a payment made bit by bit is not "less": more of it is still to come.
-    const done = !item || item.closed || item.actual >= item.available - 0.5 || item.occurrences <= 1;
+    // Until the month is over it still counts as left to spend, so it is not "less" yet.
+    const done = input.ended || !item || item.closed || item.actual >= item.available - 0.5;
     const word = unpaid ? 'Not paid yet' : gap > 0.5 ? `${amount(gap)} more` : gap < -0.5 ? (done ? `${amount(-gap)} less` : `${amount(-gap)} to go`) : 'As planned';
-    return { key: u.itemId, basket: u.basket, itemId: u.itemId, bucketId: u.bucketId, name: u.name, note: [u.basket, last ? shortDay(last.date) : due ? `due ${shortDay(due)}` : ''].filter(Boolean).join(', '), planned: u.planned, spent: u.spent, word, differs: !unpaid && Math.abs(gap) > 0.5 };
+    const how = word === 'As planned' ? 'Paid as planned' : / (more|less)$/.test(word) ? `${word} than planned` : word;
+    const day = last ? shortDay(last.date) : due ? `Due ${shortDay(due)}` : '';
+    return { key: u.itemId, basket: u.basket, itemId: u.itemId, bucketId: u.bucketId, name: u.name, note: [u.basket, last ? shortDay(last.date) : due ? `due ${shortDay(due)}` : ''].filter(Boolean).join(', '), planned: u.planned, spent: u.spent, word, how, day, differs: !unpaid && Math.abs(gap) > 0.5 };
   });
 }
 
@@ -364,7 +372,7 @@ export function incomeFacts(input: { receipts: IncomeReceipt[]; frequency: strin
     ...(list.length ? [{ label: 'Started', value: `${shortDay(list[0].date)} ${list[0].date.getFullYear()}` }] : []),
     { label: 'Comes in', value: [everyWord(input.frequency), input.when].filter(Boolean).join(', ') },
     ...(usual > 0 && per && list.length > 1 ? [{ label: 'Usually', value: `${amount(usual)} ${per[1]}` }] : []),
-    { label: 'All time', value: list.length ? `${amount(total)}, in ${list.length} ${list.length === 1 ? 'payment' : 'payments'}` : 'Nothing yet' },
+    { label: 'All time', value: list.length ? amount(total) : 'Nothing yet' },
   ];
 }
 

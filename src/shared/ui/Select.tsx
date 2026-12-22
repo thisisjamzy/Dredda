@@ -21,11 +21,13 @@ type Props<V extends string> = {
   /** What the box says, when it differs from the chosen option's label. */
   display?: string;
   size?: 'sm' | 'md';
+  /** The edge its menu lines up with: 'end' for one at the right of a row. */
+  align?: 'start' | 'end';
   className?: string;
 };
 
 /** A box that opens its choices in a menu anchored under it. */
-export function Select<V extends string>({ value, options, onChange, label, showLabel = false, display, size = 'md', className }: Props<V>) {
+export function Select<V extends string>({ value, options, onChange, label, showLabel = false, display, size = 'md', align = 'start', className }: Props<V>) {
   const [open, setOpen] = useState(false);
   const labelId = useId();
   const chosen = options.find((o) => o.value === value);
@@ -48,7 +50,7 @@ export function Select<V extends string>({ value, options, onChange, label, show
           <span className={styles.value}>{display ?? chosen?.label ?? ''}</span>
           <ChevronDown size={18} aria-hidden />
         </PressButton>
-        <AnchoredMenu open={open} onClose={() => setOpen(false)} label={label}>
+        <AnchoredMenu open={open} onClose={() => setOpen(false)} label={label} align={align}>
           <ul className={styles.list}>
             {options.map((o) => (
               <li key={o.value}>

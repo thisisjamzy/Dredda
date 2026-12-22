@@ -1,0 +1,306 @@
+/* Planned and spent (design page Income, section 7). It answers to its own
+   width, not the screen's: the same block sits on an income and on a debt. */
+
+.spending {
+  container-type: inline-size;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+}
+
+.choose {
+  min-width: 0;
+  max-width: 60%;
+}
+
+/* The box itself, not the choices in its menu. */
+.choose [aria-haspopup] {
+  border-color: transparent;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-canvas);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.empty {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  padding-bottom: var(--space-6);
+}
+
+/* ---- The figures ---- */
+
+.summary {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  padding: var(--space-5);
+  border: var(--border-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border-thin) solid var(--color-border);
+}
+
+.share > :first-child {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.share p {
+  display: grid;
+}
+
+.shareTitle {
+  font-weight: var(--weight-semibold);
+}
+
+.shareNote {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+}
+
+.figures dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.figures dt + dd {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.figures dd + dd {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+/* ---- The list ---- */
+
+.basket {
+  display: grid;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-canvas);
+}
+
+.basket h3 {
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.basket span {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.group ul {
+  padding: var(--space-1) var(--space-4) var(--space-3);
+}
+
+.group li + li {
+  border-top: var(--border-thin) solid var(--color-border);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-4);
+  padding-block: var(--space-3);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.heads,
+.wide,
+.day {
+  display: none;
+}
+
+.name {
+  display: grid;
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+}
+
+.day,
+.dayAlways {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.spent {
+  grid-row: 1;
+  grid-column: 2;
+  font-weight: var(--weight-semibold);
+  text-align: right;
+}
+
+.how,
+.differs {
+  grid-row: 2;
+  grid-column: 1;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.differs {
+  color: var(--color-text-primary);
+  font-weight: var(--weight-medium);
+}
+
+.planned {
+  grid-row: 2;
+  grid-column: 2;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-align: right;
+}
+
+/* A table once the rows have room for four columns. */
+@container (min-width: 34rem) {
+  .phone {
+    display: none;
+  }
+
+  .wide {
+    display: inline;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) 6.5rem 6.5rem 11rem;
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+
+  .heads {
+    display: grid;
+    padding: 0 var(--space-4) var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+  }
+
+  .heads > :not(:first-child) {
+    text-align: right;
+  }
+
+  .day {
+    display: block;
+  }
+
+  .planned,
+  .spent,
+  .how,
+  .differs {
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .planned {
+    grid-column: 2;
+    color: var(--color-text-primary);
+    font-size: var(--text-body);
+  }
+
+  .spent {
+    grid-column: 3;
+  }
+
+  .how,
+  .differs {
+    grid-column: 4;
+    font-size: var(--text-body-sm);
+  }
+
+  .basket {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-4);
+    padding-block: var(--space-3);
+  }
+
+  .basket span {
+    color: var(--color-text-primary);
+    font-size: var(--text-body-sm);
+  }
+
+  .figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .figures > div + div {
+    padding-left: var(--space-3);
+    border-left: var(--border-thin) solid var(--color-border);
+  }
+}
+
+/* The ring beside the figures, in one row. */
+@container (min-width: 45rem) {
+  .summary {
+    grid-template-columns: 9rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .share {
+    gap: var(--space-3);
+    padding: 0;
+    border: 0;
+  }
+
+  .shareTitle {
+    color: var(--color-text-muted);
+    font-size: var(--text-body-sm);
+    font-weight: var(--weight-regular);
+  }
+
+  .shareNote {
+    display: none;
+  }
+
+  .figures > div {
+    padding-left: var(--space-3);
+    border-left: var(--border-thin) solid var(--color-border);
+  }
+}

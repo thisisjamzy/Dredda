@@ -11,9 +11,8 @@ const FIRST = 4;
 const MORE = 12;
 
 /** Every time this income came in, newest first, each opening its entry. Always on the income's page. */
-export function MoneyIn({ receipts, now, walletName }: { receipts: IncomeReceipt[]; now: Date; walletName: (id: string | null) => string }) {
+export function MoneyIn({ receipts, now, once = false, walletName }: { receipts: IncomeReceipt[]; now: Date; /** Comes in one time, like a loan. */ once?: boolean; walletName: (id: string | null) => string }) {
   const [shown, setShown] = useState(FIRST);
-  const total = receipts.reduce((s, r) => s + r.amount, 0);
   const left = receipts.length - shown;
   const year = (d: Date) => (d.getFullYear() === now.getFullYear() ? '' : ` ${d.getFullYear()}`);
   const row = (r: IncomeReceipt) => (
@@ -23,7 +22,7 @@ export function MoneyIn({ receipts, now, walletName }: { receipts: IncomeReceipt
         <span className={styles.strong}>{r.name}</span>
         <span className={styles.muted}>
           {r.date.toLocaleString('en-GB', { weekday: 'long' })}
-          {year(r.date)}, {r.walletId ? walletName(r.walletId) : 'already in your wallets'}
+          {year(r.date)}, {r.walletId ? `${once ? 'into ' : ''}${walletName(r.walletId)}` : 'already in your wallets'}
         </span>
       </span>
       <span className={styles.strong}>+{amount(r.amount)}</span>
@@ -36,7 +35,7 @@ export function MoneyIn({ receipts, now, walletName }: { receipts: IncomeReceipt
           <h2 id="money-in" className={styles.h2}>
             Transaction history
           </h2>
-          <p className={styles.muted}>{receipts.length ? `${amount(total)} came in, in ${receipts.length} ${receipts.length === 1 ? 'payment' : 'payments'}` : 'Nothing has come in yet. Each payment shows here once you record it.'}</p>
+          <p className={styles.muted}>{receipts.length ? (receipts.length === 1 ? 'Each time this money came in' : `${receipts.length} payments came in`) : 'Nothing has come in yet. Each payment shows here once you record it.'}</p>
         </div>
       </div>
       <ul>

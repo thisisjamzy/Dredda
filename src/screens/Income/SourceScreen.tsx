@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowDownLeft, CircleArrowOutUpRight, Download, HandCoins, Info, MoreHorizontal, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, CircleArrowOutUpRight, Download, HandCoins, Link2, MoreHorizontal, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
 import { isDebtKey } from '@/src/core/shared/budget/funding';
 import { addMonths, monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
@@ -25,7 +25,6 @@ import {
   paybackLines,
   plannedSpends,
   plannedUses,
-  possiblePayments,
   shortDay,
   stopIncome,
   suggestLinks,
@@ -36,12 +35,11 @@ import {
   Words,
   type BudgetCard as Card,
   type IncomeData,
-  type PlannedSpend,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { BasketItemDialog } from '@/src/features/BasketItem';
 import { InvestDialog, PlanIncomeDialog, type Forecast } from '@/src/features/IncomePlan';
-import { LinkHint, LinkPaymentsDialog, useLinkPayments } from '@/src/features/LinkPayments';
+import { LinkLine, LinkPaymentsDialog, useLinkPayments } from '@/src/features/LinkPayments';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { BudgetCard, MonthPicker } from '@/src/widgets/BudgetMonth';
 import { IncomeBars, IncomeRing, MoneyIn, Spending } from '@/src/widgets/IncomeOverview';
@@ -51,6 +49,7 @@ import { AnchoredMenu, Button, ConfirmDialog, IconButton, PressButton, PressLink
 import { ForecastPage } from './ForecastPage';
 import { plainChoices } from './months';
 import styles from './Income.module.css';
+import page from './Source.module.css';
 
 /** One income (design page Income), or money that might come in while it is still a forecast. */
 export function SourceScreen({ lineId }: { lineId: string }) {
@@ -83,7 +82,7 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const { receipts } = useIncomeReceipts(lineId, data.investments);
   const [form, setForm] = useState<Form>(params.get('plan') === '1' ? 'plan' : null);
   const [menu, setMenu] = useState(false);
-  const [finding, setFinding] = useState<PlannedSpend | 'all' | null>(null);
+  const [finding, setFinding] = useState(false);
   const { done, toast } = useDone();
   const { link, busy: linking } = useLinkPayments(done);
   // Payments already recorded that look like the ones this income is waiting to pay.
@@ -116,22 +115,18 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const received = view?.received ?? 0;
   const next = nextIncome(days, expected, received, now);
   const left = Math.max(0, expected - received);
-  const percent = expected > 0.5 ? (received >= expected - 0.5 ? 100 : Math.min(99, Math.round((received / expected) * 100))) : received > 0.5 ? 100 : 0;
   const planned = view?.planned ?? 0;
-  const first = loan?.firstPlanned ?? null;
+  const debtNow = loan ? debtView(loan, now) : null;
+  const owedNext = debtNow?.open ? debtNow.due[0] : undefined;
 
   const card: Card = !view
     ? { tone: 'graphite', label: `Not in ${word}`, figure: 0, rows: [], line: loan ? `It came in on ${shortDay(loan.startDate)}` : 'Nothing is expected from it this month.', share: null }
     : loan
       ? {
           tone: 'brand',
-          label: view.left < -0.5 ? 'Spent more than came in' : 'Left to spend',
-          figure: Math.abs(view.left),
-          under: `Of ${amount(received)} that came in`,
-          rows: [
-            { label: 'First planned', value: first ?? planned },
-            { label: 'Spent so far', value: view.spent },
-          ],
+          label: 'Came in',
+          figure: received,
+          rows: [{ label: 'Still to pay back', value: loan.balance }, ...(owedNext ? [{ label: `Next, ${shortDay(owedNext.date)}`, value: owedNext.amount }] : [])],
           line: null,
           share: null,
         }
@@ -139,41 +134,24 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
           tone: 'brand',
           label: `In so far, ${word}`,
           figure: received,
-          under: `Of ${amount(expected)} expected`,
-          rows: [{ label: month < current && left > 0.5 ? 'Did not come in' : 'Still to come', value: left }, ...(next ? [{ label: `Next, ${shortDay(next.date)}`, value: next.amount }] : [])],
+          rows: [{ label: 'Expected', value: expected }, ...(month < current && left > 0.5 ? [{ label: 'Did not come in', value: left }] : []), ...(next ? [{ label: `Next, ${shortDay(next.date)}`, value: next.amount }] : [])],
           line: null,
           share: null,
         };
 
-  const lastIn = view?.receipts.map((r) => r.date).sort((a, b) => b.getTime() - a.getTime())[0];
-  const ringTitle = loan ? `${first ? Math.min(100, Math.round((received / first) * 100)) : 100}% of the plan` : percent === 100 ? 'Completed' : `${percent}% in`;
-  const ringNote = loan
-    ? first && Math.abs(first - received) > 0.5
-      ? `${amount(Math.abs(first - received))} ${received < first ? 'less' : 'more'} than planned`
-      : 'As planned'
-    : percent === 100
-      ? lastIn
-        ? `It came in on ${shortDay(lastIn)}`
-        : 'All of it is in'
-      : next
-        ? `${days.filter((d) => d >= next.date).length > 1 ? `${days.filter((d) => d >= next.date).length} more to come` : `Expected ${shortDay(next.date)}`}`
-        : left > 0.5
-          ? `${amount(left)} still to come in`
-          : '';
-
   const facts = loan
     ? [
-        { label: 'Came in', value: `${shortDay(loan.startDate)} ${loan.startDate.getFullYear()}` },
+        { label: 'Came in on', value: `${shortDay(loan.startDate)} ${loan.startDate.getFullYear()}` },
         { label: 'Went into', value: walletName(loan.walletId) || 'No wallet' },
         ...(loan.lender ? [{ label: 'From', value: loan.lender }] : []),
       ]
     : incomeFacts({ receipts, frequency, when });
-  const uses = view ? plannedSpends({ uses: view.uses, payments: view.payments, budget }) : [];
+  const uses = view ? plannedSpends({ uses: view.uses, payments: view.payments, budget, ended: month < current }) : [];
   const others = (view?.payments ?? []).filter((p) => !p.asPlanned);
   const bars = incomeBars(receipts, month, expected);
-  const debtNow = loan ? debtView(loan, now) : null;
   const invested = investment ? investmentView(investment, now) : null;
   const canPlan = month >= current && Boolean(view);
+  const planWord = uses.length ? 'Change plan' : 'Plan this income';
   const canRecord = Boolean(!loan && (investment || saved || data.lineIds.includes(lineId)));
   const recordHref = investment
     ? `/new?type=income&investment=${encodeURIComponent(investment.id)}${next ? `&amount=${Math.round(next.amount)}` : ''}`
@@ -205,14 +183,25 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
               <span className={styles.wide}>
                 <Button block={false} onClick={() => openForm('plan')}>
                   <ArrowDownLeft size={18} aria-hidden />
-                  Plan this income
+                  {planWord}
                 </Button>
               </span>
             )}
             <div className={styles.anchor}>
               <IconButton icon={MoreHorizontal} label="Income menu" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)} />
               <AnchoredMenu open={menu} onClose={() => setMenu(false)} label="Income menu" align="end" className={styles.menu}>
-                {canPlan && <MenuRow icon={ArrowDownLeft} title="Plan this income" note="What it pays for" onClick={() => openForm('plan')} />}
+                {canPlan && <MenuRow icon={ArrowDownLeft} title={planWord} note="What it pays for" onClick={() => openForm('plan')} />}
+                {matches.length > 1 && (
+                  <MenuRow
+                    icon={Link2}
+                    title="Check payments to link"
+                    note={`${matches.length} look like ones planned here`}
+                    onClick={() => {
+                      setMenu(false);
+                      setFinding(true);
+                    }}
+                  />
+                )}
                 {canRecord && <MenuRow icon={Plus} title="Record money in" note="It is in a wallet now" href={recordHref} />}
                 {saved && bucket && <MenuRow icon={Pencil} title="Edit income" note="Amount, day and wallet" onClick={() => openForm('edit')} />}
                 {saved && bucket && <MenuRow icon={ShoppingBasket} title="Open its basket" note={bucket.name} href={`/baskets/${encodeURIComponent(bucket.id)}?basket=1`} />}
@@ -235,36 +224,16 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
           </div>
         }
       />
-      <div className={styles.columns}>
-        <div className={styles.side}>
+      <div className={page.layout}>
+        <div className={page.left}>
           <BudgetCard
             card={card}
-            picker={<MonthPicker month={month} choices={plainChoices(monthChoices(now, data.txs), now)} onChoose={(m) => router.replace(incomeHref(lineId, m === current ? null : m), { scroll: false })} />}
+            // A loan came in once, so its months are not offered unless this one has nothing in it.
+            picker={(!loan || !view) && <MonthPicker month={month} choices={plainChoices(monthChoices(now, data.txs), now)} onChoose={(m) => router.replace(incomeHref(lineId, m === current ? null : m), { scroll: false })} />}
           />
-          <div className={styles.sideRest}>
-            {view && (
-              <div className={styles.ringRow}>
-                <IncomeRing big percent={loan && first ? Math.min(100, Math.round((received / first) * 100)) : percent} />
-                <div>
-                  <p className={styles.strong}>{ringTitle}</p>
-                  <p className={styles.muted}>{ringNote}</p>
-                </div>
-              </div>
-            )}
-            {loan && debtNow?.open && (
-              <div className={styles.note}>
-                <Info size={18} aria-hidden />
-                <div>
-                  <p>
-                    This is borrowed money. {amount(loan.balance)} is to pay back{debtNow.due[0] ? `, next on ${shortDay(debtNow.due[0].date)}` : ''}.
-                  </p>
-                  <Link href={`/debts/${encodeURIComponent(loan.id)}`} className={styles.link}>
-                    Open the debt
-                  </Link>
-                </div>
-              </div>
-            )}
-            <dl className={styles.facts}>
+          <div className={page.details}>
+            <h2 className={`${styles.h2} ${page.phoneOnly}`}>Details</h2>
+            <dl className={page.facts}>
               {facts.map((f) => (
                 <div key={f.label}>
                   <dt>{f.label}</dt>
@@ -272,6 +241,15 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
                 </div>
               ))}
             </dl>
+            {loan && (
+              <p className={page.debt}>
+                <HandCoins size={20} aria-hidden />
+                <span>Borrowed, so it is also a debt</span>
+                <Link href={`/debts/${encodeURIComponent(loan.id)}`} className={styles.link} aria-label="Open the debt">
+                  Open it
+                </Link>
+              </p>
+            )}
             {investment && invested && (
               <section aria-labelledby="the-investment">
                 <div className={styles.listHead}>
@@ -297,71 +275,59 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
               </section>
             )}
           </div>
+          {!loan && receipts.length > 0 && (
+            <section aria-labelledby="by-month" className={page.months}>
+              <h2 id="by-month" className={styles.h2}>
+                Month by month
+              </h2>
+              <IncomeBars bars={bars} />
+            </section>
+          )}
         </div>
-        <div className={styles.main}>
-              {!loan && receipts.length > 0 && (
-                <section aria-labelledby="by-month">
-                  <div className={styles.listHead}>
-                    <h2 id="by-month" className={styles.h2}>
-                      Month by month
-                    </h2>
-                  </div>
-                  <IncomeBars bars={bars} />
-                </section>
-              )}
-              <MoneyIn receipts={receipts} now={now} walletName={walletName} />
-              {view && (
-                <Spending
-                  uses={uses}
-                  others={others}
-                  planned={planned}
-                  spentOnPlan={view.spent - view.spentOffPlan}
-                  spentOffPlan={view.spentOffPlan}
-                  query={query}
-                  onChangePlan={canPlan ? () => openForm('plan') : null}
-                  notice={
-                    matches.length > 1 && (
-                      <div className={styles.note}>
-                        <Info size={18} aria-hidden />
-                        <div>
-                          <p>{matches.length} payments you recorded look like ones planned here, and do not count for it yet.</p>
-                          <PressButton className={styles.link} onClick={() => setFinding('all')}>
-                            Check them
-                          </PressButton>
-                        </div>
-                      </div>
-                    )
-                  }
-                  hint={(u) => {
-                    const match = matches.find((m) => m.itemId === u.itemId) ?? null;
-                    if (!match && (u.spent > 0 || month > current)) return null;
-                    return <LinkHint match={match} busy={linking} onLink={(m) => void link([m])} onFind={() => setFinding(u)} />;
-                  }}
-                  emptyPlan={
-                    <>
-                      <p className={styles.strong}>Nothing is planned from it yet</p>
-                      <p className={styles.muted}>Say what it pays for, and what you spend shows beside it.</p>
-                      {canPlan && (
-                        <PressButton className={styles.link} onClick={() => openForm('plan')}>
-                          Plan this income
-                        </PressButton>
-                      )}
-                    </>
-                  }
-                />
-              )}
-              {!view && <p className={styles.muted}>Choose another month on the card to see what it paid for.</p>}
+        <div className={page.right}>
+          <div className={page.plan}>
+            {view ? (
+              <Spending
+                uses={uses}
+                others={others}
+                notPlanned={view.notPlanned}
+                spentOffPlan={view.spentOffPlan}
+                query={query}
+                onPlan={canPlan ? () => openForm('plan') : null}
+                hint={(u) => {
+                  const match = matches.find((m) => m.itemId === u.itemId);
+                  return match && <LinkLine match={match} busy={linking} onLink={(m) => void link([m])} />;
+                }}
+                emptyPlan={
+                  <>
+                    <p className={styles.strong}>Nothing is planned from it yet</p>
+                    <p className={styles.muted}>Say what it pays for, and what you spend shows beside it.</p>
+                    {canPlan && (
+                      <PressButton className={styles.link} onClick={() => openForm('plan')}>
+                        Plan this income
+                      </PressButton>
+                    )}
+                  </>
+                }
+              />
+            ) : (
+              <p className={styles.muted}>Choose another month on the card to see what it paid for.</p>
+            )}
+          </div>
+          <div className={page.history}>
+            <MoneyIn receipts={receipts} now={now} once={Boolean(loan)} walletName={walletName} />
+          </div>
         </div>
       </div>
 
       {form === 'plan' && view && <PlanIncomeDialog onClose={close} month={month} line={{ id: lineId, name, sub: `${name}, ${amountWord}`, repeats: regular }} onDone={done} />}
       {finding && (
         <LinkPaymentsDialog
-          onClose={() => setFinding(null)}
-          title={finding === 'all' ? 'Payments to check' : 'Link a payment'}
-          lead={finding === 'all' ? 'Tick the ones that are right. Nothing is linked until you do.' : `Which payment was for ${finding.name}? ${amount(finding.planned)} is planned.`}
-          matches={finding === 'all' ? matches : possiblePayments(budget, entries.transactions, finding.itemId)}
-          showItem={finding === 'all'}
+          onClose={() => setFinding(false)}
+          title="Payments to check"
+          lead="Tick the ones that are right. Nothing is linked until you do."
+          matches={matches}
+          showItem
           walletName={walletName}
           onDone={done}
         />
