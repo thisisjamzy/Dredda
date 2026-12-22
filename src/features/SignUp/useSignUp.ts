@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { getFirebaseAuth } from '@/src/core/shared/config/firebaseClient';
-import { authErrorMessage, markSignedIn, MIN_PASSWORD, sendConfirmEmail } from '@/src/entities/Session';
+import { authErrorMessage, markSignedIn, MIN_PASSWORD, startConfirming } from '@/src/entities/Session';
 
 
 /** Create the account, then ask for the email to be confirmed. users/{uid}
@@ -33,8 +33,7 @@ export function useSignUp(initialEmail = '') {
       const { user } = await createUserWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
       await updateProfile(user, { displayName: name.trim() });
       markSignedIn();
-      await sendConfirmEmail(user);
-      router.replace('/confirm-email');
+      router.replace(await startConfirming(user));
     } catch (err) {
       setError(authErrorMessage(err));
       setSubmitting(false);

@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { deleteUser, type User } from 'firebase/auth';
-import { authErrorMessage, confirmWay, EMAIL_CODES_ON, hasAvatar, DEAD_CODE, ensureUserDoc, isCode, requestEmailCode, RESEND_AFTER_S, sendConfirmLink, signOut, WRONG_CODE, type ConfirmWay } from '@/src/entities/Session';
+import { authErrorMessage, confirmWay, EMAIL_CODES_ON, hasAvatar, DEAD_CODE, ensureUserDoc, isCode, requestEmailCode, RESEND_AFTER_S, sendConfirmLink, sendErrorMessage, signOut, WRONG_CODE, type ConfirmWay } from '@/src/entities/Session';
 import { useCountdown } from '@/src/shared/lib/useCountdown';
 
 const CHECK_EVERY_MS = 4000;
@@ -30,10 +30,11 @@ function useWay(preview: boolean): ConfirmWay | null {
 /** Confirming the email (build brief A1): a 5-digit code where the server
  *  can email one, else the link, checked every few seconds and whenever
  *  the tab comes back. Either way it moves on once the email is confirmed. */
-export function useConfirmEmail(user: User | null, preview = false) {
+export function useConfirmEmail(user: User | null, preview = false, leave: () => void = () => {}) {
   const router = useRouter();
   const way = useWay(preview);
   const [error, setError] = useState<string | null>(null);
+  const [notSent, setNotSent] = useState(false);
   const [dead, setDead] = useState(false);
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -43,16 +44,29 @@ export function useConfirmEmail(user: User | null, preview = false) {
   // A code or link sent moments ago (by Create account) still counts down.
   const startWait = wait.start;
   useEffect(() => {
-    const known = confirmWay();
+    const known = user ? confirmWay(user.uid) : null;
+    if (known?.problem) {
+      // Kept by Create account or sign in, read once the user is known.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setNotSent(true);
+      setError(known.problem);
+    }
     if (preview || (known && Date.now() - known.sentAt < RESEND_AFTER_S * 1000)) startWait();
-    // When the page opens (and once the preview is known).
+    // When the page opens (and once the user or the preview is known).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preview]);
+  }, [preview, user?.uid]);
 
+  const moving = useRef(false);
   const moveOn = useCallback(async () => {
-    if (!user) return;
-    await ensureUserDoc(user);
-    router.replace((await hasAvatar(user.uid).catch(() => true)) ? '/create-pin' : '/pick-avatar');
+    if (!user || moving.current) return;
+    moving.current = true;
+    try {
+      await ensureUserDoc(user);
+      router.replace((await hasAvatar(user.uid).catch(() => true)) ? '/create-pin' : '/pick-avatar');
+    } catch (err) {
+      moving.current = false;
+      setError(authErrorMessage(err));
+    }
   }, [user, router]);
 
   const check = useCallback(async () => {
@@ -63,6 +77,9 @@ export function useConfirmEmail(user: User | null, preview = false) {
 
   useEffect(() => {
     if (!user || way !== 'link') return;
+    // Straight away too: the link in the email may have led here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void check();
     const timer = window.setInterval(check, CHECK_EVERY_MS);
     window.addEventListener('focus', check);
     return () => {
@@ -123,10 +140,12 @@ export function useConfirmEmail(user: User | null, preview = false) {
         setDead(false);
         setCode('');
       } else await sendConfirmLink(user);
-      wait.start();
+      setNotSent(false);
     } catch (err) {
-      setError(err instanceof Error && !('code' in err) ? err.message : authErrorMessage(err));
+      setError(sendErrorMessage(err));
     } finally {
+      // After a refusal as well: asking again at once only makes Firebase wait longer.
+      wait.start();
       setSending(false);
     }
   }
@@ -136,6 +155,7 @@ export function useConfirmEmail(user: User | null, preview = false) {
   async function changeEmail() {
     if (!user) return;
     const email = user.email ?? '';
+    leave();
     try {
       await deleteUser(user);
     } catch {
@@ -144,5 +164,5 @@ export function useConfirmEmail(user: User | null, preview = false) {
     router.replace(`/sign-up?email=${encodeURIComponent(email)}`);
   }
 
-  return { way, code, type, dead, checking, error, sending, wait: wait.left, resend, changeEmail };
+  return { way, notSent, code, type, dead, checking, error, sending, wait: wait.left, resend, changeEmail };
 }

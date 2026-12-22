@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { clearSignedIn } from './sessionFlags';
@@ -12,13 +12,20 @@ export function useFlowUser() {
   const router = useRouter();
   const auth = useAuthUser();
   const preview = usePreview();
+  const leaving = useRef(false);
 
   useEffect(() => {
-    if (auth.status !== 'out' || preview !== false) return;
+    if (auth.status !== 'out' || preview !== false || leaving.current) return;
     // Without this, proxy.ts would still count them as signed in and send them to Home.
     clearSignedIn();
     router.replace('/sign-in');
   }, [auth.status, preview, router]);
 
-  return { user: auth.user, ready: auth.status === 'in' || preview === true, preview: preview === true };
+  /** Call before signing out on purpose to go somewhere other than sign in. */
+  const leave = useCallback(() => {
+    leaving.current = true;
+    clearSignedIn();
+  }, []);
+
+  return { leave, user: auth.user, ready: auth.status === 'in' || preview === true, preview: preview === true };
 }

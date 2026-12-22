@@ -17,14 +17,14 @@ export function ResetPasswordScreen({ mode, code }: { mode: string | null; code:
     );
   if (f.stage === 'emailConfirmed')
     return (
-      <AuthShell photo="signup" title="Your email is confirmed" lead="Go back to Dredda to create your PIN.">
-        <ButtonLink href="/create-pin">Create your PIN</ButtonLink>
+      <AuthShell photo="signup" title="Your email is confirmed" lead="Carry on to finish setting up your account.">
+        <ButtonLink href="/confirm-email">Carry on</ButtonLink>
       </AuthShell>
     );
   if (f.stage === 'broken')
     return (
       <AuthShell photo="forgot" title="This link does not work" lead={f.error}>
-        <ButtonLink href="/forgot-password">Ask for a new link</ButtonLink>
+        <ButtonLink href={mode === 'verifyEmail' ? '/confirm-email' : '/forgot-password'}>Ask for a new link</ButtonLink>
       </AuthShell>
     );
 

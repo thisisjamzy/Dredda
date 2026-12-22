@@ -12,8 +12,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 /** Check your email (Login frames 58665, 470006, 470165): five boxes for
  *  the code, or the link page where this server cannot send codes. */
 export function ConfirmEmailScreen() {
-  const { user, preview } = useFlowUser();
-  const f = useConfirmEmail(user, preview);
+  const { user, preview, leave } = useFlowUser();
+  const f = useConfirmEmail(user, preview, leave);
   const email = user?.email ?? (preview ? 'ama@example.com' : 'your email');
   const footer = (
     <AuthQuestion question="Wrong email?">
@@ -23,7 +23,7 @@ export function ConfirmEmailScreen() {
 
   if (f.way !== 'code') {
     return (
-      <AuthShell photo="signup" title="Check your email" lead={`We sent a link to ${email}. Open it to confirm your account.`} footer={footer}>
+      <AuthShell photo="signup" title="Check your email" lead={f.notSent ? `Your account is ready, but the link to ${email} has not gone yet.` : `We sent a link to ${email}. Open it to confirm your account.`} footer={footer}>
         {f.error && <AuthNotice>{f.error}</AuthNotice>}
         {f.way === 'link' && (
           <Button variant="secondary" onClick={f.resend} loading={f.sending} disabled={f.wait > 0}>

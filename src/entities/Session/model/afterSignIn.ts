@@ -4,27 +4,34 @@ import { sendEmailVerification, type User } from 'firebase/auth';
 import { ensureUserDoc } from '../api/ensureUserDoc';
 import { hasPin } from '../api/pin';
 import { hasAvatar } from '../api/profile';
-import { EMAIL_CODES_ON } from './emailCode';
+import { sendErrorMessage } from '../api/firebaseErrors';
+import { canReturnHere } from '../api/returnLink';
+import { EMAIL_CODES_ON, RESEND_AFTER_MS } from './emailCode';
 import { markSignedIn, markUnlocked } from './sessionFlags';
 
 export type ConfirmWay = 'code' | 'link';
 const WAY_KEY = 'dredda-confirm-way';
 
-/** How this browser was last asked to confirm: a code, or the link. */
-export function confirmWay(): { way: ConfirmWay; sentAt: number } | null {
+/** The last try to send a code or link from this browser. `problem` says
+ *  in plain words why it did not go. */
+export type ConfirmTry = { uid: string; way: ConfirmWay; sentAt: number; problem?: string };
+
+/** How this account was last asked to confirm from this browser. */
+export function confirmWay(uid: string): ConfirmTry | null {
   try {
     const raw = window.sessionStorage.getItem(WAY_KEY);
-    return raw ? (JSON.parse(raw) as { way: ConfirmWay; sentAt: number }) : null;
+    const last = raw ? (JSON.parse(raw) as ConfirmTry) : null;
+    return last?.uid === uid ? last : null;
   } catch {
     return null;
   }
 }
 
-function rememberWay(way: ConfirmWay) {
+function rememberTry(uid: string, way: ConfirmWay, problem?: string) {
   try {
-    window.sessionStorage.setItem(WAY_KEY, JSON.stringify({ way, sentAt: Date.now() }));
+    window.sessionStorage.setItem(WAY_KEY, JSON.stringify({ uid, way, sentAt: Date.now(), problem } satisfies ConfirmTry));
   } catch {
-    // Private windows may refuse storage; the page asks the server instead.
+    // Private windows may refuse storage; the page then offers to send again.
   }
 }
 
@@ -47,44 +54,44 @@ export async function requestEmailCode(user: User): Promise<{ way: 'code'; wait:
   return { way: 'code', error: body.error ?? 'The code did not go. Try again in a moment.' };
 }
 
-/** Sends the confirm-your-email link, coming back to /confirm-email. */
-async function sendLink(user: User): Promise<void> {
-  try {
-    await sendEmailVerification(user, { url: `${window.location.origin}/confirm-email` });
-  } catch {
-    // A domain Firebase does not list yet refuses the return link: send the
-    // plain email instead.
-    await sendEmailVerification(user);
-  }
+/** Sends Firebase's confirm-your-email link, once. Firebase limits how
+ *  often it sends, so this never tries a second time by itself: whether
+ *  the email can lead back to /confirm-email is found out beforehand. */
+export async function sendConfirmLink(user: User): Promise<void> {
+  const back = await canReturnHere();
+  await sendEmailVerification(user, back ? { url: `${window.location.origin}/confirm-email` } : undefined);
+  rememberTry(user.uid, 'link');
 }
 
 /** Sends a code where the server can, else the link. */
-export async function sendConfirmEmail(user: User): Promise<ConfirmWay> {
+async function sendConfirmEmail(user: User): Promise<void> {
   const asked = await requestEmailCode(user);
-  if (asked.way === 'code') {
-    if ('error' in asked) throw new Error(asked.error);
-    rememberWay('code');
-    return 'code';
-  }
-  await sendLink(user);
-  rememberWay('link');
-  return 'link';
+  if (asked.way === 'link') return sendConfirmLink(user);
+  if ('error' in asked) throw new Error(asked.error);
+  rememberTry(user.uid, 'code');
 }
 
-/** Sends the link only: the fallback, and "Send it again" on the link page. */
-export async function sendConfirmLink(user: User): Promise<void> {
-  await sendLink(user);
-  rememberWay('link');
+/** After Create account or sign in: asks for the email to be confirmed and
+ *  says where to go. The account exists by now, so an email that does not
+ *  go never stops the person here: /confirm-email says so and can send it
+ *  again. One sent moments ago is not sent twice. */
+export async function startConfirming(user: User): Promise<'/confirm-email'> {
+  const last = confirmWay(user.uid);
+  if (last && !last.problem && Date.now() - last.sentAt < RESEND_AFTER_MS) return '/confirm-email';
+  try {
+    await sendConfirmEmail(user);
+  } catch (err) {
+    console.warn('The confirm email did not go:', err);
+    rememberTry(user.uid, EMAIL_CODES_ON ? 'code' : 'link', sendErrorMessage(err));
+  }
+  return '/confirm-email';
 }
 
 /** Where to go after the password was checked (sign in, forgot PIN, too
  *  many tries). The password unlocks this session, so no PIN is asked. */
 export async function afterPassword(user: User): Promise<string> {
   markSignedIn();
-  if (!user.emailVerified) {
-    await sendConfirmEmail(user);
-    return '/confirm-email';
-  }
+  if (!user.emailVerified) return startConfirming(user);
   await ensureUserDoc(user);
   markUnlocked(user.uid);
   if (!(await hasAvatar(user.uid).catch(() => true))) return '/pick-avatar?from=sign-in';
