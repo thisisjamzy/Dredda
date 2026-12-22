@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowDownLeft,
   CalendarDays,
   ChevronRight,
   Clock,
@@ -161,6 +162,11 @@ export function BasketsScreen() {
   const header = (
     <header className={styles.header}>
       <h1 className={styles.h1}>Baskets</h1>
+      <PressLink href="/income" className={styles.income}>
+        <ArrowDownLeft size={18} aria-hidden />
+        <span className={styles.incomePlan}>Plan income</span>
+        <span className={styles.incomeWord}>Income</span>
+      </PressLink>
       <span className={styles.notWide}>
         <SearchControl list={list} label="Search baskets" />
         <IconButton

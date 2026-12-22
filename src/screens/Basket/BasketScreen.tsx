@@ -1,12 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, CalendarDays, Check, ChevronLeft, Lock, LockOpen, MoreHorizontal, Pencil, Plus, Share2, Tag, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { filterCount } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, handOverBasketDelete, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow } from '@/src/entities/Money';
+import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, handOverBasketDelete, incomeHref, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
@@ -28,7 +28,16 @@ const ITEM_DEFAULTS = { filters: [], advanced: null, sorts: [], search: '' };
 export function BasketScreen({ id }: { id: string }) {
   const data = useBaskets();
   const plan = data.plans.find((p) => p.id === id) ?? null;
-  if (data.loading) return <div className={`container ${styles.page}`} aria-label="Loading the basket" />;
+  const router = useRouter();
+  const params = useSearchParams();
+  // A basket holding one income is that income: the same page as in Income. "Open its basket" there still comes here.
+  const items = data.itemSources[id] ?? [];
+  const only = plan?.flow === 'income' && items.length === 1 && params.get('basket') !== '1' ? items[0].id : null;
+  const month = params.get('month');
+  useEffect(() => {
+    if (!data.loading && only) router.replace(incomeHref(only, month));
+  }, [data.loading, only, month, router]);
+  if (data.loading || only) return <div className={`container ${styles.page}`} aria-label="Loading the basket" />;
   if (!plan)
     return (
       <div className={`container ${styles.page}`}>
@@ -97,6 +106,7 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
   const openRow = (r: PlanRow) => {
     const m = view.wholeBasket ? (r.due ? monthKeyOf(r.due) : r.paidOn ? monthKeyOf(r.paidOn) : null) : month;
     if (!m) return openItem(r);
+    if (plan.flow === 'income') return router.push(incomeHref(r.itemId, m === current ? null : m));
     router.push(`/budget/${encodeURIComponent(plan.id)}/${encodeURIComponent(r.itemId)}${m === current ? '' : `?month=${m}`}`);
   };
   const walletName = (wid: string | null) => wallets.find((w) => w.id === wid)?.name ?? '';
@@ -109,7 +119,8 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
 
   const chooseMonth = (m: string) => {
     setMenu(null);
-    router.replace(m === current ? `/baskets/${encodeURIComponent(plan.id)}` : `/baskets/${encodeURIComponent(plan.id)}?month=${m}`, { scroll: false });
+    const query = new URLSearchParams({ ...(params.get('basket') === '1' ? { basket: '1' } : {}), ...(m === current ? {} : { month: m }) }).toString();
+    router.replace(`/baskets/${encodeURIComponent(plan.id)}${query ? `?${query}` : ''}`, { scroll: false });
   };
 
   return (

@@ -200,3 +200,35 @@
     column-gap: var(--space-8);
   }
 }
+
+/* The way to Income, beside the page's own buttons */
+
+.income {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.incomePlan {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .incomePlan {
+    display: inline;
+  }
+
+  .incomeWord {
+    display: none;
+  }
+}

@@ -23,6 +23,11 @@ export function BudgetCard({ card, picker }: { card: Card; picker: ReactNode }) 
       <p className={styles.cardFigure}>
         <Amount value={card.figure} currency />
       </p>
+      {card.under && (
+        <p className={styles.cardUnder}>
+          <Words text={card.under} />
+        </p>
+      )}
       {card.rows.length > 0 ? (
         <dl className={styles.cardRows}>
           {card.rows.map((row) => (

@@ -75,6 +75,13 @@
   letter-spacing: var(--tracking-h2);
 }
 
+.cardUnder {
+  position: relative;
+  margin-top: calc(-1 * var(--space-4));
+  font-size: var(--text-body-sm);
+  opacity: 0.85;
+}
+
 .cardRows {
   position: relative;
   display: grid;

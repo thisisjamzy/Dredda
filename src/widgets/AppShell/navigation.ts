@@ -2,6 +2,7 @@
 // shows Home, Add entry, then Track, Plan and Review, with Settings and the
 // person at its foot. The mobile bottom bar has its own five.
 import {
+  ArrowDownLeft,
   ArrowDownUp,
   Calendar,
   ChartNoAxesColumn,
@@ -41,6 +42,7 @@ export const navGroups: NavGroup[] = [
   {
     label: 'Plan',
     items: [
+      { label: 'Income', href: '/income', icon: ArrowDownLeft },
       { label: 'Budget', href: '/budget', icon: PieChart },
       { label: 'Baskets', href: '/baskets', icon: ShoppingBasket },
       { label: 'Payments calendar', href: '/payments', icon: Calendar },

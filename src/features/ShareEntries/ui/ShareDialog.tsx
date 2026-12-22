@@ -8,7 +8,7 @@ import type { MonthTotals } from '@/src/core/shared/budget/monthTotals';
 import type { AnalyticsCard, BasketFlow, DebtView, InvestmentView, LedgerRow, LedgerWallet, PlanRow } from '@/src/entities/Money';
 import { Button, Dialog, Select, Switch } from '@/src/shared/ui';
 import { dayMonthYear, shortMonth } from '@/src/shared/lib/dates';
-import { answersSheet, basketSheet, budgetSheet, chosenSheet, debtSheet, debtsSheet, fileName, investmentSheet, investmentsSheet, periodSheet, receiptSheet, type BasketOptions, type BudgetOptions, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
+import { answersSheet, basketSheet, budgetSheet, chosenSheet, debtSheet, debtsSheet, fileName, incomeSheet, investmentSheet, investmentsSheet, periodSheet, receiptSheet, type BasketOptions, type BudgetOptions, type IncomePaper, type ListOptions, type ReceiptOptions, type Sheet } from '../model/sheet';
 import { sheetPdf } from '../model/pdf';
 import { SheetView } from './SheetView';
 import styles from './ShareEntries.module.css';
@@ -23,6 +23,7 @@ export type ShareWhat =
   | { kind: 'debts'; debts: DebtView[] }
   | { kind: 'debt'; debt: DebtView; walletName: (id: string | null) => string }
   | { kind: 'investments'; investments: InvestmentView[] }
+  | { kind: 'income'; income: IncomePaper; walletName: (id: string | null) => string }
   | { kind: 'investment'; investment: InvestmentView; walletName: (id: string | null) => string }
   /** The answers on Analytics, for the period shown. */
   | { kind: 'answers'; cards: AnalyticsCard[]; line: string }
@@ -99,6 +100,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
     if (what.kind === 'debts') return debtsSheet(what.debts, owner, now);
     if (what.kind === 'debt') return debtSheet(what.debt, what.walletName, owner, now);
     if (what.kind === 'investments') return investmentsSheet(what.investments, owner, now);
+    if (what.kind === 'income') return incomeSheet(what.income, what.walletName, owner, now);
     if (what.kind === 'investment') return investmentSheet(what.investment, what.walletName, owner, now);
     if (what.kind === 'chosen') return chosenSheet(what.rows, owner, now, list);
     const [a, b] = periodRange(period, now);
@@ -162,7 +164,9 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
           ? { label: 'Investments', value: `${what.investments.length} on your list now` }
           : what.kind === 'investment'
             ? { label: 'Investment', value: what.investment.name }
-            : null;
+            : what.kind === 'income'
+              ? { label: 'Income', value: what.income.name }
+              : null;
   const toggles = asIs || what.kind === 'answers'
     ? null
     : what.kind === 'budget'
@@ -204,7 +208,7 @@ export function ShareDialog({ what, owner, now, open, onClose }: Props) {
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} title={what.kind === 'budget' ? 'Share or print' : what.kind === 'debt' || what.kind === 'investment' ? 'Export as PDF' : 'Print or share'} wide phone="page">
+      <Dialog open={open} onClose={onClose} title={what.kind === 'budget' ? 'Share or print' : what.kind === 'debt' || what.kind === 'investment' || what.kind === 'income' ? 'Export as PDF' : 'Print or share'} wide phone="page">
         <div className={styles.layout}>
           <div className={styles.form}>
             {what.kind === 'single' && (

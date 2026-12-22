@@ -330,6 +330,50 @@ export function investmentSheet(v: InvestmentView, walletName: (id: string | nul
   };
 }
 
+/** One income in one month, for paper. */
+export interface IncomePaper {
+  name: string;
+  sub: string;
+  month: string;
+  expected: number;
+  received: number;
+  planned: number;
+  spent: number;
+  uses: { name: string; note: string; planned: number; spent: number; word: string }[];
+  others: { name: string; date: Date; amount: number }[];
+  receipts: { date: Date; amount: number; walletId: string }[];
+}
+
+/** One income on paper: what came in, planned against spent, and what was spent outside its plan. */
+export function incomeSheet(v: IncomePaper, walletName: (id: string | null) => string, owner: string, now: Date): BudgetSheet {
+  const sum = (list: { amount: number }[]) => amount(list.reduce((s, x) => s + x.amount, 0));
+  const sections: BudgetSection[] = [
+    {
+      title: 'Planned',
+      columns: ['Planned', 'Spent', 'Difference'],
+      rows: v.uses.map((u) => ({ name: `${u.name}, ${u.note}`, values: [amount(u.planned), amount(u.spent), u.word] as [string, string, string], item: false })),
+      total: [amount(v.planned), amount(v.uses.reduce((s, u) => s + u.spent, 0)), ''],
+    },
+  ];
+  if (v.others.length) sections.push({ title: 'Unplanned', columns: ['', 'Spent', ''], rows: v.others.map((p) => ({ name: `${p.name}, ${day(p.date)}`, values: ['', amount(p.amount), ''] as [string, string, string], item: false })), total: ['', sum(v.others), ''] });
+  if (v.receipts.length) sections.push({ title: 'Money that came in', columns: ['', 'Amount', ''], rows: v.receipts.map((r) => ({ name: [day(r.date), walletName(r.walletId)].filter(Boolean).join(', '), values: ['', amount(r.amount), ''] as [string, string, string], item: false })), total: ['', sum(v.receipts), ''] });
+  return {
+    kind: 'budget',
+    title: v.name,
+    subtitle: `${owner ? `${owner}, ` : ''}${monthWord(v.month, true)}, made ${dayMonthYear(now)}`,
+    lead: v.sub,
+    figures: [
+      { label: 'Expected', value: amount(v.expected) },
+      { label: 'Came in', value: amount(v.received) },
+      { label: 'Spent', value: amount(v.spent) },
+    ],
+    sections,
+    unplanned: null,
+    previewColumn: 1,
+    footer: 'All amounts are in FCFA. Made with Dredda.',
+  };
+}
+
 /** Analytics on paper: each question with its figure and what changed, then where the money went. */
 export function answersSheet(cards: AnalyticsCard[], line: string, owner: string, now: Date): BudgetSheet {
   return {

@@ -45,6 +45,8 @@ type Props = BasketChoices & {
   open: boolean;
   onClose: () => void;
   now: Date;
+  /** Already known, so the first question is skipped. */
+  startKind?: BasketKindChoice;
   /** After Save basket: the new basket's id (null in the preview). */
   onCreated: (id: string | null, name: string) => void;
 };
@@ -55,9 +57,9 @@ const dayWord = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 =
 
 /** New basket (design: Forms, section 7): what it is for, then the basket,
  *  then its items for things to pay for. A page of its own on phones. */
-export function CreateBasketDialog({ open, onClose, now, wallets, categories, savingsCategoryId, names, onCreated }: Props) {
-  const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<BasketDraft>(() => emptyBasket('expense', now));
+export function CreateBasketDialog({ open, onClose, now, wallets, categories, savingsCategoryId, names, startKind, onCreated }: Props) {
+  const [step, setStep] = useState(startKind ? 1 : 0);
+  const [draft, setDraft] = useState<BasketDraft>(() => emptyBasket(startKind ?? 'expense', now));
   const [editing, setEditing] = useState<ItemDraft | null>(null);
   const [tried, setTried] = useState(false);
   const [itemTried, setItemTried] = useState(false);
@@ -74,8 +76,8 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
   const kindCategories = (type: string) => categories.filter((c) => c.type === type).map((c) => ({ id: c.id, name: c.name }));
 
   const reset = () => {
-    setStep(0);
-    setDraft(emptyBasket('expense', now));
+    setStep(startKind ? 1 : 0);
+    setDraft(emptyBasket(startKind ?? 'expense', now));
     setEditing(null);
     setTried(false);
     setItemTried(false);

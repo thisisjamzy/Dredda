@@ -20,3 +20,4 @@ export { ChoiceChips } from './ChoiceChips';
 export { Segmented } from './Segmented';
 export { RadioCards, type RadioCard } from './RadioCards';
 export { SplitBar } from './SplitBar';
+export { ListTabs } from './ListTabs';

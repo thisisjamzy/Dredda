@@ -1,13 +1,8 @@
-import { Suspense } from 'react';
-import type { Metadata } from 'next';
-import { IncomePlanScreen } from '@/src/screens/Budget';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Income plan' };
-
-export default function IncomePlanPage() {
-  return (
-    <Suspense>
-      <IncomePlanScreen />
-    </Suspense>
-  );
+/** Income has its own page now; old links still work. */
+export default async function OldIncomePlanPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { month, preview } = await searchParams;
+  const query = new URLSearchParams({ ...(typeof month === 'string' ? { month } : {}), ...(preview !== undefined ? { preview: '' } : {}) }).toString();
+  redirect(`/income${query ? `?${query}` : ''}`);
 }

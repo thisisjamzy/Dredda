@@ -23,6 +23,7 @@ import {
   type BasketFlow,
   type BudgetCardView,
   type BudgetData,
+  incomeHref,
 } from '@/src/entities/Money';
 import { BasketItemDialog } from '@/src/features/BasketItem';
 import { ChangeMonthDialog, CloseBasketDialog, CoverDialog, MoveLeftDialog, useDone, WhyDialog } from '@/src/features/BudgetPlan';
@@ -249,7 +250,7 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
             </section>
           )}
           {type === 'Income' && item && (
-            <ButtonLink variant="secondary" href={`/budget/income/${encodeURIComponent(source.id)}${month === current ? '' : `?month=${month}`}`}>
+            <ButtonLink variant="secondary" href={incomeHref(source.id, month === current ? null : month)}>
               See what it pays for
             </ButtonLink>
           )}
@@ -258,7 +259,7 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
               <div>
                 <dt>Paid from income</dt>
                 <dd>
-                  <Link href={`/budget/income${month === current ? '' : `?month=${month}`}`} className={styles.link}>
+                  <Link href={month === current ? '/income' : `/income?month=${month}`} className={styles.link}>
                     {fundedBy.join(', ') || 'Not said'}
                   </Link>
                 </dd>

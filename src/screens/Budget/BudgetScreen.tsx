@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, ArrowLeft, Banknote, CalendarPlus, Download, MoreHorizontal, Plus } from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, ArrowLeft, CalendarPlus, Download, MoreHorizontal, Plus } from 'lucide-react';
 import { addMonths, monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import {
@@ -123,12 +123,16 @@ export function BudgetScreen() {
           </PressLink>
         )}
         <h1 className={styles.h1}>Budget</h1>
+        <PressLink href={month === current ? '/income' : `/income?month=${month}`} className={styles.income}>
+          <ArrowDownLeft size={18} aria-hidden />
+          <span className={styles.incomePlan}>Plan income</span>
+          <span className={styles.incomeWord}>Income</span>
+        </PressLink>
         <div className={styles.anchor}>
           <IconButton icon={MoreHorizontal} label="Budget menu" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)} />
           <AnchoredMenu open={menu} onClose={() => setMenu(false)} label="Budget menu" align="end" className={styles.menu}>
             {month >= current && <MenuRow icon={CalendarPlus} title="Add a one-time expense" note={month === current ? 'Something for this month only' : `Something for ${monthWord(month)} only`} onClick={() => openForm('once')} />}
             <MenuRow icon={Plus} title="New basket" note="Something that comes back" href="/baskets?new=1" />
-            <MenuRow icon={Banknote} title="Income plan" note="What each income pays for" href={`/budget/income?month=${month}`} />
             <MenuRow icon={AlertCircle} title="Unplanned spending" note="What you bought without a plan" href={`/budget/unplanned?month=${month}`} />
             <MenuRow icon={Download} title="Export as PDF" note="Every budget line, to send or print" onClick={() => openForm('share')} />
           </AnchoredMenu>

@@ -20,6 +20,7 @@ import {
   shortDay,
   itemsIn,
   minutesOf,
+  paidFromIncome,
   typedAmount,
   whenLabel,
   withBasket,
@@ -70,7 +71,7 @@ function Choice({ label, note, chosen, onPick }: { label: string; note?: string;
 }
 
 
-export type FieldId = 'return' | 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'loan' | 'when' | 'date' | 'time' | 'kind' | 'planned' | 'what' | 'emergency';
+export type FieldId = 'income' | 'return' | 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'loan' | 'when' | 'date' | 'time' | 'kind' | 'planned' | 'what' | 'emergency';
 
 /** One field of the entry: what it shows, and the choices it opens. */
 export interface EntryField {
@@ -253,6 +254,24 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
       });
     else if (!split) add({ id: 'category', label: 'Category', value: item ? `${item.categoryName || 'None'}, set by the item` : 'Set by the item', fixed: true });
     if (d.notPlanned) add(walletField);
+    // Which income it came out of, so Income can show it beside the plan.
+    if (d.type === 'expense' && d.notPlanned && (look.incomes?.length || d.incomeId)) {
+      const from = paidFromIncome(d, look);
+      const incomes = look.incomes ?? [];
+      add({
+        id: 'income',
+        label: 'Paid from income',
+        value: from.id ? `${incomes.find((i) => i.lineId === from.id)?.name ?? 'An earlier income'}${from.suggested ? ', suggested' : ''}` : 'Not said',
+        body: (
+          <ul role="menu" className={styles.choices}>
+            {incomes.map((i) => (
+              <Choice key={i.lineId} label={i.name} note={`${fcfa(i.receipts.reduce((s, r) => s + r.amount, 0))} came in this month`} chosen={from.id === i.lineId} onPick={() => pick({ ...d, incomeId: i.lineId })} />
+            ))}
+            <Choice label="Not said" note="It shows on no income" chosen={!from.id} onPick={() => pick({ ...d, incomeId: null })} />
+          </ul>
+        ),
+      });
+    }
     // Web and tablet: Was it planned? takes the place of the category set by the item.
     if (split && !d.notPlanned) add({ id: 'planned', label: plannedWord.ask, value: plannedWord.yes, inline: plannedControl });
   }
