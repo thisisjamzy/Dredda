@@ -762,7 +762,7 @@ Home's Menu (88227) and tablet Menu (88469) include Investments, linked to the l
 | Settings | 11 Currency | Home, in naira | 492908 | 493072 | 493544 |
 
 #### Income (page 494015), new page, 22 December 2026
-Being built from 22 December 2026, on a branch off `build/income-page`. It replaces the Income plan screens (244146, 244154, 244147). The other pages do not have Income in their menu yet.
+Built 22 December 2026 on the branch `build/income-feature`, at `/income`. It replaces the Income plan screens (244146, 244154, 244147). The other pages do not have Income in their menu yet.
 
 | Section | Screen | Mobile | Tablet | Desktop |
 |---|---|---|---|---|
