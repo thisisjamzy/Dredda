@@ -29,3 +29,10 @@ export function authErrorMessage(error: unknown): string {
   if (error instanceof Error && error.name === 'Error' && error.message) return error.message;
   return UNKNOWN_ERROR;
 }
+
+/** For an email that did not go. "Too many tries" would blame the person
+ *  for a limit on how often Firebase sends. */
+export function sendErrorMessage(error: unknown): string {
+  if (error instanceof FirebaseError && error.code === 'auth/too-many-requests') return 'The email could not be sent just now. Wait a few minutes, then send it again.';
+  return authErrorMessage(error);
+}

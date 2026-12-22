@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { getFirebaseAuth } from '@/src/core/shared/config/firebaseClient';
-import { authErrorMessage, markSignedIn, MIN_PASSWORD, sendConfirmEmail } from '@/src/entities/Session';
+import { authErrorMessage, markSignedIn, MIN_PASSWORD, startConfirming } from '@/src/entities/Session';
 
 
 /** Create the account, then ask for the email to be confirmed. users/{uid}
@@ -31,10 +31,12 @@ export function useSignUp(initialEmail = '') {
     setPasswordError(null);
     try {
       const { user } = await createUserWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
-      await updateProfile(user, { displayName: name.trim() });
+      // The account exists now, so a name that does not save must not look
+      // like a failed sign up: it is tried twice, and can be set in Profile.
+      const saveName = () => updateProfile(user, { displayName: name.trim() });
+      await saveName().catch(saveName).catch((err) => console.warn('The name was not saved:', err));
       markSignedIn();
-      await sendConfirmEmail(user);
-      router.replace('/confirm-email');
+      router.replace(await startConfirming(user));
     } catch (err) {
       setError(authErrorMessage(err));
       setSubmitting(false);
