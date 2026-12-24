@@ -99,21 +99,3 @@
   }
 }
 
-/* The bar at the top of the phone (time, battery) takes its colour from the
-   page, not from theme-color: Safari 26 on iPhone dropped theme-color and
-   tints the bar from the html and body background, or from an element fixed
-   to the top. So the html, the body and a strip fixed under the bar are all
-   red while this page shows. Pulling down past the top shows red too. */
-:global(html):has(.page),
-:global(body):has(.page) {
-  background: var(--color-card-brand);
-}
-
-.statusStrip {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 1;
-  height: max(env(safe-area-inset-top), 1px);
-  background: var(--color-card-brand);
-  pointer-events: none;
-}

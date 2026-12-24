@@ -1,13 +1,13 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ButtonLink } from '@/src/shared/ui';
+import { ButtonLink, StatusBarTint } from '@/src/shared/ui';
 import styles from './Welcome.module.css';
 
 /** The first screen of the app: create an account or sign in. */
 export function WelcomeScreen() {
   return (
     <main className={styles.page}>
-      <span className={styles.statusStrip} aria-hidden />
+      <StatusBarTint />
       <div className={`container ${styles.inner}`}>
         <Link href="/" aria-label="Dredda" className={styles.logo}>
           <Image src="/brand/dredda-logo-white.svg" alt="" width={180} height={40} priority />

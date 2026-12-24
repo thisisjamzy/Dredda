@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { StatusBarTint } from '@/src/shared/ui';
 import styles from './AuthShell.module.css';
 
 export type AuthPhoto = 'signin' | 'signup' | 'forgot' | 'return';
@@ -33,6 +34,7 @@ export function AuthShell({ photo, title, lead, mobileTop = 'pattern', centred =
   const pin = centred && photo === 'return';
   return (
     <div className={styles.page}>
+      {mobileTop === 'red' && <StatusBarTint phoneOnly />}
       <aside className={styles.photo} aria-hidden>
         <picture>
           <source media="(min-width: 1024px)" srcSet={`/login/${photo}-desktop.jpg`} />

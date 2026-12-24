@@ -1,0 +1,26 @@
+.strip {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--z-bar);
+  height: max(env(safe-area-inset-top), 1px);
+  background: var(--color-card-brand);
+  pointer-events: none;
+}
+
+:global(html):has(.always),
+:global(body):has(.always) {
+  background: var(--color-card-brand);
+}
+
+@media (max-width: 639px) {
+  :global(html):has(.phoneOnly),
+  :global(body):has(.phoneOnly) {
+    background: var(--color-card-brand);
+  }
+}
+
+@media (min-width: 640px) {
+  .phoneOnly {
+    display: none;
+  }
+}
