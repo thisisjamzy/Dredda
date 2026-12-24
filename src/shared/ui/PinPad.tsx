@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Delete } from 'lucide-react';
 import { shake, shakeTransition, snap } from '@/src/shared/motion/tokens';
 import { PressButton } from './PressButton';
+import { PIN_KEYS, shuffledKeys, type PinKey as Key } from '@/src/shared/lib/pinKeys';
 import styles from './PinPad.module.css';
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'] as const;
+const KEYS = PIN_KEYS;
 
 type DotsProps = {
   length: number;
@@ -44,10 +45,19 @@ type PadProps = {
   onDigit: (d: string) => void;
   onBack: () => void;
   disabled?: boolean;
+  /** Shuffle the digits again when this changes, such as after a wrong PIN. */
+  round?: number;
 };
 
 /** The number pad. Also listens to the keyboard: digits and Backspace. */
-export function PinPad({ onDigit, onBack, disabled = false }: PadProps) {
+export function PinPad({ onDigit, onBack, disabled = false, round = 0 }: PadProps) {
+  // Shuffled in the browser only: the server's page and the first paint must
+  // match, so the keys stay hidden for that moment.
+  const [keys, setKeys] = useState<Key[] | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new order each time the pad is shown
+    setKeys(shuffledKeys());
+  }, [round]);
   useEffect(() => {
     if (disabled) return;
     const onKey = (e: KeyboardEvent) => {
@@ -60,8 +70,8 @@ export function PinPad({ onDigit, onBack, disabled = false }: PadProps) {
   }, [disabled, onDigit, onBack]);
 
   return (
-    <div className={styles.pad}>
-      {KEYS.map((k) =>
+    <div className={`${styles.pad} ${keys ? '' : styles.hidden}`}>
+      {(keys ?? KEYS).map((k) =>
         k === '' ? (
           <span key="blank" />
         ) : (
