@@ -7,6 +7,7 @@ import styles from './Welcome.module.css';
 export function WelcomeScreen() {
   return (
     <main className={styles.page}>
+      <span className={styles.statusStrip} aria-hidden />
       <div className={`container ${styles.inner}`}>
         <Link href="/" aria-label="Dredda" className={styles.logo}>
           <Image src="/brand/dredda-logo-white.svg" alt="" width={180} height={40} priority />
