@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { exit, menuEnter, menuFrom, snap } from '@/src/shared/motion/tokens';
 import styles from './AnchoredMenu.module.css';
@@ -40,6 +40,23 @@ export function AnchoredMenu({ open, onClose, align = 'start', up = false, label
       document.removeEventListener('pointerdown', onDown);
     };
   }, [open, onClose]);
+
+  // Never past the edge of the screen: a menu lined up with a button near the
+  // edge (the ... at the top right of a page) moves back in, with a small gap.
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    const wrapper = menu?.parentElement;
+    if (!open || !menu || !wrapper) return;
+    menu.style.marginLeft = '';
+    const gap = 8;
+    const box = wrapper.getBoundingClientRect();
+    const width = menu.offsetWidth;
+    const left = align === 'end' ? box.right - width : box.left;
+    const right = left + width;
+    const room = document.documentElement.clientWidth;
+    const shift = right > room - gap ? room - gap - right : left < gap ? gap - left : 0;
+    if (shift !== 0) menu.style.marginLeft = `${shift}px`;
+  }, [open, align]);
 
   return (
     <AnimatePresence>
