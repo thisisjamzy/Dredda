@@ -217,3 +217,8 @@
   gap: var(--space-3);
   margin-top: var(--space-6);
 }
+
+.startFields {
+  display: grid;
+  gap: var(--space-4);
+}

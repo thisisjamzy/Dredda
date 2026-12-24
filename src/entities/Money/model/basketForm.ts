@@ -8,7 +8,7 @@ import type { BasketCadence, Frequency, IncomeMode } from '@/src/core/shared/fir
 import type { CreateBucketInput, CreateBucketLineItemInput } from '@/src/core/shared/firestore/aggregation';
 import { amountOf } from './wallets';
 import { amount as group } from './format';
-import { monthWord } from './baskets';
+import { monthWord, type SavingsPlan } from './baskets';
 
 export type BasketKindChoice = 'expense' | 'income' | 'savings';
 export type HowOften = 'once' | 'week' | 'month' | 'year';
@@ -77,6 +77,17 @@ export interface BasketDraft {
   saveOften: SaveOften;
   fromId: string | null;
   toId: string | null;
+  /** How it grows (James, 24 December 2026): on a schedule, towards a date, or whenever there is money. */
+  growth: 'schedule' | 'by_date' | 'whenever';
+  /** By a date: yyyy-MM-dd. */
+  byDate: string;
+  /** Whenever: the least the wallet should hold ('' for none). */
+  floor: string;
+  /** Money already set aside for it, read from a wallet. */
+  startOn: boolean;
+  startWalletId: string | null;
+  startMode: 'all' | 'amount' | 'percent';
+  startValue: string;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -106,6 +117,13 @@ export function emptyBasket(kind: BasketKindChoice, now: Date): BasketDraft {
     items: [],
     invests: false,
     amountsKind: 'auto',
+    growth: 'schedule',
+    byDate: '',
+    floor: '',
+    startOn: false,
+    startWalletId: null,
+    startMode: 'all',
+    startValue: '',
     incomeMode: 'lump_sum',
     each: '',
     expectedOn: kind === 'income' ? 28 : 1,
@@ -131,8 +149,17 @@ export function basketProblems(d: BasketDraft, names: string[], exceptName?: str
   const taken = names.some((n) => n.trim().toLowerCase() === name.toLowerCase() && n.trim().toLowerCase() !== exceptName?.trim().toLowerCase());
   return {
     name: !name ? (d.kind === 'savings' ? 'Say what you are saving for.' : 'Give the basket a name.') : taken ? `You already have a basket called ${name}.` : null,
-    each: (d.kind === 'income' || d.kind === 'savings') && amountOf(d.each) <= 0 ? (d.kind === 'income' ? 'Say about how much comes in.' : 'Say how much you put aside each time.') : null,
-    wallet: d.kind === 'income' && !d.walletId ? 'Choose the wallet it goes into.' : d.kind === 'savings' && !d.fromId ? 'Choose where the money comes from.' : null,
+    each:
+      d.kind === 'income' && amountOf(d.each) <= 0
+        ? 'Say about how much comes in.'
+        : d.kind === 'savings' && d.growth === 'schedule' && amountOf(d.each) <= 0
+          ? 'Say how much you put aside each time.'
+          : d.kind === 'savings' && d.growth === 'by_date' && (amountOf(d.target) <= 0 || !dateOfDay(d.byDate))
+            ? 'Say how much you need and by when.'
+            : d.kind === 'savings' && d.startOn && (!d.startWalletId || (d.startMode !== 'all' && amountOf(d.startValue) <= 0) || (d.startMode === 'percent' && amountOf(d.startValue) > 100))
+              ? 'Say which wallet holds what is already set aside, and how much of it counts.'
+              : null,
+    wallet: d.kind === 'income' && !d.walletId ? 'Choose the wallet it goes into.' : d.kind === 'savings' && d.growth !== 'whenever' && !d.fromId ? 'Choose where the money comes from.' : null,
     to: d.kind === 'savings' && !d.toId ? 'Choose the savings wallet it is kept in.' : d.kind === 'savings' && d.toId === d.fromId ? 'Keep it in a different wallet from the one it comes from.' : null,
     items: null,
   };
@@ -194,7 +221,7 @@ export function bucketInputOf(d: BasketDraft, currency: string): CreateBucketInp
   return {
     name: d.name.trim(),
     description: '',
-    deadline: once ? dateOfDay(d.neededBy) : end,
+    deadline: once ? dateOfDay(d.neededBy) : d.kind === 'savings' && d.growth === 'by_date' ? dateOfDay(d.byDate) : end,
     currency,
     kind: once ? 'Variable' : 'Fixed',
     type: d.kind === 'income' ? 'Income' : d.kind === 'savings' ? 'Savings' : 'Expense',
@@ -256,6 +283,8 @@ export function itemInputsOf(d: BasketDraft, savingsCategoryId: string | null): 
     toAccountId: d.toId,
     dueDate: due,
   });
+  // Whenever: one item with nothing planned, so saves have somewhere to go and the budget plans nothing.
+  if (d.growth === 'whenever') return [{ ...saving('Top-ups', dayIn(d.startMonth, 28)), amount: 0 }];
   if (d.saveOften === 'twice') return [saving('Start of the month', dayIn(d.startMonth, 1)), saving('End of the month', dayIn(d.startMonth, 28))];
   if (d.saveOften === 'week') return [saving('Every week', nextWeekday(firstOf(d.startMonth), 1))];
   return [saving('Each month', dayIn(d.startMonth, 28))];
@@ -263,7 +292,7 @@ export function itemInputsOf(d: BasketDraft, savingsCategoryId: string | null): 
 
 /** Edit basket: the fields of a saved bucket the form shows. */
 export function draftOfBucket(
-  b: { name: string; type?: string; cadence?: BasketCadence | null; repeats?: 'monthly' | 'once' | null; kind?: 'Fixed' | 'Variable'; amountsKind?: 'fixed' | 'variable' | null; deadline: { toDate(): Date } | null; startMonth?: string | null; defaultPaidFrom?: string | null; targetAmount?: number | null; investment?: boolean | null },
+  b: { name: string; type?: string; cadence?: BasketCadence | null; repeats?: 'monthly' | 'once' | null; kind?: 'Fixed' | 'Variable'; amountsKind?: 'fixed' | 'variable' | null; savingsPlan?: SavingsPlan | null; deadline: { toDate(): Date } | null; startMonth?: string | null; defaultPaidFrom?: string | null; targetAmount?: number | null; investment?: boolean | null },
   now: Date,
 ): BasketDraft {
   const kind: BasketKindChoice = b.type === 'Income' ? 'income' : b.type === 'Savings' ? 'savings' : 'expense';
@@ -276,6 +305,13 @@ export function draftOfBucket(
     name: b.name,
     invests: Boolean(b.investment),
     amountsKind: b.amountsKind ?? 'auto',
+    growth: b.savingsPlan?.growth ?? 'schedule',
+    byDate: b.savingsPlan?.growth === 'by_date' && deadline ? dayKeyOf(deadline) : '',
+    floor: b.savingsPlan?.floor ? String(b.savingsPlan.floor) : '',
+    startOn: Boolean(b.savingsPlan?.start),
+    startWalletId: b.savingsPlan?.start?.walletId ?? null,
+    startMode: b.savingsPlan?.start?.mode ?? 'all',
+    startValue: b.savingsPlan?.start && b.savingsPlan.start.mode !== 'all' ? String(b.savingsPlan.start.value) : '',
     often,
     neededBy: often === 'once' && deadline ? dayKeyOf(deadline) : '',
     endMonth: often !== 'once' && deadline ? monthKeyOfDate(deadline) : null,
@@ -349,4 +385,25 @@ export const AMOUNTS_KIND_CHOICES: { value: BasketDraft['amountsKind']; label: s
   { value: 'auto', label: 'Let Dredda decide' },
   { value: 'fixed', label: 'Fixed' },
   { value: 'variable', label: 'Variable' },
+];
+
+/** The savings plan a savings draft describes (Dredda's own field on the basket). */
+export function savingsPlanOf(d: BasketDraft): SavingsPlan {
+  return {
+    start: d.startOn && d.startWalletId ? { walletId: d.startWalletId, mode: d.startMode, value: d.startMode === 'all' ? 0 : amountOf(d.startValue) } : null,
+    growth: d.growth,
+    floor: d.growth === 'whenever' && amountOf(d.floor) > 0 ? amountOf(d.floor) : null,
+  };
+}
+
+export const GROWTH_CHOICES: { value: BasketDraft['growth']; label: string }[] = [
+  { value: 'schedule', label: 'Regularly' },
+  { value: 'by_date', label: 'By a date' },
+  { value: 'whenever', label: 'Whenever I can' },
+];
+
+export const START_MODE_CHOICES: { value: BasketDraft['startMode']; label: string }[] = [
+  { value: 'all', label: 'All of it' },
+  { value: 'amount', label: 'An amount' },
+  { value: 'percent', label: 'A share' },
 ];

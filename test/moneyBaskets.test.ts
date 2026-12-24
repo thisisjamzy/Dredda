@@ -123,3 +123,22 @@ test('the list: a tag first, this month on the right, a marker only when next mo
   const forced = buildBasketPlans({ buckets: [{ ...source, amountsKind: bills.kind === 'fixed' ? 'variable' : 'fixed' }], itemsByBucket: SAMPLE_BASKET_ITEMS, payments: SAMPLE_BASKET_PAYMENTS, months: monthsFrom('2025-12', 25), toDisplay: (n) => n })[0];
   assert.notEqual(forced.kind, bills.kind);
 });
+
+test('savings: what is already set aside counts, live from its wallet', async () => {
+  const { startAmount, monthlyToReach } = await import('../src/entities/Money/model/baskets');
+  const { emptyBasket, itemInputsOf, savingsPlanOf, basketProblems } = await import('../src/entities/Money/model/basketForm');
+  const w = [{ id: 'sgc', name: 'SGC Bali', shortName: 'SGC', blocked: false, balance: 2_000_000 }];
+  assert.equal(startAmount({ start: { walletId: 'sgc', mode: 'all', value: 0 }, growth: 'whenever', floor: null }, w), 2_000_000);
+  assert.equal(startAmount({ start: { walletId: 'sgc', mode: 'percent', value: 40 }, growth: 'whenever', floor: null }, w), 800_000);
+  assert.equal(startAmount({ start: { walletId: 'sgc', mode: 'amount', value: 3_000_000 }, growth: 'whenever', floor: null }, w), 2_000_000);
+  assert.equal(startAmount(null, w), 0);
+  // By a date: 5 000 000, 800 000 set aside, December to May is 6 months.
+  assert.equal(monthlyToReach(5_000_000, 800_000, new Date(2027, 4, 31), '2026-12'), 700_000);
+  const d = { ...emptyBasket('savings', new Date(2026, 11, 15)), name: 'Rainy Day', growth: 'whenever' as const, floor: '500000', startOn: true, startWalletId: 'sgc', startMode: 'percent' as const, startValue: '40', toId: 'rainy' };
+  assert.deepEqual(savingsPlanOf(d), { start: { walletId: 'sgc', mode: 'percent', value: 40 }, growth: 'whenever', floor: 500_000 });
+  // Whenever needs no amount and no wallet to take from, and plans nothing.
+  const p = basketProblems(d, []);
+  assert.equal(p.each, null);
+  assert.equal(p.wallet, null);
+  assert.equal(itemInputsOf(d, null)[0].amount, 0);
+});

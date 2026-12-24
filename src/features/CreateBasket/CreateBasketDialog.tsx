@@ -9,6 +9,9 @@ import {
   bucketInputOf,
   createBasket,
   setAmountsKind,
+  setSavingsPlan,
+  savingsPlanOf,
+  monthlyToReach,
   AMOUNTS_KIND_CHOICES,
   emptyBasket,
   emptyItem,
@@ -22,7 +25,6 @@ import {
   monthWord,
   OFTEN_CHOICES,
   Optional,
-  SAVE_OFTEN_CHOICES,
   savingsForecast,
   amountOf,
   useWalletWriter,
@@ -34,9 +36,10 @@ import {
 import { spring } from '@/src/shared/motion/tokens';
 import { Button, ChoiceChips, DateField, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
 import styles from './CreateBasket.module.css';
+import { SavingsFields, startNow } from './SavingsFields';
 
 export type BasketChoices = {
-  wallets: { id: string; name: string; savings: boolean }[];
+  wallets: { id: string; name: string; savings: boolean; balance?: number }[];
   categories: { id: string; name: string; type: string }[];
   /** A Savings category for savings items, when there is one. */
   savingsCategoryId: string | null;
@@ -103,9 +106,14 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
       setStep(1);
       return;
     }
+    // By a date: the monthly amount that gets there, worked out from what is already set aside.
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const needed = draft.kind === 'savings' && draft.growth === 'by_date' ? monthlyToReach(amountOf(draft.target), startNow(draft, wallets) ?? 0, new Date(`${draft.byDate}T00:00`), month) : null;
+    const saving = needed !== null ? { ...draft, saveOften: 'month' as const, each: String(Math.ceil(needed)) } : draft;
     const { ok, value } = await run(async (uid) => {
-      const id = await createBasket(uid, bucketInputOf(draft, baseCurrency || 'XAF'), itemInputsOf(draft, savingsCategoryId));
+      const id = await createBasket(uid, bucketInputOf(saving, baseCurrency || 'XAF'), itemInputsOf(saving, savingsCategoryId));
       if (draft.kind === 'expense' && draft.often !== 'once' && draft.amountsKind !== 'auto') await setAmountsKind(uid, id, draft.amountsKind);
+      if (draft.kind === 'savings') await setSavingsPlan(uid, id, savingsPlanOf(draft));
       return id;
     });
     if (ok) {
@@ -230,10 +238,9 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
             <>
               <TextField label="What are you saving for?" value={draft.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} placeholder="Roof repair" autoComplete="off" />
               <TextField label="How much do you need?" inputMode="decimal" value={draft.target} onChange={(e) => set({ target: e.target.value })} suffix="FCFA" placeholder="0" hint="Leave it empty if there is no set amount." />
-              <ChoiceChips label="How often will you put money aside?" value={draft.saveOften} options={SAVE_OFTEN_CHOICES} onChange={(saveOften) => set({ saveOften })} />
-              <TextField label="How much each time?" inputMode="decimal" value={draft.each} onChange={(e) => set({ each: e.target.value })} suffix="FCFA" placeholder="0" error={tried ? problems.each : null} />
+              <SavingsFields draft={draft} set={set} wallets={wallets} now={now} schedule problem={tried ? problems.each : null} />
               <div className={styles.pair}>
-                <Select label="Take from" showLabel value={draft.fromId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...spendWallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ fromId: v || null })} />
+                <Select label={draft.growth === 'whenever' ? 'Usually from (optional)' : 'Take from'} showLabel value={draft.fromId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...spendWallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ fromId: v || null })} />
                 <Select label="Keep it in" showLabel value={draft.toId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...wallets.filter((w) => w.savings).map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ toId: v || null })} />
               </div>
               {tried && (problems.wallet || problems.to) && <p className={styles.problem}>{problems.wallet ?? problems.to}</p>}

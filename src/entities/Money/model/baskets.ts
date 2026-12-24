@@ -18,6 +18,20 @@ export type BasketShape = 'regular' | 'once' | 'month_by_month' | 'seasonal';
 
 type Stamp = { toDate(): Date };
 
+/** Savings (James, 24 December 2026): what is already set aside, and how it grows. */
+export interface SavingsStart {
+  walletId: string;
+  mode: 'all' | 'amount' | 'percent';
+  /** An amount, or a percentage; unused for all. */
+  value: number;
+}
+export interface SavingsPlan {
+  start: SavingsStart | null;
+  growth: 'schedule' | 'by_date' | 'whenever';
+  /** Whenever: the wallet should not go under this. */
+  floor: number | null;
+}
+
 /** The fields of a Dreda bucket the Baskets pages read. */
 export interface BasketSource extends CadenceBasket {
   id: string;
@@ -34,6 +48,7 @@ export interface BasketSource extends CadenceBasket {
   kind?: 'Fixed' | 'Variable';
   /** What people said on the form; absent: worked out. */
   amountsKind?: 'fixed' | 'variable' | null;
+  savingsPlan?: SavingsPlan | null;
   currency?: string;
   createdAt?: Stamp;
   /** Closed for a month (yyyy-MM), with how it went. */
@@ -99,6 +114,7 @@ export interface BasketPlan {
   firstMonth: string | null;
   /** Spending only: fixed when it is regular and every item repeats, unless people set it (amountsKind). */
   kind: 'fixed' | 'variable' | null;
+  savingsPlan: SavingsPlan | null;
 }
 
 const FLOW: Record<string, BasketFlow> = { Expense: 'expense', Income: 'income', Savings: 'savings', Transfer: 'transfer' };
@@ -231,6 +247,7 @@ export function buildBasketPlans({ buckets, itemsByBucket, payments, months, toD
         paidEver: r2(mine.reduce((s, p) => s + p.amount, 0)),
         payments: mine,
         firstMonth: [firstPaid, firstPlanned].filter(Boolean).sort()[0] ?? null,
+        savingsPlan: flow === 'savings' ? (b.savingsPlan ?? null) : null,
         kind: flow === 'expense' || flow === 'transfer' ? (shape === 'once' ? null : (b.amountsKind ?? (shape === 'regular' && allRepeat ? 'fixed' : 'variable'))) : null,
       };
     });
@@ -250,18 +267,43 @@ const OFTEN: Record<BasketCadence, string> = {
 
 /** The line under a basket's name in the list: "Every month", "One time, by 20 Jan". */
 export function basketLine(p: BasketPlan): string {
-  if (p.flow === 'savings') return p.target ? `${amount(p.paidEver)} of ${amount(p.target)} saved` : OFTEN[p.cadence];
+  if (p.flow === 'savings') return p.target ? `${amount(p.paidEver)} of ${amount(p.target)} saved` : p.savingsPlan?.growth === 'whenever' ? 'Whenever you can' : OFTEN[p.cadence];
   if (p.flow === 'income') return `${OFTEN[p.cadence]}, ${p.incomeMode === 'trickle' ? 'bit by bit' : 'all at once'}`;
   if (p.shape === 'month_by_month') return 'Month by month';
   if (p.shape === 'once') return p.deadline ? `One time, by ${dayMon(p.deadline)}` : 'One time';
   return OFTEN[p.cadence];
 }
 
+/** What was already set aside when the goal was made, read live from its wallet. */
+export function startAmount(sp: SavingsPlan | null, wallets: BasketWallet[]): number {
+  const st = sp?.start;
+  if (!st) return 0;
+  const balance = Math.max(0, wallets.find((w) => w.id === st.walletId)?.balance ?? 0);
+  if (st.mode === 'all') return r2(balance);
+  if (st.mode === 'amount') return r2(Math.min(st.value, balance));
+  return r2((balance * Math.min(100, Math.max(0, st.value))) / 100);
+}
+
+/** Saved so far: what was set aside to start with, and every save since. */
+export const savedOf = (p: BasketPlan, wallets: BasketWallet[] = []) => r2(startAmount(p.savingsPlan, wallets) + p.paidEver);
+
+/** By a date: the monthly amount that still reaches the goal, from this month. */
+export function monthlyToReach(target: number, saved: number, deadline: Date | null, month: string): number | null {
+  if (!deadline || target <= 0) return null;
+  const end = `${deadline.getFullYear()}-${String(deadline.getMonth() + 1).padStart(2, '0')}`;
+  const [y1, m1] = month.split('-').map(Number);
+  const [y2, m2] = end.split('-').map(Number);
+  const months = Math.max(1, (y2 - y1) * 12 + (m2 - m1) + 1);
+  return r2(Math.max(0, target - saved) / months);
+}
+
 /** The list's tag and the words after it (James, 24 December 2026: less text, the kind first). */
-export function tagOf(p: BasketPlan): { tag: string; detail: string } {
+export function tagOf(p: BasketPlan, wallets: BasketWallet[] = []): { tag: string; detail: string } {
   if (p.flow === 'savings') {
-    const pct = p.target ? Math.min(100, Math.round((p.paidEver / p.target) * 100)) : null;
-    return { tag: 'Savings', detail: p.target ? `${pct}% of ${amount(p.target)}` : OFTEN[p.cadence] };
+    const saved = savedOf(p, wallets);
+    const pct = p.target ? Math.min(100, Math.round((saved / p.target) * 100)) : null;
+    const how = p.savingsPlan?.growth === 'whenever' ? 'Whenever you can' : OFTEN[p.cadence];
+    return { tag: 'Savings', detail: p.target ? `${pct}% of ${amount(p.target)}` : saved > 0.5 ? `${amount(saved)} saved` : how };
   }
   if (p.flow === 'income') return { tag: 'Income', detail: OFTEN[p.cadence] };
   if (p.shape === 'once') return { tag: 'One time', detail: p.deadline ? `by ${dayMon(p.deadline)}` : '' };
@@ -322,7 +364,7 @@ const FLOW_ORDER: Record<BasketFlow, number> = { expense: 0, transfer: 1, saving
 const SHAPE_ORDER: Record<BasketShape, number> = { regular: 0, month_by_month: 1, once: 2, seasonal: 3 };
 
 /** The Baskets page: the summary card, bigger costs ahead, six months, and a row per basket. */
-export function basketsOverview(plans: BasketPlan[], now: Date): BasketsOverview {
+export function basketsOverview(plans: BasketPlan[], now: Date, wallets: BasketWallet[] = []): BasketsOverview {
   const month = monthKeyOf(now);
   const six = monthsFrom(month, 6);
   const next = addMonths(month, 1);
@@ -360,7 +402,7 @@ export function basketsOverview(plans: BasketPlan[], now: Date): BasketsOverview
           .sort((a, b) => a.getTime() - b.getTime())[0] ?? null,
       left: r2(Math.max(0, (p.planned[month] ?? 0) - (p.paid[month] ?? 0))),
       months: Object.keys(p.planned).filter((m) => m >= month && p.planned[m] > 0.5),
-      ...tagOf(p),
+      ...tagOf(p, wallets),
       change: changeOf(p, p.planned[month] ?? 0, p.planned[next] ?? 0),
     }));
   return {
@@ -439,6 +481,8 @@ export interface BasketWallet {
   blocked: boolean;
   /** Blocked as savings, or a savings account: where savings are kept. */
   savings?: boolean;
+  /** What it holds now, in the currency shown. */
+  balance?: number;
 }
 
 export type StatIcon = 'paid' | 'next' | 'wallet' | 'ends' | 'usually' | 'biggest' | 'items' | 'month' | 'repeat' | 'goal' | 'started' | 'togo';
@@ -506,16 +550,34 @@ export function basketPage(p: BasketPlan, month: string, now: Date, wallets: Bas
   const share = (a: number, b: number) => (b > 0 ? Math.min(1, a / b) : 0);
 
   if (p.flow === 'savings') {
-    const saved = p.paidEver;
+    const sp = p.savingsPlan;
+    const started = startAmount(sp, wallets);
+    const saved = savedOf(p, wallets);
     const target = p.target ?? 0;
-    const perMonth = p.planned[current] ?? p.planned[month] ?? 0;
+    const growth = sp?.growth ?? 'schedule';
+    // By a date: what each month still needs; on a schedule, what is planned.
+    const needed = growth === 'by_date' ? monthlyToReach(target, saved, p.deadline, current) : null;
+    const perMonth = growth === 'whenever' ? 0 : (needed ?? p.planned[current] ?? p.planned[month] ?? 0);
     const toGo = r2(Math.max(0, target - saved));
     const monthsLeft = perMonth > 0 ? Math.ceil(toGo / perMonth) : null;
     const reach = monthsLeft !== null && target > 0 ? monthWord(addMonths(current, monthsLeft), true) : null;
-    card = { tone: 'brand', label: 'Saved so far', sub: target > 0 ? (toGo <= 0.5 ? 'Goal reached' : reach ? `Reached in ${reach}` : 'Add a monthly amount to see when') : 'No goal set', figure: saved, share: share(saved, target), line: target > 0 ? `${amount(saved)} of ${amount(target)}` : `${count(p.payments.length, 'save', 'saves')} so far` };
+    const sub =
+      target <= 0 ? 'No goal set' : toGo <= 0.5 ? 'Goal reached' : growth === 'by_date' && p.deadline ? `By ${dayMon(p.deadline)} ${p.deadline.getFullYear()}` : growth === 'whenever' ? 'Saving whenever you can' : reach ? `Reached in ${reach}` : 'Add a monthly amount to see when';
+    card = { tone: 'brand', label: 'Saved so far', sub, figure: saved, share: share(saved, target), line: target > 0 ? `${amount(saved)} of ${amount(target)}` : `${count(p.payments.length, 'save', 'saves')} so far` };
     const kept = wallet(p.toWalletId);
+    const keptBalance = wallets.find((w) => w.id === p.toWalletId)?.balance;
+    const below = growth === 'whenever' && sp?.floor && keptBalance !== undefined && keptBalance < sp.floor - 0.5;
     stats = [
-      { icon: 'togo', label: 'To go', value: amount(toGo), note: perMonth > 0 ? `At ${amount(perMonth)} a month` : 'Nothing planned a month' },
+      {
+        icon: 'togo',
+        label: 'To go',
+        value: amount(toGo),
+        note: growth === 'whenever' ? 'Whenever you can' : needed !== null ? `${amount(needed)} a month to get there` : perMonth > 0 ? `At ${amount(perMonth)} a month` : 'Nothing planned a month',
+      },
+      ...(started > 0.5 && sp?.start
+        ? [{ icon: 'started' as const, label: 'Already set aside', value: amount(started), note: `${sp.start.mode === 'all' ? 'All of' : sp.start.mode === 'percent' ? `${sp.start.value}% of` : 'From'} ${wallet(sp.start.walletId)?.name ?? 'a wallet'}` }]
+        : []),
+      ...(below ? [{ icon: 'wallet' as const, label: 'Below your floor', value: amount(keptBalance!), note: `Keep at least ${amount(sp!.floor!)} in ${kept?.name ?? 'the wallet'}` }] : []),
       nextStat,
       { icon: 'wallet', label: 'Kept in', value: kept?.name ?? 'Not set', note: kept ? (kept.blocked ? 'Blocked' : 'Can be spent') : 'Choose it on each item' },
       { icon: 'wallet', label: 'Taken from', value: from?.name ?? 'Not set', note: OFTEN[p.cadence] },
