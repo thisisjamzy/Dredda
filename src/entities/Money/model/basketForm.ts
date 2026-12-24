@@ -64,6 +64,8 @@ export interface BasketDraft {
   items: ItemDraft[];
   /** Things to pay for: every expense in it is also money put into an investment. */
   invests: boolean;
+  /** Fixed or variable on the list: auto lets Dredda work it out. */
+  amountsKind: 'auto' | 'fixed' | 'variable';
   // Money coming in
   incomeMode: IncomeMode;
   each: string;
@@ -103,6 +105,7 @@ export function emptyBasket(kind: BasketKindChoice, now: Date): BasketDraft {
     endMonth: null,
     items: [],
     invests: false,
+    amountsKind: 'auto',
     incomeMode: 'lump_sum',
     each: '',
     expectedOn: kind === 'income' ? 28 : 1,
@@ -260,7 +263,7 @@ export function itemInputsOf(d: BasketDraft, savingsCategoryId: string | null): 
 
 /** Edit basket: the fields of a saved bucket the form shows. */
 export function draftOfBucket(
-  b: { name: string; type?: string; cadence?: BasketCadence | null; repeats?: 'monthly' | 'once' | null; kind?: 'Fixed' | 'Variable'; deadline: { toDate(): Date } | null; startMonth?: string | null; defaultPaidFrom?: string | null; targetAmount?: number | null; investment?: boolean | null },
+  b: { name: string; type?: string; cadence?: BasketCadence | null; repeats?: 'monthly' | 'once' | null; kind?: 'Fixed' | 'Variable'; amountsKind?: 'fixed' | 'variable' | null; deadline: { toDate(): Date } | null; startMonth?: string | null; defaultPaidFrom?: string | null; targetAmount?: number | null; investment?: boolean | null },
   now: Date,
 ): BasketDraft {
   const kind: BasketKindChoice = b.type === 'Income' ? 'income' : b.type === 'Savings' ? 'savings' : 'expense';
@@ -272,6 +275,7 @@ export function draftOfBucket(
     ...emptyBasket(kind, now),
     name: b.name,
     invests: Boolean(b.investment),
+    amountsKind: b.amountsKind ?? 'auto',
     often,
     neededBy: often === 'once' && deadline ? dayKeyOf(deadline) : '',
     endMonth: often !== 'once' && deadline ? monthKeyOfDate(deadline) : null,
@@ -339,3 +343,10 @@ export function keptOfItem(saved: SavedItemExtras): Partial<CreateBucketLineItem
     subItems: saved.subItems ?? [],
   };
 }
+
+/** Fixed or variable (James, 24 December 2026): Dredda works it out unless people say. */
+export const AMOUNTS_KIND_CHOICES: { value: BasketDraft['amountsKind']; label: string }[] = [
+  { value: 'auto', label: 'Let Dredda decide' },
+  { value: 'fixed', label: 'Fixed' },
+  { value: 'variable', label: 'Variable' },
+];

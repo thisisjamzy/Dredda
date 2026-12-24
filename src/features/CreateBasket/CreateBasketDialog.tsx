@@ -8,6 +8,8 @@ import {
   basketProblems,
   bucketInputOf,
   createBasket,
+  setAmountsKind,
+  AMOUNTS_KIND_CHOICES,
   emptyBasket,
   emptyItem,
   fcfa,
@@ -101,7 +103,11 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
       setStep(1);
       return;
     }
-    const { ok, value } = await run((uid) => createBasket(uid, bucketInputOf(draft, baseCurrency || 'XAF'), itemInputsOf(draft, savingsCategoryId)));
+    const { ok, value } = await run(async (uid) => {
+      const id = await createBasket(uid, bucketInputOf(draft, baseCurrency || 'XAF'), itemInputsOf(draft, savingsCategoryId));
+      if (draft.kind === 'expense' && draft.often !== 'once' && draft.amountsKind !== 'auto') await setAmountsKind(uid, id, draft.amountsKind);
+      return id;
+    });
     if (ok) {
       onCreated(value, draft.name.trim());
       close();
@@ -179,6 +185,7 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
             <>
               <TextField label="Basket name" value={draft.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} placeholder="Holiday trip" autoComplete="off" />
               <ChoiceChips label="How often?" value={draft.often} options={OFTEN_CHOICES} onChange={(often) => set({ often })} />
+              {draft.often !== 'once' && <ChoiceChips label="Fixed or variable?" value={draft.amountsKind} options={AMOUNTS_KIND_CHOICES} onChange={(amountsKind) => set({ amountsKind })} />}
               <div className={styles.pair}>
                 {draft.often === 'once' ? (
                   <DateField label="Needed by" value={draft.neededBy} onChange={(neededBy) => set({ neededBy })} clearable placeholder="No date" />

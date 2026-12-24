@@ -108,3 +108,18 @@ test('a Pay link fills the item once the choices arrive', () => {
   assert.equal(filled?.amount, '12000');
   assert.equal(fillLinkedItem(emptyEntry(now, 'expense'), [item]), null);
 });
+
+test('the list: a tag first, this month on the right, a marker only when next month changes', () => {
+  const o = basketsOverview(plans, now);
+  for (const r of o.rows) {
+    assert.ok(['Fixed', 'Variable', 'One time', 'Savings', 'Income'].includes(r.tag), `${r.name}: ${r.tag}`);
+    if (r.change) assert.notEqual(Math.round(r.change.next), Math.round(r.thisMonth));
+    // A one-time basket that simply ends next month has no marker.
+    if (r.tag === 'One time' && r.nextMonth < 0.5) assert.equal(r.change, null);
+  }
+  // Fixed needs every item to repeat; people can say otherwise.
+  const bills = plans.find((p) => p.shape === 'regular' && p.flow === 'expense')!;
+  const source = SAMPLE_BASKETS.find((b) => b.id === bills.id)!;
+  const forced = buildBasketPlans({ buckets: [{ ...source, amountsKind: bills.kind === 'fixed' ? 'variable' : 'fixed' }], itemsByBucket: SAMPLE_BASKET_ITEMS, payments: SAMPLE_BASKET_PAYMENTS, months: monthsFrom('2025-12', 25), toDisplay: (n) => n })[0];
+  assert.notEqual(forced.kind, bills.kind);
+});

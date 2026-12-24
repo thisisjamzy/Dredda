@@ -190,12 +190,20 @@
   display: grid;
 }
 
+.phoneColumns {
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-align: right;
+}
+
 .row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'icon name this'
-    'icon name next';
+    'icon name mark';
   align-items: center;
   column-gap: var(--space-3);
   padding: var(--space-3) 0;
@@ -253,9 +261,59 @@
 }
 
 .next {
+  display: none;
   grid-area: next;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
   color: var(--color-text-muted);
   font-size: var(--text-body-sm);
+}
+
+/* The tag and the words after it, under the name. */
+.tagLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.tag {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+  color: var(--color-text-primary);
+  font-size: var(--text-caption);
+  line-height: 1.6;
+}
+
+.tagVariable {
+  background: var(--color-accent-subtle);
+  color: var(--red-800);
+}
+
+.detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mark {
+  display: inline-flex;
+  grid-area: mark;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.markUp {
+  color: var(--color-accent);
 }
 
 .mutedFigure {
@@ -328,10 +386,17 @@
   }
 
   .next {
+    display: flex;
     color: var(--color-text-primary);
   }
 
-  .phoneWord {
+  .next.markUp {
+    color: var(--color-accent);
+  }
+
+  .phoneWord,
+  .phoneColumns,
+  .mark {
     display: none;
   }
 

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { ChevronRight } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronRight } from 'lucide-react';
 import { amount, monthWord, type BasketRow } from '@/src/entities/Money';
 import { spring } from '@/src/shared/motion/tokens';
 import { PressLink } from '@/src/shared/ui';
@@ -49,8 +49,12 @@ function Bars({ row }: { row: BasketRow }) {
   );
 }
 
-/** Your baskets: name and how often, this month and next, and the next six months. */
+/** Your baskets: the name and a tag (Fixed, Variable, One time, Savings), this
+ *  month's amount, and on phones a marker only when next month changes; wider
+ *  screens keep next month and the next six months as columns. */
 export function BasketTable({ rows, month, monthLines, monthAmounts, tools, chips, empty, footer }: Props) {
+  const nextBar = rows[0]?.bars.find((b, i, all) => all[i - 1]?.current);
+  const nextMonthWord = nextBar ? monthWord(nextBar.month).slice(0, 3) : 'next month';
   const range = rows[0]?.bars.length ? `${monthWord(rows[0].bars[0].month)} to ${monthWord(rows[0].bars[rows[0].bars.length - 1].month)}` : '';
   return (
     <section className={styles.list} aria-labelledby="your-baskets">
@@ -66,6 +70,11 @@ export function BasketTable({ rows, month, monthLines, monthAmounts, tools, chip
       ) : (
         <>
           {!month && (
+            <div className={styles.phoneColumns} aria-hidden>
+              <span>This month</span>
+            </div>
+          )}
+          {!month && (
             <div className={styles.columns} aria-hidden>
               <span>Basket</span>
               <span className={styles.num}>This month</span>
@@ -80,19 +89,31 @@ export function BasketTable({ rows, month, monthLines, monthAmounts, tools, chip
                   <BasketIcon flow={r.flow} />
                   <span className={styles.nameCell}>
                     <span className={styles.name}>{r.name}</span>
-                    <span className={styles.line}>{month ? monthLines.get(r.id) : r.line}</span>
+                    {month ? (
+                      <span className={styles.line}>{monthLines.get(r.id)}</span>
+                    ) : (
+                      <span className={styles.tagLine}>
+                        <span className={`${styles.tag} ${r.tag === 'Variable' ? styles.tagVariable : ''}`}>{r.tag}</span>
+                        {r.detail && <span className={styles.detail}>{r.detail}</span>}
+                      </span>
+                    )}
                   </span>
                   {month ? (
                     <span className={`${styles.num} ${styles.strong}`}>{figure(monthAmounts.get(r.id) ?? 0, r.flow)}</span>
                   ) : (
                     <>
-                      <span className={`${styles.num} ${styles.strong} ${r.thisMonth > 0.5 ? '' : styles.mutedFigure}`}>
-                        {figure(r.thisMonth, 'expense')}
-                        <span className={styles.phoneWord}> this month</span>
-                      </span>
-                      <span className={`${styles.num} ${styles.next} ${r.nextMonth > 0.5 ? '' : styles.mutedFigure}`}>
+                      <span className={`${styles.num} ${styles.strong} ${r.thisMonth > 0.5 ? '' : styles.mutedFigure}`}>{figure(r.thisMonth, 'expense')}</span>
+                      {/* Phones: next month only when it changes, as a small marker. */}
+                      {r.change && (
+                        <span className={`${styles.num} ${styles.mark} ${r.change.up ? styles.markUp : ''}`}>
+                          {r.change.up ? <ArrowUpRight size={14} aria-hidden /> : <ArrowDownRight size={14} aria-hidden />}
+                          {amount(r.change.next)} in {nextMonthWord}
+                          <span className="visually-hidden">, {r.change.up ? 'up' : 'down'} next month</span>
+                        </span>
+                      )}
+                      <span className={`${styles.num} ${styles.next} ${r.nextMonth > 0.5 ? '' : styles.mutedFigure} ${r.change?.up ? styles.markUp : ''}`}>
+                        {r.change && (r.change.up ? <ArrowUpRight size={14} aria-hidden /> : <ArrowDownRight size={14} aria-hidden />)}
                         {figure(r.nextMonth, 'expense')}
-                        <span className={styles.phoneWord}> next month</span>
                       </span>
                       <Bars row={r} />
                     </>
