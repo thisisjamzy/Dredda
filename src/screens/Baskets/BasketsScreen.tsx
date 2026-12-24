@@ -72,7 +72,7 @@ const ICONS: Record<string, LucideIcon> = {
 export function BasketsScreen() {
   const router = useRouter();
   const { plans, wallets, categories, now, loading } = useBaskets();
-  const overview = useMemo(() => basketsOverview(plans, now), [plans, now]);
+  const overview = useMemo(() => basketsOverview(plans, now, wallets), [plans, now, wallets]);
   const fields = useMemo(
     () => basketFields(overview.rows, wallets, now),
     [overview.rows, wallets, now],

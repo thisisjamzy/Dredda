@@ -19,6 +19,7 @@ import { bringInPastExpenses } from '@/src/core/shared/firestore/basketInvestmen
 import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
 import { updateDoc } from 'firebase/firestore';
 import { bucketRef } from '@/src/core/shared/firestore/refs';
+import type { SavingsPlan } from '../model/baskets';
 
 /** A new basket and the items it starts with. */
 export async function createBasket(uid: string, input: CreateBucketInput, items: CreateBucketLineItemInput[]): Promise<string> {
@@ -81,4 +82,9 @@ export async function undoDeleteBasket(uid: string, basketId: string): Promise<v
 /** Fixed or variable on the list, as people chose it; 'auto' leaves it to Dredda. Dredda's own field. */
 export async function setAmountsKind(uid: string, basketId: string, choice: 'auto' | 'fixed' | 'variable'): Promise<void> {
   await updateDoc(bucketRef(uid, basketId), { amountsKind: choice === 'auto' ? null : choice });
+}
+
+/** A savings basket's plan: what is already set aside and how it grows. Dredda's own field. */
+export async function setSavingsPlan(uid: string, basketId: string, plan: SavingsPlan): Promise<void> {
+  await updateDoc(bucketRef(uid, basketId), { savingsPlan: plan });
 }

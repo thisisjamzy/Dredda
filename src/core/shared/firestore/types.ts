@@ -704,6 +704,12 @@ export interface FirestoreBucket {
   // it repeats and every item repeats). Dreda's `kind` above is set by the
   // form on its own, so it can't say what people chose.
   amountsKind?: 'fixed' | 'variable' | null;
+  // Dredda's own (James, 24 December 2026), savings baskets only: money
+  // already set aside for it (all of a wallet, a set amount, or a share of
+  // one, read live from the wallet), and how it grows: on its items'
+  // schedule, towards a date, or whenever there is money (no plan, an
+  // optional floor the wallet should not go under).
+  savingsPlan?: { start: { walletId: string; mode: 'all' | 'amount' | 'percent'; value: number } | null; growth: 'schedule' | 'by_date' | 'whenever'; floor: number | null } | null;
   // What kind of money this bucket is about, decides which categories (or,
   // for Transfer, which TRANSFER_CATEGORIES kind) its own line items may
   // use: an Expense bucket's items only ever pick an Expense category, an
