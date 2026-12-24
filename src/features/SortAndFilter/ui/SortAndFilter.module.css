@@ -132,13 +132,26 @@
   background: var(--color-bg-page);
 }
 
+/* On a phone the title row has no room for a search box: once open it is a
+   bar of its own across the top of the screen, above the page, so it is
+   always whole and the page never moves sideways. */
+@media (max-width: 639px) {
+  .searchOpen {
+    position: fixed;
+    inset: calc(env(safe-area-inset-top) + var(--space-2)) var(--page-margin) auto;
+    z-index: var(--z-menu);
+    width: auto;
+    box-shadow: var(--shadow-2);
+  }
+}
+
 .searchInput {
   flex: 1;
   min-width: 0;
   border: 0;
   background: transparent;
   color: var(--color-text-primary);
-  font-size: var(--text-body-sm);
+  font-size: var(--text-body);
   outline: none;
 }
 
