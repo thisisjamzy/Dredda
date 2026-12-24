@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { exit, snap } from '@/src/shared/motion/tokens';
 import { useIsPhone } from '@/src/shared/lib/useIsPhone';
+import { useLatest } from '@/src/shared/lib/useLatest';
 import { PressButton } from './PressButton';
 import styles from './Overlay.module.css';
 
@@ -35,14 +36,17 @@ function Overlay({ kind, open, onClose, title, header = true, wide = false, phon
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const isPhone = useIsPhone();
+  const close = useLatest(onClose);
 
+  // Only when it opens and closes: never on a re-render, or typing would
+  // move the focus out of the field and shut the phone keyboard.
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
     const first = box.current?.querySelector<HTMLElement>('[data-autofocus]') ?? box.current?.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close.current();
       if (e.key !== 'Tab' || !box.current) return;
       const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
       if (items.length === 0) return;
@@ -62,7 +66,7 @@ function Overlay({ kind, open, onClose, title, header = true, wide = false, phon
       document.documentElement.classList.remove(styles.locked);
       before?.focus();
     };
-  }, [open, onClose]);
+  }, [open, close]);
 
   if (typeof document === 'undefined') return null;
   const place = kind === 'panel' ? `${styles.panel} ${wide ? styles.panelWide : ''}` : `${styles.dialog} ${wide ? styles.wide : ''} ${top ? styles.top : ''} ${phone === 'page' ? styles.phonePage : styles.phoneSheet}`;

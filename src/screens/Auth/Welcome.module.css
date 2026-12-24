@@ -98,3 +98,9 @@
     width: min(100%, 624px);
   }
 }
+
+/* Red behind the page too, so pulling down past the top (or any gap under
+   the status bar) shows red rather than white. */
+:global(html):has(.page) {
+  background: var(--color-card-brand);
+}
