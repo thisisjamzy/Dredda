@@ -77,6 +77,10 @@ export interface BasketDraft {
   saveOften: SaveOften;
   fromId: string | null;
   toId: string | null;
+  /** Income: it arrives between two days of the month (James, 24 December 2026). */
+  windowOn: boolean;
+  windowFrom: number;
+  windowTo: number;
   /** How it grows (James, 24 December 2026): on a schedule, towards a date, or whenever there is money. */
   growth: 'schedule' | 'by_date' | 'whenever';
   /** By a date: yyyy-MM-dd. */
@@ -117,6 +121,9 @@ export function emptyBasket(kind: BasketKindChoice, now: Date): BasketDraft {
     items: [],
     invests: false,
     amountsKind: 'auto',
+    windowOn: false,
+    windowFrom: 24,
+    windowTo: 5,
     growth: 'schedule',
     byDate: '',
     floor: '',
@@ -292,7 +299,7 @@ export function itemInputsOf(d: BasketDraft, savingsCategoryId: string | null): 
 
 /** Edit basket: the fields of a saved bucket the form shows. */
 export function draftOfBucket(
-  b: { name: string; type?: string; cadence?: BasketCadence | null; repeats?: 'monthly' | 'once' | null; kind?: 'Fixed' | 'Variable'; amountsKind?: 'fixed' | 'variable' | null; savingsPlan?: SavingsPlan | null; deadline: { toDate(): Date } | null; startMonth?: string | null; defaultPaidFrom?: string | null; targetAmount?: number | null; investment?: boolean | null },
+  b: { name: string; type?: string; cadence?: BasketCadence | null; repeats?: 'monthly' | 'once' | null; kind?: 'Fixed' | 'Variable'; amountsKind?: 'fixed' | 'variable' | null; savingsPlan?: SavingsPlan | null; incomeWindow?: { from: number; to: number } | null; deadline: { toDate(): Date } | null; startMonth?: string | null; defaultPaidFrom?: string | null; targetAmount?: number | null; investment?: boolean | null },
   now: Date,
 ): BasketDraft {
   const kind: BasketKindChoice = b.type === 'Income' ? 'income' : b.type === 'Savings' ? 'savings' : 'expense';
@@ -305,6 +312,9 @@ export function draftOfBucket(
     name: b.name,
     invests: Boolean(b.investment),
     amountsKind: b.amountsKind ?? 'auto',
+    windowOn: Boolean(b.incomeWindow),
+    windowFrom: b.incomeWindow?.from ?? 24,
+    windowTo: b.incomeWindow?.to ?? 5,
     growth: b.savingsPlan?.growth ?? 'schedule',
     byDate: b.savingsPlan?.growth === 'by_date' && deadline ? dayKeyOf(deadline) : '',
     floor: b.savingsPlan?.floor ? String(b.savingsPlan.floor) : '',
@@ -407,3 +417,14 @@ export const START_MODE_CHOICES: { value: BasketDraft['startMode']; label: strin
   { value: 'amount', label: 'An amount' },
   { value: 'percent', label: 'A share' },
 ];
+
+/** Income: the days it arrives between, or null for a set day. */
+export const incomeWindowOf = (d: BasketDraft): { from: number; to: number } | null => (d.kind === 'income' && d.windowOn ? { from: d.windowFrom, to: d.windowTo } : null);
+
+/** "From the 24th to the 5th: when it comes before the 1st, it is next month's." */
+export function windowWords(from: number, to: number): string {
+  const ord = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+  return from > to
+    ? `It arrives between the ${ord(from)} and the ${ord(to)}. When it comes before the 1st, it counts as income for the next month, and you can spend from it straight away.`
+    : `It arrives between the ${ord(from)} and the ${ord(to)} of the month it is for.`;
+}

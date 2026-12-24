@@ -18,7 +18,7 @@ import { addDebt, payDebt } from './debtWrites';
 import { recordReturn } from './investmentWrites';
 import { dateOfDay } from '../model/basketForm';
 import { OTHER_INCOME_BASKET } from '@/src/core/shared/budget/otherIncome';
-import { amountOfEntry, investmentOf, itemOf, monthOfDay, paidFromIncome, type EntryDraft, type EntryLookups, type StoredEntry } from '../model/entry';
+import { amountOfEntry, countsFor, investmentOf, itemOf, monthOfDay, paidFromIncome, type EntryDraft, type EntryLookups, type StoredEntry } from '../model/entry';
 
 export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, debt: RepaymentDebt | null, ctx: CurrencyContext, timeZone: string = DEFAULT_TIME_ZONE): Promise<void> {
   const amount = amountOfEntry(d.amount);
@@ -75,7 +75,8 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
           ...time,
           description,
           categoryType: d.type === 'income' ? 'Income' : 'Expense',
-          occurrenceMonth: monthOfDay(d.day),
+          // The month it counts for: salary paid on 24 December can be January's.
+          occurrenceMonth: countsFor(d),
         },
         ctx,
       );
@@ -97,6 +98,7 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
         rate: await rateFor(uid, walletId, when.date, ctx),
         ...(from.id || d.incomeId === null ? { fundingLineId: from.id, fundingSource: from.suggested ? ('suggested' as const) : ('user' as const) } : {}),
         ...(line ? { incomeLineId: line, incomeSubtype: 'other' as const } : {}),
+        ...(countsFor(d) !== monthOfDay(d.day) ? { forMonth: countsFor(d) } : {}),
       },
       ctx,
     );

@@ -709,6 +709,10 @@ export interface FirestoreBucket {
   // one, read live from the wallet), and how it grows: on its items'
   // schedule, towards a date, or whenever there is money (no plan, an
   // optional floor the wallet should not go under).
+  // Dredda's own (James, 24 December 2026), income baskets only: the days it
+  // arrives between. One that crosses the month's end (24th to 5th) is
+  // income for the month after the one it comes early in.
+  incomeWindow?: { from: number; to: number } | null;
   savingsPlan?: { start: { walletId: string; mode: 'all' | 'amount' | 'percent'; value: number } | null; growth: 'schedule' | 'by_date' | 'whenever'; floor: number | null } | null;
   // What kind of money this bucket is about, decides which categories (or,
   // for Transfer, which TRANSFER_CATEGORIES kind) its own line items may

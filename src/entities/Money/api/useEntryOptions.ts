@@ -89,6 +89,7 @@ export function useEntryOptions(day: string) {
         goals: goals.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name })),
         investments: investmentChoices(invest.investments, invest.now),
         ...incomesOf(cur.budget, [...cur.transactionsById.values()], (n, walletId) => toDisplay(ctx, n, accounts.find((a) => a.id === walletId)?.currency ?? ctx.base)),
+        incomeWindows: Object.fromEntries(cur.buckets.filter((b) => b.incomeWindow).map((b) => [b.id, b.incomeWindow!])),
         debts: owed.map((d) => ({ id: d.id, name: d.name, lender: d.lender ?? '', balance: toDisplay(ctx, d.currentBalance, d.currency), side: d.direction ?? ('owe' as const) })),
       },
       debtFor: (id) => {

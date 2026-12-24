@@ -16,6 +16,8 @@ import {
   savedBucketInput,
   setAmountsKind,
   setSavingsPlan,
+  setIncomeWindow,
+  incomeWindowOf,
   savingsPlanOf,
   useWalletWriter,
   type BasketDraft,
@@ -24,7 +26,7 @@ import {
 } from '@/src/entities/Money';
 import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
 import { Button, Checkbox, ChoiceChips, DateField, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
-import { SavingsFields } from '@/src/features/CreateBasket';
+import { IncomeWindowFields, SavingsFields } from '@/src/features/CreateBasket';
 import styles from './EditBasket.module.css';
 
 type Props = {
@@ -75,6 +77,7 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
       await editBasket(uid, plan.id, editedBucketInput(savedBucketInput(bucket!), { ...draft, fromId: draft.walletId }, draft.often !== initial.often), hasPast && past ? { currency: ctx.base } : null);
       if (draft.amountsKind !== initial.amountsKind) await setAmountsKind(uid, plan.id, draft.amountsKind);
       if (draft.kind === 'savings') await setSavingsPlan(uid, plan.id, savingsPlanOf(draft));
+      if (draft.kind === 'income' && (draft.windowOn !== initial.windowOn || draft.windowFrom !== initial.windowFrom || draft.windowTo !== initial.windowTo)) await setIncomeWindow(uid, plan.id, incomeWindowOf(draft));
     });
     setUnfinished(!ok && hasPast && past);
     if (ok) {
@@ -157,6 +160,7 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
         {draft.kind === 'expense' && draft.often !== 'once' && <ChoiceChips label="Fixed or variable?" value={draft.amountsKind} options={AMOUNTS_KIND_CHOICES} onChange={(amountsKind) => set({ amountsKind })} />}
         {draft.kind === 'income' && <ChoiceChips label="How often?" value={draft.often === 'once' ? 'month' : draft.often} options={OFTEN_CHOICES.filter((o) => o.value !== 'once')} onChange={(often) => set({ often })} />}
         {draft.kind === 'savings' && <TextField label="How much do you need?" inputMode="decimal" value={draft.target} onChange={(e) => set({ target: e.target.value })} suffix="FCFA" placeholder="0" />}
+        {draft.kind === 'income' && draft.often !== 'week' && <IncomeWindowFields draft={draft} set={set} />}
         {draft.kind === 'savings' && <SavingsFields draft={draft} set={set} wallets={wallets} now={now} schedule={false} />}
         <Select
           label={draft.kind === 'income' ? 'Goes into' : draft.kind === 'savings' ? 'Take from' : 'Pay from'}
