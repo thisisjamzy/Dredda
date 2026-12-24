@@ -101,6 +101,9 @@ These are James's decisions. Do not reverse them without asking.
 - **Reinvesting** happens later, from the wallet: returns sitting in a wallet are moved back into the investment and count as more money put in. There is no reinvesting while recording a return.
 - **Add more money** puts fresh money in from a wallet. Closing asks how it ended: money taken out, a share sold, or a failure (what did not come back is a loss).
 - **What is in a wallet:** every wallet shows its money by where it came from: free money (income and transfers in), returns from each investment and savings. Spending uses free money first, then returns. Savings are never touched unless the user chooses.
+- **Payments over time (James, 24 December 2026).** An investment can have regular payments: money put in or returns received, every day, weekday, week or month, a usual amount each time. People set the day the first payment was made, even before Dredda. A stretch paid before Dredda (from one calendar day to another) counts as paid and moves no wallet. A gap is a stretch when no payment was made, picked on a real calendar; it shows as missed. Every day from the first payment to today is paid in Dredda, paid before Dredda, missed, or still due, and the summary says so. A larger payment is recorded on the day it was made and fills the days it covers: the missed days before it (filled back), the days after it (paid ahead), or only its own day with the rest as extra. The same Regular payments block is in New investment, Edit investment and Turn into an investment. A payment that fills missed days before it shows as paid late, and one that covers days after it as paid ahead; the key reads "Paid late or ahead". The usual amount can change from a date (for example 5 050 until 30 Nov, then 6 000 from 1 Dec): the schedule keeps each amount with the day it starts, every due day uses the amount in force that day, and Regular payments has "Change the amount from a date" under the amount (James, 24 December; the control is not drawn yet). Reports name the investment, the group that runs it and the member paying.
+- **Investment page:** Paid so far (card), Paid with a bar, Payments over time (by month or by week: paid against due, before Dredda in grey, gaps marked), Every day (a month calendar: paid, paid on another day, paid before Dredda, missed, due today), Gaps and earlier payments, Payments, History.
+- **Reports:** the download button (icon only) opens a menu anchored to it: a statement for any dates, or a weekly report. Both are PDFs under the investment's own name; Dredda shows only as the tracker, at the foot of the page. Share or download.
 
 ### Budget
 - A month's budget builds itself from the baskets. There is no "Edit budget" button; changes go in the three-dot menu.
@@ -675,6 +678,18 @@ IDs are correct for the file saved on 19 December 2026. Each row lists the mobil
 | 4 Returns and reinvesting | Record a return | 300641 | 300685 | 300883 |
 | 4 Returns and reinvesting | Reinvest returns | 301121 | 301165 | 301350 |
 | 5 Close an investment | Close the investment | 301588 | 301621 | 301795 |
+
+#### Investments, section 6 Payments over time (24 December 2026)
+Sample: Akwa tontine, run by Akwa Market Women, 5 050 every day from Wed 1 Jul 2026, paid from MTN Mobile Money. Paid before Dredda Wed 1 Jul to Mon 5 Oct (83 payments, 419 150). Missed Mon 10 Aug to Sun 23 Aug (14) and Mon 16 Nov to Sun 22 Nov (7). Fri 4 Dec 15 150 paid for 2, 3 and 4 Dec; Thu 10 Dec 15 150 paid for 10, 11 and 12 Dec. By Tue 15 Dec: 168 due (848 400), 146 paid (737 300), 21 missed (106 050), today due. It is a sample for this section only and is not in the Investments list totals.
+
+| Section | Screen | Mobile | Tablet | Desktop |
+|---|---|---|---|---|
+| 6 Payments over time | Akwa tontine | 510577 | 510989 | 511469 |
+| 6 Payments over time | Regular payments | 514564 | 513503 | 514014 |
+| 6 Payments over time | Mark a gap | 515928 | 514683 | 515286 |
+| 6 Payments over time | Record a payment, several days | 517206 | 516139 | 516653 |
+| 6 Payments over time | Download a report | 512269 | 512622 | 513043 |
+| 6 Payments over time | PDF / Statement, PDF / Weekly report | 512000 | 512141 | |
 
 #### Wallets (page 90996), added for Investments
 
