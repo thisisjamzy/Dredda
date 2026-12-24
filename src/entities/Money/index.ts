@@ -62,6 +62,7 @@ export { useForecast, type ForecastData } from './api/useForecast';
 export { keepMoves, saveCushion } from './api/forecastWrites';
 export { AmountField, formStyles, Note, Optional, toDate, WalletField } from './ui/MoneyFields';
 export * from './model/investments';
+export * from './model/investmentDays';
 export * from './model/pastReturns';
 export * from './model/paymentLinks';
 export { linkPayment, linkPayments, type PaymentTarget } from './api/paymentLinkWrites';

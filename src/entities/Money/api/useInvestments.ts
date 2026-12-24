@@ -12,7 +12,7 @@ import { countsInFigures, type FirestoreInvestment, type FirestoreTransaction } 
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import type { InvestmentSource } from '../model/investments';
-import { SAMPLE_INVESTMENTS } from './sampleInvestments';
+import { SAMPLE_INVESTMENTS, SAMPLE_TONTINE } from './sampleInvestments';
 import { useWallets } from './useWallets';
 
 export function investmentSourceOf(d: FirestoreInvestment, txs: FirestoreTransaction[], inWallet: (n: number, walletId: string) => number, ctx: CurrencyContext): InvestmentSource {
@@ -30,6 +30,10 @@ export function investmentSourceOf(d: FirestoreInvestment, txs: FirestoreTransac
     missed: d.missed ?? [],
     closed: d.closed ? { way: d.closed.way, date: d.closed.date.toDate() } : null,
     basketItem: d.basketItem ?? null,
+    currency: d.currency || ctx.base,
+    putPlan: d.putPlan ? { amounts: d.putPlan.amounts.map((a) => ({ from: a.from, amount: show(a.amount) })), every: d.putPlan.every, first: d.putPlan.first.toDate(), walletId: d.putPlan.walletId } : null,
+    periods: d.periods ?? [],
+    covers: d.covers ?? [],
     entries: [
       ...(d.settled ?? []).map((x) => ({ id: `settled:${x.due}`, part: 'return' as const, amount: show(x.amount), date: new Date(`${x.due}T00:00`), walletId: '', note: d.name, due: x.due })),
       ...txs
@@ -60,7 +64,7 @@ export function useInvestments(): InvestmentsData {
   return useMemo((): InvestmentsData => {
     const walletName = (id: string | null) => wallets.find((w) => w.id === id)?.name ?? accounts.find((a) => a.id === id)?.name ?? 'A closed wallet';
     const choices = wallets.map((w) => ({ id: w.id, name: w.name, balance: w.balance, frozen: w.frozen }));
-    if (preview) return { loading: false, failed: false, now, investments: SAMPLE_INVESTMENTS, wallets: choices, walletName };
+    if (preview) return { loading: false, failed: false, now, investments: [...SAMPLE_INVESTMENTS, SAMPLE_TONTINE], wallets: choices, walletName };
     const failed = Boolean(docsError || txsError);
     const loading = !failed && (preview === null || !uid || walletsLoading || docsLoading || txsLoading);
     if (!ctx || loading || failed) return { loading, failed, now, investments: [], wallets: choices, walletName };

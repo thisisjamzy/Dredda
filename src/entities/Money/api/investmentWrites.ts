@@ -6,12 +6,13 @@
 import { arrayRemove, arrayUnion, deleteDoc, getDoc, serverTimestamp, Timestamp, updateDoc, type Transaction } from 'firebase/firestore';
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
 import { createTransactionWithAggregation, deleteTransactionWithAggregation, updateTransactionWithAggregation, writeTransactionContribution, type CreateTransactionInput } from '@/src/core/shared/firestore/aggregation';
-import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
+import { convert, type CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { accountRef, bucketLineItemRef, categoryRef, investmentRef, transactionRef } from '@/src/core/shared/firestore/refs';
 import type { FirestoreInvestmentPlan, InvestmentPart } from '@/src/core/shared/firestore/types';
 import { guardWrite } from '@/src/core/shared/firestore/writeGuard';
 import { runRefTransaction, setDocWithRef } from '@/src/core/shared/refs/registry';
 import { firstPutIn, type CloseInvestmentWay, type InvestmentPlan, type InvestmentSource } from '../model/investments';
+import type { PaymentPeriod, PutPlan } from '../model/investmentDays';
 
 type Undo = (uid: string) => Promise<void>;
 
@@ -187,13 +188,42 @@ export async function unsettleReturn(uid: string, id: string, due: string): Prom
   await updateDoc(investmentRef(uid, id), { settled: settled.filter((s) => s.due !== due), updatedAt: serverTimestamp() });
 }
 
-/** More money in: fresh from a wallet, or its own returns going back in. Fresh money for a basket's investment counts in its basket item. */
-export async function putMoreIn(uid: string, investment: { id: string; name: string; basketItem?: { bucketId: string; itemId: string } | null }, part: 'put_in' | 'reinvested', m: InvestmentMove, ctx: CurrencyContext): Promise<Undo> {
+/** More money in: fresh from a wallet, or its own returns going back in. Fresh money for a basket's investment counts in its basket item.
+ *  `covers`: the due days one payment pays for (Payments over time). */
+export async function putMoreIn(uid: string, investment: { id: string; name: string; basketItem?: { bucketId: string; itemId: string } | null }, part: 'put_in' | 'reinvested', m: InvestmentMove, ctx: CurrencyContext, covers?: string[]): Promise<Undo> {
   const money = await entryOf(uid, investment, part, m);
   const link = part === 'put_in' ? investment.basketItem : null;
   const item = link ? (await getDoc(bucketLineItemRef(uid, link.bucketId, link.itemId))).data() : undefined;
   await createTransactionWithAggregation(link && item ? { ...money, categoryId: item.categoryId || money.categoryId, bucketItem: link } : money, ctx);
+  if (covers?.length) await updateDoc(investmentRef(uid, investment.id), { covers: arrayUnion({ entryId: money.id, days: covers }), updatedAt: serverTimestamp() });
   return takeBack(money.id, ctx);
+}
+
+// ---- Payments over time (design: Investments, section 6) ----
+
+/** The schedule money goes in on, and every stretch marked, saved together. Null stops the schedule. */
+export async function saveSchedule(uid: string, id: string, plan: PutPlan | null, periods: PaymentPeriod[], ctx: CurrencyContext, currency: string): Promise<void> {
+  // Amounts are typed in the currency shown; the record keeps its own.
+  const back = (n: number) => (currency === ctx.display ? n : convert(n, ctx.display, currency, ctx.rates));
+  await updateDoc(investmentRef(uid, id), {
+    putPlan: plan ? { amounts: plan.amounts.map((a) => ({ from: a.from, amount: back(a.amount) })), every: plan.every, first: Timestamp.fromDate(plan.first), walletId: plan.walletId } : null,
+    periods,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** Marks a stretch as missed or paid before Dredda. Where it overlaps an older one, it wins. */
+export async function addPeriod(uid: string, id: string, period: PaymentPeriod): Promise<Undo> {
+  const ref = investmentRef(uid, id);
+  const periods = ((await getDoc(ref)).data()?.periods ?? []).filter((p) => p.id !== period.id);
+  await updateDoc(ref, { periods: [...periods, period], updatedAt: serverTimestamp() });
+  return (u) => removePeriod(u, id, period.id);
+}
+
+export async function removePeriod(uid: string, id: string, periodId: string): Promise<void> {
+  const ref = investmentRef(uid, id);
+  const periods = (await getDoc(ref)).data()?.periods ?? [];
+  await updateDoc(ref, { periods: periods.filter((p) => p.id !== periodId), updatedAt: serverTimestamp() });
 }
 
 /** Takes one of its entries back; the wallet follows. */

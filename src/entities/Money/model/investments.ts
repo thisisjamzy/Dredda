@@ -9,6 +9,7 @@ import type { FieldDef, ListQuery } from '@/src/core/shared/listQuery/engine';
 import type { InvestmentPart } from '@/src/core/shared/firestore/types';
 import { dayKeyOf } from './basketForm';
 import type { EntryInvestment } from './entry';
+import type { PaymentCover, PaymentPeriod, PutPlan } from './investmentDays';
 import { amount, marked, monthName, shortDay } from './format';
 
 export { dayOfReturn };
@@ -69,6 +70,14 @@ export interface InvestmentSource {
   closed: { way: CloseInvestmentWay; date: Date } | null;
   /** The investment basket's item its money is planned as. */
   basketItem?: { bucketId: string; itemId: string } | null;
+  /** The currency it is kept in; amounts here are already in the one shown. */
+  currency?: string;
+  /** Money put in on a schedule (Payments over time). */
+  putPlan?: PutPlan | null;
+  /** Stretches paid before Dredda or missed. */
+  periods?: PaymentPeriod[];
+  /** One payment for several due days. */
+  covers?: PaymentCover[];
   entries: InvestmentEntry[];
 }
 
