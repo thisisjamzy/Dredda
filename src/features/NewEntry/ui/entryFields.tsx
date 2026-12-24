@@ -4,6 +4,9 @@ import { useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, HandCoins, Plus, Vault, type LucideIcon } from 'lucide-react';
 import {
+  countsFor,
+  countsForChoices,
+  monthWord,
   amount as group,
   basketsFor,
   CategoryDialog,
@@ -71,7 +74,7 @@ function Choice({ label, note, chosen, onPick }: { label: string; note?: string;
 }
 
 
-export type FieldId = 'income' | 'return' | 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'loan' | 'when' | 'date' | 'time' | 'kind' | 'planned' | 'what' | 'emergency';
+export type FieldId = 'income' | 'return' | 'basket' | 'item' | 'category' | 'from' | 'to' | 'charge' | 'goal' | 'debt' | 'loan' | 'when' | 'date' | 'time' | 'kind' | 'planned' | 'what' | 'emergency' | 'counts';
 
 /** One field of the entry: what it shows, and the choices it opens. */
 export interface EntryField {
@@ -362,6 +365,26 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
         </div>
       ),
     });
+
+  // Near a month's end or start, it can count for the month beside it (James, 24 December 2026).
+  const months = (d.type === 'income' || d.type === 'expense') && !d.borrowed && !d.debtId ? countsForChoices(d.day) : null;
+  if (months) {
+    const chosen = countsFor(d);
+    add({
+      id: 'counts',
+      label: d.type === 'income' ? 'Income for' : 'Counts in',
+      value: monthWord(chosen),
+      inline: (
+        <Segmented
+          quiet
+          label={d.type === 'income' ? 'Which month is this income for?' : 'Which month does this count in?'}
+          value={months.includes(chosen) ? chosen : months[0]}
+          options={months.map((m) => ({ value: m, label: monthWord(m) }))}
+          onChange={(m) => pick({ ...d, forMonth: m === d.day.slice(0, 7) ? null : m })}
+        />
+      ),
+    });
+  }
 
   /** Borrowed money: who lent it, by when, and the plan (income only). */
   const loan =

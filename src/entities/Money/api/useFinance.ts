@@ -73,7 +73,8 @@ export function useFinance(from: Date): FinanceData {
     const categoryName = new Map(categories.map((c) => [c.id, c.name]));
     const basketName = new Map(buckets.data.map((b) => [b.id, b.name]));
     const legacy = buildLegacyLinks(itemsByBucket);
-    const dated = txs.data.filter(countsInFigures).map((t) => ({ ...t, month: monthKeyOf(t.date.toDate()) }));
+    // An entry counts for the month it was for: salary paid on 24 December can be January's (forMonth).
+    const dated = txs.data.filter(countsInFigures).map((t) => ({ ...t, month: t.forMonth || monthKeyOf(t.date.toDate()) }));
     const moved = transfers.data.map((t) => ({ ...t, month: monthKeyOf(t.date.toDate()) }));
 
     const rows = dated

@@ -175,3 +175,17 @@ test('was it planned: Not planned may be an emergency; Planned takes it away (bu
   assert.equal(withPlanned(urgent, false), urgent, 'choosing the same answer changes nothing');
   assert.equal(storedDraft({ id: 'x', record: 'transaction', date: new Date(2026, 11, 12), amount: 15000, direction: 'Outflow', type: 'Expense', accountId: 'mtn', categoryId: 'cat-health', bucketItem: null, emergency: true } as never, null).emergency, true);
 });
+
+test('salary that comes early counts for the next month', async () => {
+  const { countsFor, countsForChoices, defaultForMonth, emptyEntry: empty } = await import('../src/entities/Money/model/entry');
+  assert.deepEqual(countsForChoices('2026-12-24'), ['2026-12', '2027-01']);
+  assert.deepEqual(countsForChoices('2027-01-03'), ['2026-12', '2027-01']);
+  assert.equal(countsForChoices('2026-12-12'), null);
+  const look = { incomeWindows: { salary: { from: 24, to: 5 } } };
+  const salary = { ...empty(new Date(2026, 11, 24), 'income'), bucketId: 'salary', itemId: 'pay', day: '2026-12-24' };
+  assert.equal(defaultForMonth(salary, look), '2027-01');
+  assert.equal(defaultForMonth({ ...salary, day: '2026-12-20' }, look), null);
+  assert.equal(defaultForMonth({ ...salary, day: '2027-01-04' }, look), null);
+  assert.equal(countsFor({ day: '2026-12-24', forMonth: '2027-01' }), '2027-01');
+  assert.equal(countsFor({ day: '2026-12-24', forMonth: null }), '2026-12');
+});

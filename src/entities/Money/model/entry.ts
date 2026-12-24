@@ -121,6 +121,16 @@ export interface EntryLookups {
   incomeSpent?: Record<string, number>;
   /** The month's unplanned spending so far, and the part that was an emergency. For the preview. */
   unplanned?: { total: number; emergency: number };
+  /** Income baskets that arrive in a window across the month's end (salary from the 24th to the 5th), by basket id. */
+  incomeWindows?: Record<string, IncomeWindow>;
+}
+
+/** When income arrives: from one day of the month to another. A window that
+ *  crosses the month's end (24th to 5th) is income for the month after the
+ *  one it arrives in when it comes early (James, 24 December 2026). */
+export interface IncomeWindow {
+  from: number;
+  to: number;
 }
 
 export interface EntryDraft {
@@ -158,6 +168,8 @@ export interface EntryDraft {
   day: string;
   /** Minutes after midnight, or null for "the time it is saved". */
   time: number | null;
+  /** The month it counts for (yyyy-MM), when not the month of its date: salary paid on 24 December for January. */
+  forMonth?: string | null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -470,4 +482,32 @@ export function draftOfStored(s: StoredEntry, time: number | null): EntryDraft {
     incomeId: s.fundingLineId ?? null,
     emergency: !income && !link && Boolean(s.emergency),
   };
+}
+
+// ---- The month an entry counts for (James, 24 December 2026) ----
+
+const shiftMonth = (month: string, by: number) => {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + by, 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+};
+
+/** The month an entry counts for in the budget: the one chosen, or its date's. */
+export const countsFor = (d: Pick<EntryDraft, 'day' | 'forMonth'>) => d.forMonth || monthOfDay(d.day);
+
+/** Near a month's end or start, income and spending can count for the month beside it: the two to choose from. */
+export function countsForChoices(day: string): [string, string] | null {
+  const date = Number(day.slice(8, 10));
+  const month = monthOfDay(day);
+  if (date >= 15) return [month, shiftMonth(month, 1)];
+  if (date <= 10) return [shiftMonth(month, -1), month];
+  return null;
+}
+
+/** Income from a basket that arrives across the month's end counts for the next month when it comes early. */
+export function defaultForMonth(d: EntryDraft, look: Pick<EntryLookups, 'incomeWindows'>): string | null {
+  if (d.type !== 'income' || !d.bucketId) return null;
+  const w = look.incomeWindows?.[d.bucketId];
+  if (!w || w.from <= w.to) return null;
+  return Number(d.day.slice(8, 10)) >= w.from ? shiftMonth(monthOfDay(d.day), 1) : null;
 }

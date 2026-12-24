@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { amountOfEntry, balanceAfter, dayOf, draftOfStored, editableTypes, editElsewhere, emptyEntry, entryFromLink, fcfa, fillLinkedInvestment, fillLinkedItem, itemOf, longDayOf, readEntry, sampleStoredEntry, saveEdit, saveEntry, SAVED_TITLE, storedTime, useEntryOptions, useLedgerEntry, useLedgerLookups, useWalletWriter, type EntryDraft, type StoredEntry } from '@/src/entities/Money';
+import { amountOfEntry, balanceAfter, dayOf, defaultForMonth, draftOfStored, editableTypes, editElsewhere, emptyEntry, entryFromLink, fcfa, fillLinkedInvestment, fillLinkedItem, itemOf, longDayOf, readEntry, sampleStoredEntry, saveEdit, saveEntry, SAVED_TITLE, storedTime, useEntryOptions, useLedgerEntry, useLedgerLookups, useWalletWriter, type EntryDraft, type StoredEntry } from '@/src/entities/Money';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
 import { EditEntryForm, EntryForm, SavedDialog } from '@/src/features/NewEntry';
@@ -137,7 +137,8 @@ function NewEntry({ preview }: { preview: boolean }) {
   const params = useSearchParams();
   const [now] = useState(() => (preview ? new Date(2026, 11, 15, 9, 12) : new Date()));
   const [draft, setDraft] = useState<EntryDraft>(() => entryFromLink(params, now));
-  const { look, debtFor, timeZone } = useEntryOptions(draft.day);
+  // Its choices are those of the month it counts for (January's salary, paid in December).
+  const { look, debtFor, timeZone } = useEntryOptions(draft.forMonth ? `${draft.forMonth}-01` : draft.day);
   // A basket item's Pay link names the item; fill in its category and
   // wallet once the choices arrive (during render, once).
   const [linkFilled, setLinkFilled] = useState(false);
@@ -189,7 +190,9 @@ function NewEntry({ preview }: { preview: boolean }) {
           error={error}
           onChange={(next) => {
             clearError();
-            setDraft(next);
+            // A new basket or date: income that comes early counts for next month, unless chosen otherwise.
+            const moved = next.bucketId !== draft.bucketId || next.day !== draft.day || next.type !== draft.type;
+            setDraft(moved && next.forMonth === draft.forMonth ? { ...next, forMonth: defaultForMonth(next, look) } : next);
           }}
           onSave={save}
         />

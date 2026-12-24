@@ -88,3 +88,8 @@ export async function setAmountsKind(uid: string, basketId: string, choice: 'aut
 export async function setSavingsPlan(uid: string, basketId: string, plan: SavingsPlan): Promise<void> {
   await updateDoc(bucketRef(uid, basketId), { savingsPlan: plan });
 }
+
+/** Income: the days it arrives between, or null for a set day. Dredda's own field. */
+export async function setIncomeWindow(uid: string, basketId: string, window: { from: number; to: number } | null): Promise<void> {
+  await updateDoc(bucketRef(uid, basketId), { incomeWindow: window });
+}

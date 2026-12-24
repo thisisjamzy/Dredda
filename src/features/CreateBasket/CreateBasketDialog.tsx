@@ -10,6 +10,8 @@ import {
   createBasket,
   setAmountsKind,
   setSavingsPlan,
+  setIncomeWindow,
+  incomeWindowOf,
   savingsPlanOf,
   monthlyToReach,
   AMOUNTS_KIND_CHOICES,
@@ -37,6 +39,7 @@ import { spring } from '@/src/shared/motion/tokens';
 import { Button, ChoiceChips, DateField, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
 import styles from './CreateBasket.module.css';
 import { SavingsFields, startNow } from './SavingsFields';
+import { IncomeWindowFields } from './IncomeWindowFields';
 
 export type BasketChoices = {
   wallets: { id: string; name: string; savings: boolean; balance?: number }[];
@@ -114,6 +117,7 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
       const id = await createBasket(uid, bucketInputOf(saving, baseCurrency || 'XAF'), itemInputsOf(saving, savingsCategoryId));
       if (draft.kind === 'expense' && draft.often !== 'once' && draft.amountsKind !== 'auto') await setAmountsKind(uid, id, draft.amountsKind);
       if (draft.kind === 'savings') await setSavingsPlan(uid, id, savingsPlanOf(draft));
+      if (draft.kind === 'income' && draft.windowOn) await setIncomeWindow(uid, id, incomeWindowOf(draft));
       return id;
     });
     if (ok) {
@@ -231,6 +235,7 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
                 )}
                 <CategoryField value={draft.categoryId} onChange={(categoryId) => set({ categoryId })} categories={kindCategories('Income')} type="Income" />
               </div>
+              {draft.often !== 'week' && <IncomeWindowFields draft={draft} set={set} />}
             </>
           )}
 
