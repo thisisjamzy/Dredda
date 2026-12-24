@@ -15,6 +15,7 @@ import type { NotificationAction, NotificationType, StoredNotification } from '@
 import { AnchoredMenu, PressButton, PressLink } from '@/src/shared/ui';
 import { exit, snap } from '@/src/shared/motion/tokens';
 import styles from './Notifications.module.css';
+import { useLatest } from '@/src/shared/lib/useLatest';
 
 const ICON: Partial<Record<NotificationType, LucideIcon>> = {
   payment_due_soon: Calendar,
@@ -36,21 +37,23 @@ type Props = { open: boolean; onClose: () => void; inbox: NotificationInbox };
 export function NotificationsPanel({ open, onClose, inbox }: Props) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
+  const close = useLatest(onClose);
 
+  // Only when it opens and closes, not on every re-render.
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('h2')?.focus();
     const onKey = (e: KeyboardEvent) => {
       // A row's menu closes first.
-      if (e.key === 'Escape' && !box.current?.querySelector('[role="menu"]')) onClose();
+      if (e.key === 'Escape' && !box.current?.querySelector('[role="menu"]')) close.current();
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       before?.focus();
     };
-  }, [open, onClose]);
+  }, [open, close]);
 
   if (typeof document === 'undefined') return null;
   const today = startOfDay(inbox.now);
