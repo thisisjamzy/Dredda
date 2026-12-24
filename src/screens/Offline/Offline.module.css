@@ -1,0 +1,70 @@
+/* No connection. Phone first: the message in the middle, the buttons at the foot. */
+
+.page {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-8);
+  min-height: 100dvh;
+  max-width: 480px;
+  margin-inline: auto;
+  padding: calc(env(safe-area-inset-top) + var(--space-6)) var(--page-margin) calc(env(safe-area-inset-bottom) + var(--space-6));
+}
+
+.mark {
+  width: 32px;
+  height: auto;
+  color: var(--color-text-primary);
+}
+
+.red {
+  fill: var(--color-accent);
+}
+
+.body {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-tonal);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-h3);
+}
+
+.lead {
+  max-width: 34ch;
+  color: var(--color-text-muted);
+}
+
+.note {
+  max-width: 34ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .page {
+    grid-template-rows: auto auto auto;
+    align-content: center;
+  }
+}
