@@ -32,6 +32,8 @@ export interface BasketSource extends CadenceBasket {
   defaultPaidFrom?: string | null;
   repeats?: 'monthly' | 'once' | null;
   kind?: 'Fixed' | 'Variable';
+  /** What people said on the form; absent: worked out. */
+  amountsKind?: 'fixed' | 'variable' | null;
   currency?: string;
   createdAt?: Stamp;
   /** Closed for a month (yyyy-MM), with how it went. */
@@ -95,6 +97,8 @@ export interface BasketPlan {
   payments: BasketPayment[];
   /** The first month it plans or records anything. */
   firstMonth: string | null;
+  /** Spending only: fixed when it is regular and every item repeats, unless people set it (amountsKind). */
+  kind: 'fixed' | 'variable' | null;
 }
 
 const FLOW: Record<string, BasketFlow> = { Expense: 'expense', Income: 'income', Savings: 'savings', Transfer: 'transfer' };
@@ -152,6 +156,8 @@ export function buildBasketPlans({ buckets, itemsByBucket, payments, months, toD
       const paid: Record<string, number> = {};
       const rows: Record<string, PlanRow[]> = {};
       let anyRecurring = false;
+      // Fixed needs every item to repeat (James, 24 December 2026).
+      let allRepeat = items.length > 0;
       let seasonal = cadence === 'Yearly' || cadence === 'Quarterly';
       const occupied = new Set<string>();
 
@@ -171,6 +177,7 @@ export function buildBasketPlans({ buckets, itemsByBucket, payments, months, toD
             continue;
           }
           if (detail.recurring) anyRecurring = true;
+          else allRepeat = false;
           if (detail.frequency === 'Yearly' || detail.frequency === 'Quarterly') seasonal = true;
           const total = toDisplay(detail.planned, currency);
           const dates: (Date | null)[] = detail.dates.length ? detail.dates : [detail.due];
@@ -224,6 +231,7 @@ export function buildBasketPlans({ buckets, itemsByBucket, payments, months, toD
         paidEver: r2(mine.reduce((s, p) => s + p.amount, 0)),
         payments: mine,
         firstMonth: [firstPaid, firstPlanned].filter(Boolean).sort()[0] ?? null,
+        kind: flow === 'expense' || flow === 'transfer' ? (shape === 'once' ? null : (b.amountsKind ?? (shape === 'regular' && allRepeat ? 'fixed' : 'variable'))) : null,
       };
     });
 }
@@ -247,6 +255,24 @@ export function basketLine(p: BasketPlan): string {
   if (p.shape === 'month_by_month') return 'Month by month';
   if (p.shape === 'once') return p.deadline ? `One time, by ${dayMon(p.deadline)}` : 'One time';
   return OFTEN[p.cadence];
+}
+
+/** The list's tag and the words after it (James, 24 December 2026: less text, the kind first). */
+export function tagOf(p: BasketPlan): { tag: string; detail: string } {
+  if (p.flow === 'savings') {
+    const pct = p.target ? Math.min(100, Math.round((p.paidEver / p.target) * 100)) : null;
+    return { tag: 'Savings', detail: p.target ? `${pct}% of ${amount(p.target)}` : OFTEN[p.cadence] };
+  }
+  if (p.flow === 'income') return { tag: 'Income', detail: OFTEN[p.cadence] };
+  if (p.shape === 'once') return { tag: 'One time', detail: p.deadline ? `by ${dayMon(p.deadline)}` : '' };
+  return { tag: p.kind === 'fixed' ? 'Fixed' : 'Variable', detail: p.shape === 'month_by_month' ? 'Month by month' : OFTEN[p.cadence] };
+}
+
+/** A marker when next month differs from this one; a one-time basket that simply ends has none. */
+export function changeOf(p: BasketPlan, now: number, next: number): { next: number; up: boolean } | null {
+  if (Math.abs(next - now) < 0.5) return null;
+  if (p.shape === 'once' && next < 0.5) return null;
+  return { next, up: next > now };
 }
 
 // ---- The list ----
@@ -273,6 +299,12 @@ export interface BasketRow {
   left: number;
   /** The months it plans something in. */
   months: string[];
+  /** The small tag on the list: Fixed, Variable, One time, Savings or Income. */
+  tag: string;
+  /** What follows the tag: "Every month", "by 30 Dec", "32% of 5 000 000". */
+  detail: string;
+  /** Next month differs from this one (not shown when a one-time basket simply ends). */
+  change: { next: number; up: boolean } | null;
 }
 
 export interface BasketsOverview {
@@ -328,6 +360,8 @@ export function basketsOverview(plans: BasketPlan[], now: Date): BasketsOverview
           .sort((a, b) => a.getTime() - b.getTime())[0] ?? null,
       left: r2(Math.max(0, (p.planned[month] ?? 0) - (p.paid[month] ?? 0))),
       months: Object.keys(p.planned).filter((m) => m >= month && p.planned[m] > 0.5),
+      ...tagOf(p),
+      change: changeOf(p, p.planned[month] ?? 0, p.planned[next] ?? 0),
     }));
   return {
     count: plans.length,

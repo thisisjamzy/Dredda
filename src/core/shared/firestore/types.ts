@@ -699,6 +699,11 @@ export interface FirestoreBucket {
   // any more. Optional for back-compat with a bucket written before this
   // field existed; every read defaults it to 'Variable'.
   kind?: 'Fixed' | 'Variable';
+  // Dredda's own (James, 24 December 2026): what people said, Fixed or
+  // Variable, on the list. Absent or null: Dredda works it out (fixed when
+  // it repeats and every item repeats). Dreda's `kind` above is set by the
+  // form on its own, so it can't say what people chose.
+  amountsKind?: 'fixed' | 'variable' | null;
   // What kind of money this bucket is about, decides which categories (or,
   // for Transfer, which TRANSFER_CATEGORIES kind) its own line items may
   // use: an Expense bucket's items only ever pick an Expense category, an

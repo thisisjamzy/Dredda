@@ -5,6 +5,7 @@ import { ArrowUpDown, CalendarDays, History, Trash2 } from 'lucide-react';
 import {
   basketProblems,
   deleteBasket,
+  AMOUNTS_KIND_CHOICES,
   draftOfBucket,
   editBasket,
   editedBucketInput,
@@ -13,6 +14,7 @@ import {
   OFTEN_CHOICES,
   Optional,
   savedBucketInput,
+  setAmountsKind,
   useWalletWriter,
   type BasketDraft,
   type BasketPlan,
@@ -66,7 +68,10 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
       setTried(true);
       return;
     }
-    const { ok } = await run((uid, ctx) => editBasket(uid, plan.id, editedBucketInput(savedBucketInput(bucket!), { ...draft, fromId: draft.walletId }, draft.often !== initial.often), hasPast && past ? { currency: ctx.base } : null));
+    const { ok } = await run(async (uid, ctx) => {
+      await editBasket(uid, plan.id, editedBucketInput(savedBucketInput(bucket!), { ...draft, fromId: draft.walletId }, draft.often !== initial.often), hasPast && past ? { currency: ctx.base } : null);
+      if (draft.amountsKind !== initial.amountsKind) await setAmountsKind(uid, plan.id, draft.amountsKind);
+    });
     setUnfinished(!ok && hasPast && past);
     if (ok) {
       onSaved(`${draft.name.trim()} saved`);
@@ -145,6 +150,7 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
       <div className={styles.body}>
         <TextField label="Basket name" value={draft.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} autoComplete="off" />
         {draft.kind === 'expense' && <ChoiceChips label="How often?" value={draft.often} options={OFTEN_CHOICES} onChange={(often) => set({ often })} />}
+        {draft.kind === 'expense' && draft.often !== 'once' && <ChoiceChips label="Fixed or variable?" value={draft.amountsKind} options={AMOUNTS_KIND_CHOICES} onChange={(amountsKind) => set({ amountsKind })} />}
         {draft.kind === 'income' && <ChoiceChips label="How often?" value={draft.often === 'once' ? 'month' : draft.often} options={OFTEN_CHOICES.filter((o) => o.value !== 'once')} onChange={(often) => set({ often })} />}
         {draft.kind === 'savings' && <TextField label="How much do you need?" inputMode="decimal" value={draft.target} onChange={(e) => set({ target: e.target.value })} suffix="FCFA" placeholder="0" />}
         <Select
