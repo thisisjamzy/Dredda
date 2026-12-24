@@ -319,9 +319,9 @@ export function whenLabel(day: string, time: number | null, now: Date): string {
   return `${name}, ${clock}`;
 }
 
-/** "09:12" to 552; anything else null. */
+/** "09:12" (or "0912", "912") to 552; anything else null. */
 export function minutesOf(text: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
+  const m = /^(\d{1,2}):?(\d{2})$/.exec(text.trim());
   if (!m) return null;
   const h = Number(m[1]);
   const min = Number(m[2]);
