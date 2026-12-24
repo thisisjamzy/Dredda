@@ -1,0 +1,29 @@
+.layer {
+  position: fixed;
+  inset: calc(env(safe-area-inset-top) + var(--space-2)) var(--page-margin) auto;
+  z-index: var(--z-toast);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 480px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-text-primary);
+  color: var(--color-text-on-dark);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-body-sm);
+}
+
+.bar svg {
+  flex: none;
+}
+
+.back {
+  background: var(--color-success);
+}
