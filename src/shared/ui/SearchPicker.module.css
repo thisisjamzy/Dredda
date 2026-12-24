@@ -1,0 +1,97 @@
+.body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  min-height: min(70dvh, 560px);
+  max-height: 100%;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-lg);
+  padding-inline: var(--space-4);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-muted);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  /* 16px or more, so the phone does not zoom in on it. */
+  font-size: var(--text-body);
+  outline: none;
+}
+
+.list {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.chosen {
+  background: var(--color-tonal);
+}
+
+.text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.check {
+  flex: none;
+  color: var(--color-accent);
+}
+
+.empty {
+  padding: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.create {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--border-thin) solid var(--color-border-subtle);
+  color: var(--color-text-link);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .option:hover,
+  .create:hover {
+    background: var(--color-subtle-hover);
+  }
+}

@@ -21,3 +21,4 @@ export { Segmented } from './Segmented';
 export { RadioCards, type RadioCard } from './RadioCards';
 export { SplitBar } from './SplitBar';
 export { ListTabs } from './ListTabs';
+export { SearchPicker, type PickerOption } from './SearchPicker';
