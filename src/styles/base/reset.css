@@ -8,6 +8,9 @@ html,
 body {
   margin: 0;
   padding: 0;
+  /* Mobile first: the page never scrolls sideways. Anything wider than the
+     screen is clipped (clip, not hidden, so sticky bars keep working). */
+  overflow-x: clip;
 }
 
 body {
@@ -59,4 +62,16 @@ button {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* iPhones zoom the whole page in when a field with text under 16px takes
+   the cursor, which pushes everything sideways and leaves it zoomed. On
+   touch screens every field writes at 16px or more, whatever its own style
+   says (important: a component's class would otherwise win). */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
 }
