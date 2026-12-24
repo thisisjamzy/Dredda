@@ -332,10 +332,13 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
 
   const calendar = <RangeCalendar from={dayToDate(d.day)} to={dayToDate(d.day)} max={now} onPick={(day) => pick({ ...d, day: dayOfDate(day) })} />;
   const timeField = (
+    // The phone's own time picker (a wheel on iPhone, a clock on Android) and
+    // hours and minutes to type on a computer. A typed field with a number
+    // keyboard could not take the colon, so no time could be entered.
     <TextField
       label="Time"
-      inputMode="numeric"
-      placeholder={clockOf(now.getHours() * 60 + now.getMinutes())}
+      type="time"
+      step={60}
       defaultValue={d.time === null ? '' : clockOf(d.time)}
       hint="Leave it empty for the time you save."
       onChange={(e) => {

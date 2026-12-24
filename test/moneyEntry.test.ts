@@ -143,6 +143,9 @@ test('when it happened', () => {
   assert.equal(whenLabel('2026-12-09', 19 * 60 + 5, NOW), 'Wed 9 Dec, 19:05');
   assert.equal(minutesOf('09:12'), 552);
   assert.equal(minutesOf('24:00'), null);
+  assert.equal(minutesOf('0912'), 552);
+  assert.equal(minutesOf('912'), 552);
+  assert.equal(minutesOf('9:1'), null);
 });
 
 test('what is left in the wallet after saving', () => {
