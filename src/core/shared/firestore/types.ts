@@ -178,6 +178,14 @@ export interface FirestoreInvestment {
    *  the wallets' balances (its amount), or a day a bigger payment covered (0). */
   settled?: { due: string; amount: number }[];
   closed: { way: 'out' | 'sold' | 'failed'; date: Timestamp } | null;
+  /** Dredda's own (Payments over time, 24 December 2026): money put in on a
+   *  schedule, such as a tontine. The amount can change from a day on. */
+  putPlan?: { amounts: { from: string; amount: number }[]; every: 'day' | 'weekday' | 'week' | 'month'; first: Timestamp; walletId: string | null } | null;
+  /** Stretches of due days answered without an entry each: paid before
+   *  Dredda (counts as paid, no wallet moves) or missed. yyyy-MM-dd, both ends in. */
+  periods?: { id: string; kind: 'before_dredda' | 'missed'; from: string; to: string; note: string; side: 'put' | 'return' }[];
+  /** One payment for several due days: the entry and the days it pays for. */
+  covers?: { entryId: string; days: string[] }[];
   /** The investment basket's item whose expenses it is made of (basketInvestments.ts). */
   basketItem?: BucketItemLink | null;
   createdAt?: Timestamp;

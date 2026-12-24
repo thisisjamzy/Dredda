@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarX, Check, ChevronDown, Download, MoreHorizontal, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarClock, CalendarX, Check, ChevronDown, Download, MoreHorizontal, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import {
   Amount,
@@ -17,7 +17,9 @@ import {
   isSettled,
   markMissed,
   paybackLines,
+  removePeriod,
   removeInvestmentEntry,
+  sidesOf,
   returnLines,
   returnWords,
   shortDay,
@@ -32,9 +34,11 @@ import {
   type ExpectedReturn,
   type HistoryRow,
   type InvestmentEntry,
+  type PaymentPeriod,
+  type Side,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
-import { AddMoneyDialog, CatchUpDialog, CloseInvestmentDialog, DeleteInvestmentDialog, InvestmentDialog, ReinvestDialog, ReturnDialog } from '@/src/features/Investments';
+import { AddMoneyDialog, CatchUpDialog, CloseInvestmentDialog, DeleteInvestmentDialog, InvestmentDialog, MarkGapDialog, RegularPaymentsDialog, ReinvestDialog, ReportMenu, ReturnDialog } from '@/src/features/Investments';
 import { PaymentLinkDialog } from '@/src/features/LinkPayments';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { DebtCard } from '@/src/widgets/DebtsOverview';
@@ -45,8 +49,9 @@ import { usePreview } from '@/src/shared/lib/usePreview';
 import { spring } from '@/src/shared/motion/tokens';
 import { AnchoredMenu, ConfirmDialog, IconButton, PressButton } from '@/src/shared/ui';
 import own from './Investments.module.css';
+import { PaymentsOverTime } from './PaymentsOverTime';
 
-type Form = 'edit' | 'return' | 'reinvest' | 'more' | 'close' | 'delete' | 'export' | 'late' | null;
+type Form = 'edit' | 'return' | 'reinvest' | 'more' | 'close' | 'delete' | 'export' | 'late' | 'schedule' | 'gap' | null;
 /** History shows this many before "See all". */
 const FEW = 4;
 
@@ -74,6 +79,8 @@ export function InvestmentScreen({ id }: { id: string }) {
   // Open beside the list on a wide screen, closed under the card on a small one.
   const details = chosen ?? !small;
   const [taking, setTaking] = useState<HistoryRow | null>(null);
+  const [gapSide, setGapSide] = useState<Side>('put');
+  const [unmarking, setUnmarking] = useState<PaymentPeriod | null>(null);
   const { done, toast } = useDone();
   const { run, busy, error } = useWalletWriter();
 
@@ -118,6 +125,7 @@ export function InvestmentScreen({ id }: { id: string }) {
   const said = source.closed ? { out: 'You took your money out', sold: 'You sold your share', failed: 'It failed' }[source.closed.way] : '';
   // Reinvesting starts from the wallet its returns go to, or last went to.
   const landsIn = source.plan?.walletId ?? source.entries.filter((e) => e.part === 'return').at(-1)?.walletId ?? null;
+  const scheduled = sidesOf(source);
   const day = (d: Date) => `${shortDay(d).slice(4)}${d.getFullYear() === now.getFullYear() || d.getTime() - now.getTime() < 300 * 86400000 ? '' : ` ${d.getFullYear()}`}`;
 
   return (
@@ -138,6 +146,7 @@ export function InvestmentScreen({ id }: { id: string }) {
                     <MenuRow icon={ArrowDownLeft} title="Record a return" onClick={() => open('return')} />
                     {landsIn && <MenuRow icon={Repeat} title="Reinvest returns" onClick={() => open('reinvest')} />}
                     <MenuRow icon={Plus} title="Add more money" onClick={() => open('more')} />
+                    <MenuRow icon={CalendarClock} title="Regular payments" onClick={() => open('schedule')} />
                   </>
                 )}
                 <MenuRow icon={Download} title="Export as PDF" onClick={() => open('export')} />
@@ -146,6 +155,7 @@ export function InvestmentScreen({ id }: { id: string }) {
                 <MenuRow icon={Trash2} title="Delete investment" onClick={() => open('delete')} />
               </AnchoredMenu>
             </div>
+            {scheduled.length > 0 && <ReportMenu source={source} side={scheduled[0]} now={now} member={preview ? 'Ama' : firstName(user?.displayName ?? '')} anchorClass={styles.anchor} />}
             {v.open && <IconButton icon={Plus} label="Record a return" tone="accent" onClick={() => open('return')} />}
           </div>
         }
@@ -320,6 +330,19 @@ export function InvestmentScreen({ id }: { id: string }) {
         </div>
 
         <div className={styles.main}>
+          {scheduled.length > 0 && (
+            <PaymentsOverTime
+              source={source}
+              now={now}
+              walletName={walletName}
+              onSchedule={() => open('schedule')}
+              onMarkGap={(side) => {
+                setGapSide(side);
+                open('gap');
+              }}
+              onRemove={setUnmarking}
+            />
+          )}
           {v.open && (
             <section aria-labelledby="investment-coming">
               <div className={styles.between}>
@@ -431,6 +454,27 @@ export function InvestmentScreen({ id }: { id: string }) {
       {linking && <PaymentLinkDialog onClose={() => setLinking(null)} payment={{ id: linking.id, name: linking.note || v.name, date: linking.date, amount: linking.amount, item: linking.paid?.item ?? null, incomeId: linking.paid ? linking.paid.incomeId : null, said: linking.paid?.said ?? false }} onDone={done} />}
       {form === 'edit' && <InvestmentDialog onClose={close} now={now} wallets={wallets} investment={source} onDone={done} onDelete={() => setForm('delete')} />}
       {form === 'return' && <ReturnDialog onClose={close} now={now} investment={v} due={answering ?? undefined} wallets={wallets} onDone={done} />}
+      {form === 'schedule' && <RegularPaymentsDialog onClose={close} now={now} investment={source} wallets={wallets} onDone={done} />}
+      {form === 'gap' && <MarkGapDialog onClose={close} now={now} investment={source} side={gapSide} onDone={done} />}
+      {unmarking && (
+        <ConfirmDialog
+          open
+          onClose={() => setUnmarking(null)}
+          icon={Trash2}
+          title={unmarking.kind === 'missed' ? 'Remove this gap?' : 'Remove the payments before Dredda?'}
+          lead={`${shortDay(new Date(`${unmarking.from}T00:00`))}${unmarking.to !== unmarking.from ? ` to ${shortDay(new Date(`${unmarking.to}T00:00`))}` : ''}. Those days show as not accounted for again, unless a payment is recorded for them. Your wallets do not change.`}
+          cancelLabel="Keep it"
+          confirmLabel="Remove"
+          busy={busy}
+          error={error}
+          onConfirm={async () => {
+            const { ok } = await run((uid) => removePeriod(uid, id, unmarking.id));
+            if (!ok) return;
+            setUnmarking(null);
+            done('Removed');
+          }}
+        />
+      )}
       {form === 'late' && <CatchUpDialog onClose={close} investment={v} wallets={wallets} onDone={done} />}
       {form === 'reinvest' && landsIn && <ReinvestDialog onClose={close} now={now} investments={[v]} walletId={landsIn} wallets={wallets} onDone={done} />}
       {form === 'more' && <AddMoneyDialog onClose={close} now={now} investment={v} wallets={wallets} onDone={done} />}

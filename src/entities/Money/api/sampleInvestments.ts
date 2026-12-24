@@ -59,3 +59,35 @@ export const SAMPLE_INVESTMENTS: InvestmentSource[] = [
 /** Returns still in each sample wallet, as the handover says. The sample's
  *  wallet histories are the design's and do not list them one by one. */
 export const SAMPLE_HELD: Record<string, [string, number][]> = { everyday: [['poultry', 100000]], mtn: [['taxi', 25000]] };
+
+/** The design's Payments over time sample (Investments, section 6): Akwa
+ *  tontine, 5 050 every day from Wed 1 Jul 2026, paid before Dredda until
+ *  Mon 5 Oct, two missed stretches, and two payments for three days each.
+ *  Shown in the preview only; the list's totals in the design leave it out. */
+export const SAMPLE_TONTINE: InvestmentSource = (() => {
+  const entries: InvestmentEntry[] = [];
+  for (let d = at(2026, 10, 6); d <= at(2026, 12, 14); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    const k = dayKeyOf(d);
+    if ((k >= '2026-11-16' && k <= '2026-11-22') || ['2026-12-02', '2026-12-03', '2026-12-11', '2026-12-12'].includes(k)) continue;
+    entries.push(entry(`a-${k}`, 'put_in', d, k === '2026-12-04' || k === '2026-12-10' ? 15150 : 5050, 'mtn'));
+  }
+  return {
+    ...base,
+    id: 'akwa',
+    name: 'Akwa tontine',
+    runBy: 'Akwa Market Women',
+    startDate: at(2026, 7, 1),
+    plan: null,
+    putPlan: { amounts: [{ from: '2026-07-01', amount: 5050 }], every: 'day', first: at(2026, 7, 1), walletId: 'mtn' },
+    periods: [
+      { id: 'before-dredda-put', kind: 'before_dredda', from: '2026-07-01', to: '2026-10-05', note: '', side: 'put' },
+      { id: 'gap-aug', kind: 'missed', from: '2026-08-10', to: '2026-08-23', note: 'Stall closed for repairs', side: 'put' },
+      { id: 'gap-nov', kind: 'missed', from: '2026-11-16', to: '2026-11-22', note: '', side: 'put' },
+    ],
+    covers: [
+      { entryId: 'a-2026-12-04', days: ['2026-12-02', '2026-12-03', '2026-12-04'] },
+      { entryId: 'a-2026-12-10', days: ['2026-12-10', '2026-12-11', '2026-12-12'] },
+    ],
+    entries,
+  };
+})();
