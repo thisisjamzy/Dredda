@@ -50,3 +50,8 @@
 .key:active {
   background: var(--color-tonal);
 }
+
+/* Until the digits are shuffled in the browser. */
+.hidden {
+  visibility: hidden;
+}

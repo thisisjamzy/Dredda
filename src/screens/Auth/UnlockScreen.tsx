@@ -53,7 +53,7 @@ export function UnlockScreen() {
           <PinDots length={PIN_LENGTH} filled={f.digits.length} shakeKey={f.shakeKey} label="PIN" />
           <AuthLink href="/forgot-pin">Forgot your PIN?</AuthLink>
         </div>
-        <PinPad onDigit={f.onDigit} onBack={f.onBack} disabled={f.checking || !ready} />
+        <PinPad onDigit={f.onDigit} onBack={f.onBack} disabled={f.checking || !ready} round={f.shakeKey} />
       </div>
     </AuthShell>
   );
