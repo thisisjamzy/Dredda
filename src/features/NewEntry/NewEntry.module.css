@@ -859,12 +859,13 @@
 
 /* ---- Planned or not; an emergency (build brief B2) ---- */
 
+/* A question and its two answers in one cell: the question above, the
+   answers in equal halves across the cell, so long words never spill out. */
 .plannedRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
   width: 100%;
+  min-width: 0;
 }
 
 .plannedAsk {
@@ -875,9 +876,12 @@
 
 /* The two answers stay on one line, compact inside a cell. */
 .plannedRow button {
+  min-width: 0;
   min-height: var(--control-sm);
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-1);
+  overflow: hidden;
   font-size: var(--text-caption);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

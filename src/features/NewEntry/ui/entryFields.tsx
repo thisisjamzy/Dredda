@@ -375,13 +375,16 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
       label: d.type === 'income' ? 'Income for' : 'Counts in',
       value: monthWord(chosen),
       inline: (
-        <Segmented
-          quiet
-          label={d.type === 'income' ? 'Which month is this income for?' : 'Which month does this count in?'}
-          value={months.includes(chosen) ? chosen : months[0]}
-          options={months.map((m) => ({ value: m, label: monthWord(m) }))}
-          onChange={(m) => pick({ ...d, forMonth: m === d.day.slice(0, 7) ? null : m })}
-        />
+        <div className={styles.plannedRow}>
+          <span className={styles.plannedAsk}>{d.type === 'income' ? 'Income for' : 'Counts in'}</span>
+          <Segmented
+            quiet
+            label={d.type === 'income' ? 'Which month is this income for?' : 'Which month does this count in?'}
+            value={months.includes(chosen) ? chosen : months[0]}
+            options={months.map((m) => ({ value: m, label: monthWord(m).slice(0, 3) }))}
+            onChange={(m) => pick({ ...d, forMonth: m === d.day.slice(0, 7) ? null : m })}
+          />
+        </div>
       ),
     });
   }
