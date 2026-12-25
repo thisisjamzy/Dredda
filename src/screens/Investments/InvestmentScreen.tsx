@@ -126,6 +126,7 @@ export function InvestmentScreen({ id }: { id: string }) {
   // Reinvesting starts from the wallet its returns go to, or last went to.
   const landsIn = source.plan?.walletId ?? source.entries.filter((e) => e.part === 'return').at(-1)?.walletId ?? null;
   const scheduled = sidesOf(source);
+  const nothingIn = v.putIn < 0.5;
   const day = (d: Date) => `${shortDay(d).slice(4)}${d.getFullYear() === now.getFullYear() || d.getTime() - now.getTime() < 300 * 86400000 ? '' : ` ${d.getFullYear()}`}`;
 
   return (
@@ -163,30 +164,55 @@ export function InvestmentScreen({ id }: { id: string }) {
       <div className={styles.columns}>
         <div className={styles.side}>
           <div className={own.top}>
-            <DebtCard
-              label={v.open ? 'Still to recover' : v.profit < -0.5 ? 'Lost in all' : 'Profit in all'}
-              tone={v.open ? 'brand' : 'dark'}
-              figure={v.open ? v.left : Math.abs(v.profit)}
-              line={
-                <>
-                  Of <Amount value={v.putIn} /> put in
-                </>
-              }
-              rows={[{ label: v.open ? 'Returns so far' : 'Came back in all', value: v.returned }, ...(v.open && v.next ? [{ label: v.next.capital ? 'Your money back' : 'Next return', value: v.next.amount }] : [])]}
-            />
+            {nothingIn ? (
+              // Nothing recorded as put in (James, 25 December 2026): no "Still to recover 0".
+              <DebtCard
+                label="Returns so far"
+                tone="brand"
+                figure={v.returned}
+                line="Nothing recorded as put in yet"
+                rows={v.open && v.next ? [{ label: v.next.capital ? 'Your money back' : 'Next return', value: v.next.amount }] : []}
+              />
+            ) : (
+              <DebtCard
+                label={v.open ? 'Still to recover' : v.profit < -0.5 ? 'Lost in all' : 'Profit in all'}
+                tone={v.open ? 'brand' : 'dark'}
+                figure={v.open ? v.left : Math.abs(v.profit)}
+                line={
+                  <>
+                    Of <Amount value={v.putIn} /> put in
+                  </>
+                }
+                rows={[{ label: v.open ? 'Returns so far' : 'Came back in all', value: v.returned }, ...(v.open && v.next ? [{ label: v.next.capital ? 'Your money back' : 'Next return', value: v.next.amount }] : [])]}
+              />
+            )}
             <div className={own.beside}>
-              <div className={styles.progress}>
-                <div className={styles.between}>
-                  <span className={styles.muted}>Recovered</span>
-                  <span>{v.percent}%</span>
+              {nothingIn && v.open && (
+                <div className={styles.overdue}>
+                  <AlertCircle size={20} aria-hidden />
+                  <span className={styles.rowText}>
+                    <span className={styles.strong}>How much did you put in?</span>
+                    <span className={styles.caption}>Add it to see what is still to recover and when it pays back. From a wallet, or money that went in before Dredda.</span>
+                  </span>
+                  <PressButton className={styles.link} onClick={() => open('edit')}>
+                    Add it
+                  </PressButton>
                 </div>
-                <span className={styles.track} aria-hidden>
-                  <motion.span className={styles.fill} initial={{ scaleX: 0 }} animate={{ scaleX: v.percent / 100 }} transition={spring} />
-                </span>
-                <span className={styles.caption}>
-                  <Amount value={v.returned} /> of the <Amount value={v.putIn} /> put in
-                </span>
-              </div>
+              )}
+              {!nothingIn && (
+                <div className={styles.progress}>
+                  <div className={styles.between}>
+                    <span className={styles.muted}>Recovered</span>
+                    <span>{v.percent}%</span>
+                  </div>
+                  <span className={styles.track} aria-hidden>
+                    <motion.span className={styles.fill} initial={{ scaleX: 0 }} animate={{ scaleX: v.percent / 100 }} transition={spring} />
+                  </span>
+                  <span className={styles.caption}>
+                    <Amount value={v.returned} /> of the <Amount value={v.putIn} /> put in
+                  </span>
+                </div>
+              )}
               {late && (
                 <div className={styles.overdue}>
                   <AlertCircle size={20} aria-hidden />
@@ -240,7 +266,7 @@ export function InvestmentScreen({ id }: { id: string }) {
               )}
             </div>
           </div>
-          {v.open && (
+          {v.open && !nothingIn && (
             <section aria-labelledby="investment-payback">
               <h2 id="investment-payback" className={styles.h2}>
                 Payback
