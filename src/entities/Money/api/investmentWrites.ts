@@ -120,6 +120,17 @@ export async function editInvestment(uid: string, before: InvestmentSource, d: I
     const saved = first.paid?.item ? (await getDoc(transactionRef(uid, first.id))).data() : undefined;
     await updateTransactionWithAggregation(uid, { id: first.id, date: d.startDate, type: 'Expense', description: note, accountId: d.walletId, categoryId: saved ? (saved.categoryId ?? null) : await ensureCategory(uid, 'put_in'), amount: d.amount, direction: 'Outflow' }, ctx);
   }
+  // Nothing was put in yet (James, 25 December 2026): the amount typed now is
+  // the money put in. From a wallet it is an entry; with no wallet it went in
+  // before Dredda, and no wallet moves.
+  const nothingYet = !before.opening && !first && !before.entries.some((e) => e.part === 'put_in' || e.part === 'reinvested');
+  if (nothingYet && d.amount > 0.004 && !d.already) {
+    if (d.walletId) await putMoreIn(uid, { id: before.id, name: d.name.trim(), basketItem: before.basketItem }, 'put_in', { amount: d.amount, date: d.startDate, walletId: d.walletId, note: '' }, ctx);
+    else {
+      await updateDoc(investmentRef(uid, before.id), { ...fieldsOf(d), opening: { putIn: d.amount, returned: 0, walletId: null } });
+      return;
+    }
+  }
   await updateDoc(investmentRef(uid, before.id), fieldsOf(d));
 }
 
