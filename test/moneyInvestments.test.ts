@@ -77,6 +77,8 @@ test('month ends hold, and a changed rhythm starts afresh', () => {
   const p = source('taxi').plan!;
   assert.equal(trackedFrom(p, p, { date: at(2026, 9, 7), already: false }, now), p.from);
   assert.deepEqual(trackedFrom(p, { every: 'month', first: at(2026, 10, 1) }, { date: at(2026, 9, 7), already: false }, now), at(2026, 12, 15));
+  // Same rhythm, an earlier start: counted from the new first return.
+  assert.deepEqual(trackedFrom(p, { every: p.every, first: at(2026, 7, 20) }, { date: at(2026, 7, 13), already: false }, now), at(2026, 7, 20));
 });
 
 test('a wallet: free money goes first, then returns, and savings stay', () => {

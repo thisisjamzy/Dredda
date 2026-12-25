@@ -336,6 +336,7 @@ export function InvestmentScreen({ id }: { id: string }) {
               now={now}
               walletName={walletName}
               onSchedule={() => open('schedule')}
+              onEditReturns={() => open('edit')}
               onMarkGap={(side) => {
                 setGapSide(side);
                 open('gap');
