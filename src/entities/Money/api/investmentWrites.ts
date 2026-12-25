@@ -3,7 +3,7 @@
 // pointing at it, written through Dreda's own contribution code so wallets
 // and monthly figures stay right. Each write gives back what Undo needs.
 
-import { arrayRemove, arrayUnion, deleteDoc, getDoc, serverTimestamp, Timestamp, updateDoc, type Transaction } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, deleteDoc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc, type Transaction } from 'firebase/firestore';
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
 import { createTransactionWithAggregation, deleteTransactionWithAggregation, updateTransactionWithAggregation, writeTransactionContribution, type CreateTransactionInput } from '@/src/core/shared/firestore/aggregation';
 import { convert, type CurrencyContext } from '@/src/core/shared/firestore/currency';
@@ -262,3 +262,35 @@ export async function closeInvestment(uid: string, investment: { id: string; nam
 
 /** Deletes the investment and its plan. Every entry stays in Transactions. */
 export const removeInvestment = (uid: string, id: string) => deleteDoc(investmentRef(uid, id));
+
+// ---- From an expense already recorded (James, 25 December 2026) ----
+
+/** Counts an expense already recorded as money put into an investment. No wallet moves: the money left when it was recorded. */
+export async function linkExpenseToInvestment(uid: string, investmentId: string, transactionId: string): Promise<Undo> {
+  await updateDoc(transactionRef(uid, transactionId), { linkedInvestmentId: investmentId, investmentPart: 'put_in', investmentDue: null, updatedAt: serverTimestamp() } as never);
+  return (u) => unlinkExpense(u, transactionId);
+}
+
+export async function unlinkExpense(uid: string, transactionId: string): Promise<void> {
+  await updateDoc(transactionRef(uid, transactionId), { linkedInvestmentId: null, investmentPart: null, investmentDue: null, updatedAt: serverTimestamp() } as never);
+}
+
+/** A new investment whose money put in is an expense already recorded. */
+export async function investmentFromExpense(
+  uid: string,
+  expense: { id: string; date: Date },
+  d: { name: string; runBy: string; notes: string; plan: InvestmentPlan | null },
+  ctx: CurrencyContext,
+): Promise<{ id: string; undo: Undo }> {
+  const id = crypto.randomUUID();
+  const draft: InvestmentDraft = { name: d.name, runBy: d.runBy, notes: d.notes, amount: 0, startDate: expense.date, walletId: null, endDate: null, capitalBackOn: null, already: null, plan: d.plan };
+  await setDoc(investmentRef(uid, id), { ...fieldsOf(draft), currency: ctx.base, missed: [], settled: [], closed: null, createdAt: serverTimestamp() as Timestamp } as never);
+  await linkExpenseToInvestment(uid, id, expense.id);
+  return {
+    id,
+    undo: async (u) => {
+      await unlinkExpense(u, expense.id);
+      await deleteDoc(investmentRef(u, id));
+    },
+  };
+}
