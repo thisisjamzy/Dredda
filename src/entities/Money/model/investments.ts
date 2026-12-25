@@ -150,6 +150,10 @@ export function investmentView(s: InvestmentSource, now: Date): InvestmentView {
 
   const answered = new Set(s.entries.flatMap((e) => (e.part === 'return' && e.due ? [e.due] : [])));
   const missed = new Set(s.missed);
+  const stretches = (s.periods ?? []).filter((x) => x.side === 'return');
+  const returnIds = new Set(s.entries.filter((e) => e.part === 'return').map((e) => e.id));
+  const covered = new Set((s.covers ?? []).filter((c) => returnIds.has(c.entryId)).flatMap((c) => c.days));
+  const marked = (key: string) => covered.has(key) || stretches.some((x) => x.from <= key && key <= x.to);
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
   const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1);
   const due: ExpectedReturn[] = [];
@@ -168,6 +172,9 @@ export function investmentView(s: InvestmentSource, now: Date): InvestmentView {
       if (until && date > until) break;
       if (date < from) continue;
       const key = dayKeyOf(date);
+      // A stretch marked on Payments over time (paid before Dredda, or missed) is not owed,
+      // so this and that page always agree on what is owed.
+      if (marked(key)) continue;
       // A percentage is of what was put in by that day.
       const base = date < today ? r2((s.opening?.putIn ?? 0) + total(putIns.filter((e) => startOf(e.date) <= date))) : putIn;
       const value = planAmount(p, base);
