@@ -43,6 +43,7 @@ type Props = {
 export function InvestmentDialog({ onClose, now, wallets, investment: s, onDone, onDelete }: Props) {
   const money = s && !s.opening ? firstPutIn(s) : null;
   const [already, setAlready] = useState(Boolean(s?.opening));
+  const [nothing, setNothing] = useState(false);
   const [text, setText] = useState(s ? String(s.opening?.putIn ?? money?.amount ?? '') : '');
   const [back, setBack] = useState(s?.opening?.returned ? String(s.opening.returned) : '');
   const [name, setName] = useState(s?.name ?? '');
@@ -80,7 +81,7 @@ export function InvestmentDialog({ onClose, now, wallets, investment: s, onDone,
   const words = plan && n > 0 ? planWords({ putIn: n + added, returned: returned + (s ? s.entries.filter((e) => e.part === 'return').reduce((t, e) => t + e.amount, 0) : 0), plan: rhythm, endDate, capitalBackOn }) : '';
 
   const problem =
-    n <= 0 && !(s && !money && !already)
+    n <= 0 && !(s && !money && !already) && !nothing
       ? 'Type the amount you put in.'
       : !name.trim()
         ? 'Give it a name.'
@@ -105,7 +106,7 @@ export function InvestmentDialog({ onClose, now, wallets, investment: s, onDone,
   const save = async () => {
     setTried(true);
     if (problem) return;
-    const draft: InvestmentDraft = { name, runBy, notes, amount: n, startDate: start, walletId, endDate, capitalBackOn, already: already ? { returned } : null, plan };
+    const draft: InvestmentDraft = { name, runBy, notes, amount: nothing ? 0 : n, startDate: start, walletId: nothing ? null : walletId, endDate, capitalBackOn, already: already ? { returned } : null, plan };
     const { ok } = await run<unknown>((uid, ctx) => (s ? editInvestment(uid, s, draft, ctx) : addInvestment(uid, draft, ctx)));
     if (!ok) return;
     onDone(s ? 'Changes saved' : `${name.trim()} added`);
@@ -119,23 +120,34 @@ export function InvestmentDialog({ onClose, now, wallets, investment: s, onDone,
         {!s && (
           <div>
             <Segmented
-              label="When it began"
-              value={already ? 'already' : 'now'}
-              onChange={(v) => setAlready(v === 'already')}
+              label="Where the money put in comes from"
+              value={nothing ? 'none' : already ? 'already' : 'now'}
+              onChange={(v) => {
+                setNothing(v === 'none');
+                setAlready(v !== 'now');
+              }}
               options={[
-                { value: 'now', label: 'Starting now' },
-                { value: 'already', label: 'Already running' },
+                { value: 'now', label: 'A wallet, now' },
+                { value: 'already', label: 'Before Dredda' },
+                { value: 'none', label: 'Nothing put in' },
               ]}
             />
-            {already && <p className={styles.note}>The money went in before you started here. Your balances do not change.</p>}
+            {/* Every investment is tied to the expense that paid for it, unless the money went in before Dredda or there is none (James, 25 December 2026). */}
+            <p className={styles.note}>
+              {nothing
+                ? 'An investment with no money put in, such as a share you were given. You can add money later.'
+                : already
+                  ? 'The money went in before you started here. Your balances do not change.'
+                  : 'Dredda records the money leaving your wallet as an expense. Already recorded it? Open it in Transactions and choose Turn into an investment.'}
+            </p>
           </div>
         )}
-        <AmountBox label="Amount put in" value={text} onChange={setText} note={added > 0.5 ? `${amount(added)} more was added later` : undefined} />
+        {!nothing && <AmountBox label="Amount put in" value={text} onChange={setText} note={added > 0.5 ? `${amount(added)} more was added later` : undefined} />}
         <div className={styles.pair}>
           <TextField label="Name" value={name} autoComplete="off" placeholder="Motorbike taxi" onChange={(e) => setName(e.target.value)} />
           <TextField label="Run by" value={runBy} autoComplete="off" placeholder="Their name" onChange={(e) => setRunBy(e.target.value)} />
           <DateField label="Started on" value={day} onChange={setDay} />
-          <WalletField label="Paid from" value={walletId} onChange={setWalletId} wallets={open} none={already ? 'No wallet' : undefined} />
+          {!nothing && <WalletField label="Paid from" value={walletId} onChange={setWalletId} wallets={open} none={already ? 'No wallet' : undefined} />}
           <DateField label="Ends on" value={ends} onChange={setEnds} placeholder="Optional" clearable />
           <TextField label="Notes" value={notes} autoComplete="off" placeholder="Optional" onChange={(e) => setNotes(e.target.value)} />
           {already && <AmountField label="Returns so far" value={back} onChange={setBack} />}

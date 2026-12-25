@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Link2, Pencil, Share, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Link2, Pencil, Share, Trash2, TrendingUp, X } from 'lucide-react';
 import { amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow, unit, useDone } from '@/src/entities/Money';
 import { AddToBasket } from '@/src/features/AddToBasket';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
+import { FromExpenseDialog } from '@/src/features/Investments';
 import { PaymentLinkDialog } from '@/src/features/LinkPayments';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { clockTime, dayMonthYear } from '@/src/shared/lib/dates';
@@ -58,6 +59,7 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
   const [sharing, setSharing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [investing, setInvesting] = useState(false);
   const { done, toast } = useDone();
 
   const head = (
@@ -137,6 +139,14 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
         </div>
       )}
 
+      {/* An expense in an investments category can become an investment's capital (James, 25 December 2026). */}
+      {row.kind === 'expense' && !row.investment && doc && !doc.excluded && (row.categoryId === 'investments' || /invest/i.test(names.category(row.categoryId))) && (
+        <Button variant="outline" onClick={() => setInvesting(true)}>
+          <TrendingUp size={18} aria-hidden />
+          Turn into an investment
+        </Button>
+      )}
+
       {row.investment && (
         <Link className={styles.link} href={`/investments/${encodeURIComponent(row.investment.id)}`}>
           See the investment
@@ -162,6 +172,13 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
         <PaymentLinkDialog
           onClose={() => setLinking(false)}
           payment={{ id: row.id, name: row.title, date: row.date, amount: Math.abs(row.amount), item: doc.bucketItem ?? null, incomeId: doc.fundingLineId, said: !doc.fundingSource }}
+          onDone={done}
+        />
+      )}
+      {investing && (
+        <FromExpenseDialog
+          onClose={() => setInvesting(false)}
+          expense={{ id: row.id, title: row.title, amount: Math.abs(listedAmount(row)), date: row.date, walletName: names.wallet(row.walletIds[0] ?? '') }}
           onDone={done}
         />
       )}
