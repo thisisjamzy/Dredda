@@ -56,7 +56,30 @@ export function AnchoredMenu({ open, onClose, align = 'start', up = false, label
     const room = document.documentElement.clientWidth;
     const shift = right > room - gap ? room - gap - right : left < gap ? gap - left : 0;
     if (shift !== 0) menu.style.marginLeft = `${shift}px`;
-  }, [open, align]);
+
+    // Up or down, whichever has room (James, 25 December 2026): a calendar
+    // opened from a field near the foot of a phone screen opens upwards
+    // instead of running off the bottom. With no room either way, it takes
+    // the side with more and scrolls inside.
+    menu.style.top = '';
+    menu.style.bottom = '';
+    menu.style.maxHeight = '';
+    menu.style.overflowY = '';
+    const height = menu.offsetHeight;
+    const screen = window.visualViewport?.height ?? window.innerHeight;
+    const below = screen - box.bottom - gap * 2;
+    const above = box.top - gap * 2;
+    const goUp = up ? height <= above || above >= below : height > below && above > below;
+    if (goUp !== up) {
+      menu.style.top = goUp ? 'auto' : `calc(100% + ${gap}px)`;
+      menu.style.bottom = goUp ? `calc(100% + ${gap}px)` : 'auto';
+    }
+    const space = goUp ? above : below;
+    if (height > space) {
+      menu.style.maxHeight = `${Math.max(160, space)}px`;
+      menu.style.overflowY = 'auto';
+    }
+  }, [open, align, up]);
 
   return (
     <AnimatePresence>
