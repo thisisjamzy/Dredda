@@ -572,7 +572,7 @@ export function buildMonthBudget(input: MonthBudgetInput): MonthBudget {
         settlement: null,
         archived: Boolean(bucket.archived),
         // A repeating item never closes for good (bucketProgress.ts's isItemClosed).
-        closed: (kind === 'Planned' && item.completed && !recurring) || Boolean(bucket.closedMonths?.[month]) || Boolean(item.closedFor?.[month]),
+        closed: (kind === 'Planned' && item.completed && !(Array.isArray(item.payments) && item.payments.length === 0) && !recurring) || Boolean(bucket.closedMonths?.[month]) || Boolean(item.closedFor?.[month]),
         closedItem: item.closedFor?.[month] ? { at: item.closedFor[month].closedAt?.toDate?.() ?? null, leftover: item.closedFor[month].leftover } : null,
         transactionIds: [],
         transferIds: [],
