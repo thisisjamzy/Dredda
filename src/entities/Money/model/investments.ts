@@ -501,6 +501,9 @@ export const firstReturnAfter = (start: Date, every: Every) =>
 /** From which day returns are expected. A changed rhythm starts afresh, so days of the old one are not asked for. */
 export function trackedFrom(before: InvestmentPlan | null, next: { every: Every; first: Date }, start: { date: Date; already: boolean }, now: Date): Date {
   if (before && before.every === next.every && dayKeyOf(before.first) === dayKeyOf(next.first)) return before.from;
+  // Only the start moved (James, 25 December 2026): returns are counted from the new first one,
+  // earlier days included; Payments over time can then mark them as paid before Dredda or missed.
+  if (before && before.every === next.every && !start.already) return startOf(next.first);
   if (before || start.already) return next.first > startOf(now) ? next.first : startOf(now);
   return startOf(start.date);
 }

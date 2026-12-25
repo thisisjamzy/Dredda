@@ -17,6 +17,8 @@ type Props = {
   now: Date;
   walletName: (id: string | null) => string;
   onSchedule: () => void;
+  /** Returns: their schedule and first day are in Edit investment. */
+  onEditReturns: () => void;
   onMarkGap: (side: Side) => void;
   onRemove: (period: PaymentPeriod) => void;
 };
@@ -32,7 +34,7 @@ const KEY: { state: DayState | 'paidOther'; label: string }[] = [
 const count = (n: number) => `${n} ${n === 1 ? 'payment' : 'payments'}`;
 
 /** The section, for whichever sides have a schedule (money put in first). */
-export function PaymentsOverTime({ source, now, walletName, onSchedule, onMarkGap, onRemove }: Props) {
+export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditReturns, onMarkGap, onRemove }: Props) {
   const sides = (['put', 'return'] as Side[]).filter((x) => daysOf(source, x, now));
   const [side, setSide] = useState<Side>(sides[0] ?? 'put');
   const [by, setBy] = useState<'month' | 'week'>('month');
@@ -60,11 +62,9 @@ export function PaymentsOverTime({ source, now, walletName, onSchedule, onMarkGa
         <h2 id="investment-over-time" className={styles.h2}>
           Payments over time
         </h2>
-        {s.side === 'put' && (
-          <PressButton className={styles.link} onClick={onSchedule}>
-            Change
-          </PressButton>
-        )}
+        <PressButton className={styles.link} onClick={s.side === 'put' ? onSchedule : onEditReturns}>
+          Change
+        </PressButton>
       </div>
       <p className={styles.muted}>
         {amount(nowAmount.amount)} {EVERY_WORDS[s.every]}

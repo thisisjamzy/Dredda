@@ -97,7 +97,7 @@ export function InvestmentDialog({ onClose, now, wallets, investment: s, onDone,
                   : planned && !(each > 0)
                     ? `Type the ${mode === 'percent' ? 'rate' : 'amount'} of each return, or turn expected returns off.`
                     : planned && toDate(first) < start
-                      ? 'The first return is before it started.'
+                      ? 'The first return is before "Started on". Move "Started on" back to that day or earlier.'
                       : planned && !paidInto
                         ? 'Choose the wallet returns are paid into.'
                         : null;
