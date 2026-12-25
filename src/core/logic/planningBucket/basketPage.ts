@@ -207,7 +207,7 @@ export function basketAllTime(
       ? 'Retired'
       : item.status === 'dropped'
         ? 'Dropped'
-        : once && item.completed
+        : once && item.completed && !(Array.isArray(item.payments) && item.payments.length === 0)
           ? 'Done'
           : !spec
             ? 'Not scheduled'

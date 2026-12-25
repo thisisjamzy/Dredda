@@ -365,11 +365,21 @@ export async function syncLinkedItemPayment(
         (a, b) => a.date.toMillis() - b.date.toMillis()
       )
     : existing;
+  const data = snap.data();
+  const paid = round2(payments.reduce((sum, entry) => sum + entry.amount, 0));
+  // A payment taken away (deleted or undone) that had finished the item opens
+  // it again: otherwise the basket still showed it as paid, with no payment
+  // behind it (James, 25 December 2026).
+  const reopen = !payment && data.completed && paid < (data.amount ?? 0) - 0.5;
   await updateDoc(ref, {
     payments,
-    actualAmount: payments.length > 0 ? round2(payments.reduce((sum, entry) => sum + entry.amount, 0)) : null,
+    actualAmount: payments.length > 0 ? paid : null,
+    ...(reopen ? { completed: false, completedAt: null } : {}),
+    ...(!payment && data.expenseId === paymentId ? { expenseId: null } : {}),
+    ...(!payment && data.transferId === paymentId ? { transferId: null } : {}),
     updatedAt: serverTimestamp(),
   });
+  if (reopen) await recalcBucketTotals(uid, link.bucketId);
 }
 
 function sameLink(a: BucketItemLink | null | undefined, b: BucketItemLink | null | undefined) {

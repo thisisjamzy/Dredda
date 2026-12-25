@@ -41,11 +41,12 @@ type ItemLike = BudgetItemLike & Partial<Pick<FirestoreBucketLineItem, 'complete
  * to close it and hide every later one, even when only part was paid.
  */
 export function isItemClosed(
-  item: { completed: boolean } & Partial<CadenceItem>,
+  item: { completed: boolean; payments?: unknown[] } & Partial<CadenceItem>,
   bucketKind: FirestoreBucket['kind'],
   bucket?: CadenceBasket | null
 ): boolean {
-  return bucketKind !== 'Fixed' && item.completed && !itemRepeats(item, bucket);
+  // A finished flag with every payment taken away is not finished (deleted payments).
+  return bucketKind !== 'Fixed' && item.completed && !(Array.isArray(item.payments) && item.payments.length === 0) && !itemRepeats(item, bucket);
 }
 
 /** Whether an item has more than one occurrence: it can never close for good. */
@@ -127,7 +128,7 @@ export function buildItemSpend(input: ItemSpendInput): Map<string, ItemSpend> {
       // Oldest shape of all: completed before payments[] existed, with
       // only expenseId/transferId (+ maybe actualAmount) to go on.
       const legacyId = item.transferId || item.expenseId;
-      if (!item.payments?.length && item.completed && legacyId && !counted.has(legacyId)) {
+      if (item.payments === undefined && item.completed && legacyId && !counted.has(legacyId)) {
         counted.add(legacyId);
         const when = item.completedAt?.toDate() ?? new Date();
         const entry = add(item.id, monthKeyOf(when), toDisplay(item.actualAmount ?? item.amount, currency));

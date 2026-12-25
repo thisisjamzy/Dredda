@@ -71,7 +71,8 @@ export function linkedPayments(
         out.push({ bucketId, itemId: item.id, amount: toDisplay(ctx, p.amount, bucketCurrency.get(bucketId) ?? ctx.base), date: p.date.toDate(), walletId: item.accountId });
       }
       const legacyId = item.transferId || item.expenseId;
-      if (!item.payments?.length && item.completed && legacyId && !seen.has(legacyId)) {
+      // Only items from before payments[] existed: an empty list means its payments were taken away.
+      if (item.payments === undefined && item.completed && legacyId && !seen.has(legacyId)) {
         seen.add(legacyId);
         out.push({ bucketId, itemId: item.id, amount: toDisplay(ctx, item.actualAmount ?? item.amount, bucketCurrency.get(bucketId) ?? ctx.base), date: item.completedAt?.toDate() ?? new Date(), walletId: item.accountId });
       }
