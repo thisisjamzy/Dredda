@@ -94,19 +94,23 @@ export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditRe
             Of <Amount value={p.due.amount} /> due, {count(p.paid.count)}
           </dd>
         </div>
+        {/* Every past due day with no payment, marked as missed or not (James, 25 December 2026). */}
         <div>
-          <dt>Missed</dt>
+          <dt>Not paid</dt>
           <dd>
-            <Amount value={p.missed.amount} />
+            <Amount value={p.missed.amount + p.open.amount} />
           </dd>
-          <dd className={styles.caption}>{count(p.missed.count)}</dd>
+          <dd className={styles.caption}>
+            {count(p.missed.count + p.open.count)}
+            {p.missed.count + p.open.count > 0 && (p.missed.count === 0 ? ', none marked as missed' : p.open.count === 0 ? ', all marked as missed' : `, ${p.missed.count} marked as missed`)}
+          </dd>
         </div>
         <div>
-          <dt>{p.today ? 'Due today' : 'Not accounted for'}</dt>
+          <dt>Due today</dt>
           <dd>
-            <Amount value={p.today ? p.today.amount : p.open.amount} />
+            <Amount value={p.today ? p.today.amount : 0} />
           </dd>
-          <dd className={styles.caption}>{p.today ? count(1) : count(p.open.count)}</dd>
+          <dd className={styles.caption}>{p.today ? count(1) : 'Nothing today'}</dd>
         </div>
       </dl>
 
