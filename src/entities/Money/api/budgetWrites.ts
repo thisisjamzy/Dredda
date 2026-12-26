@@ -5,7 +5,10 @@
 
 import { serverTimestamp, setDoc } from 'firebase/firestore';
 import { createTransferWithAggregation, type CreateBucketLineItemInput } from '@/src/core/shared/firestore/aggregation';
-import { closeBucketMonth, createAllocation, editMonthLine, reopenBucketMonth, scheduleItem, skipItemMonth, unskipItemMonth, type EditScope } from '@/src/core/shared/firestore/bucketBudget';
+import { closeBucketMonth, createAllocation, editMonthLine, planItem, reopenBucketMonth, scheduleItem, skipItemMonth, unskipItemMonth, type EditScope } from '@/src/core/shared/firestore/bucketBudget';
+import { planPatch } from '@/src/core/shared/budget/planPatch';
+import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
+import type { BasketItemSource } from '../model/baskets';
 import { convert, round2, type CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { resolveMove, undoResolution } from '@/src/core/shared/firestore/moves';
 import { revertAllocation, settleOverspend, updateJustification } from '@/src/core/shared/firestore/overspend';
@@ -90,6 +93,17 @@ export async function skipMonth(uid: string, basketId: string, itemIds: string[]
 
 export async function unskipMonth(uid: string, basketId: string, itemIds: string[], month: string): Promise<void> {
   for (const id of itemIds) await unskipItemMonth(uid, basketId, id, month);
+}
+
+/** A skipped item back in `month` (James, 26 December 2026): with its usual
+ *  plan, or with `amount` for that month only. Undo skips it again. */
+export async function bringBack(uid: string, basketId: string, item: BasketItemSource, month: string, amount: number | null, basket: CadenceBasket | null): Promise<(uid: string) => Promise<void>> {
+  if (amount === null) await unskipItemMonth(uid, basketId, item.id, month);
+  else await planItem(uid, basketId, item.id, planPatch(item, month, { amount, dueDay: null }, 'month', basket));
+  return async (u) => {
+    if (amount !== null) await planItem(u, basketId, item.id, { month, set: {}, clear: [`monthOverrides.${month}`], unskip: false });
+    await skipItemMonth(u, basketId, item.id, month);
+  };
 }
 
 /** One item's amount, this month only or from this month on. `amount` is for the whole month. */
