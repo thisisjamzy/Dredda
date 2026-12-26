@@ -18,7 +18,7 @@ import { addDebt, payDebt } from './debtWrites';
 import { recordReturn } from './investmentWrites';
 import { dateOfDay } from '../model/basketForm';
 import { OTHER_INCOME_BASKET } from '@/src/core/shared/budget/otherIncome';
-import { amountOfEntry, countsFor, investmentOf, itemOf, monthOfDay, paidFromIncome, type EntryDraft, type EntryLookups, type StoredEntry } from '../model/entry';
+import { amountOfEntry, countsFor, investmentOf, itemOf, monthOfDay, paidFromIncome, UNACCOUNTED_WALLET, type EntryDraft, type EntryLookups, type StoredEntry } from '../model/entry';
 
 export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, debt: RepaymentDebt | null, ctx: CurrencyContext, timeZone: string = DEFAULT_TIME_ZONE): Promise<void> {
   const amount = amountOfEntry(d.amount);
@@ -77,6 +77,8 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
           categoryType: d.type === 'income' ? 'Income' : 'Expense',
           // The month it counts for: salary paid on 24 December can be January's.
           occurrenceMonth: countsFor(d),
+          // Paid from Unaccounted money: it explains part of the gap.
+          ...(walletId === UNACCOUNTED_WALLET.id ? { fromUnaccounted: true } : {}),
         },
         ctx,
       );

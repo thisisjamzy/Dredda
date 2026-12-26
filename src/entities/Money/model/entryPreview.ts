@@ -3,7 +3,7 @@
 // Built from the same models Home uses (paymentsLeft's bills, moneyToMove).
 // Pure, tested in test/moneyEntryPreview.test.ts.
 
-import { amountOfEntry, comesIn, debtOf, ENTRY_TITLE, investmentOf, itemOf, SAVE_LABEL, whenLabel, type EntryDraft, type EntryItem, type EntryLookups, type EntryWallet } from './entry';
+import { amountOfEntry, comesIn, debtOf, ENTRY_TITLE, investmentOf, itemOf, SAVE_LABEL, UNACCOUNTED_WALLET, whenLabel, type EntryDraft, type EntryItem, type EntryLookups, type EntryWallet } from './entry';
 import { amount as fmt } from './format';
 import { moneyToMove, type HomeWallet, type Payment } from './home';
 import { rowBudget, rowChip, type RowChip } from './entryRow';
@@ -41,7 +41,7 @@ export interface EntryPreview {
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = (day: string) => MONTHS[Number(day.slice(5, 7)) - 1];
-const nameOf = (wallets: EntryWallet[], id: string | null) => wallets.find((w) => w.id === id)?.name ?? '';
+const nameOf = (wallets: EntryWallet[], id: string | null) => (id === UNACCOUNTED_WALLET.id ? UNACCOUNTED_WALLET.name : (wallets.find((w) => w.id === id)?.name ?? ''));
 
 /** The wallets as Home's money-to-move reads them. */
 const homeWallets = (wallets: EntryWallet[]): HomeWallet[] =>

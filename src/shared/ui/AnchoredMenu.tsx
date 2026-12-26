@@ -48,6 +48,7 @@ export function AnchoredMenu({ open, onClose, align = 'start', up = false, label
     const wrapper = menu?.parentElement;
     if (!open || !menu || !wrapper) return;
     menu.style.marginLeft = '';
+    menu.style.marginRight = '';
     const gap = 8;
     const box = wrapper.getBoundingClientRect();
     const width = menu.offsetWidth;
@@ -55,7 +56,13 @@ export function AnchoredMenu({ open, onClose, align = 'start', up = false, label
     const right = left + width;
     const room = document.documentElement.clientWidth;
     const shift = right > room - gap ? room - gap - right : left < gap ? gap - left : 0;
-    if (shift !== 0) menu.style.marginLeft = `${shift}px`;
+    // A menu lined up with the end of its button is pinned by its right side,
+    // where a left margin does nothing: it moves by its right margin instead
+    // (the sort and filter panels on Transactions, James, 26 December 2026).
+    if (shift !== 0) {
+      if (align === 'end') menu.style.marginRight = `${-shift}px`;
+      else menu.style.marginLeft = `${shift}px`;
+    }
 
     // Up or down, whichever has room (James, 25 December 2026): a calendar
     // opened from a field near the foot of a phone screen opens upwards
