@@ -18,6 +18,8 @@ import {
   withBasket,
   withItem,
   withType,
+  entryWalletName,
+  UNACCOUNTED_WALLET,
   type EntryItem,
   type EntryLookups,
 } from '../src/entities/Money/model/entry';
@@ -188,4 +190,13 @@ test('salary that comes early counts for the next month', async () => {
   assert.equal(defaultForMonth({ ...salary, day: '2027-01-04' }, look), null);
   assert.equal(countsFor({ day: '2026-12-24', forMonth: '2027-01' }), '2027-01');
   assert.equal(countsFor({ day: '2026-12-24', forMonth: null }), '2026-12');
+});
+
+test('an expense can be paid from Unaccounted money, with no balance to check', () => {
+  const d = { ...withBasket({ ...emptyEntry(NOW), amount: '900000', fromId: UNACCOUNTED_WALLET.id }, null), categoryId: 'eating' };
+  assert.equal(entryProblem(d, LOOK), null);
+  assert.equal(entryWalletName(LOOK, UNACCOUNTED_WALLET.id), 'Unaccounted money');
+  assert.equal(balanceAfter(d, LOOK), null);
+  const moved = { ...emptyEntry(NOW, 'transfer'), amount: '5000', fromId: UNACCOUNTED_WALLET.id, toId: 'mtn' };
+  assert.equal(entryProblem(moved, LOOK), 'Unaccounted money can only pay an expense.');
 });

@@ -46,6 +46,15 @@ export const SAVED_TITLE: Record<EntryType, string> = {
 /** The basket item type each entry type pays. */
 const ITEM_TYPE: Partial<Record<EntryType, 'Expense' | 'Income' | 'Savings'>> = { expense: 'Expense', income: 'Income' };
 
+/** Money that cannot be traced to a wallet (core refs.ts UNJUSTIFIED_WALLET_ID).
+ *  Not in the wallet list: New entry offers it at the foot of From wallet for
+ *  an expense (James, 26 December 2026), as Ready to pay does. */
+export const UNACCOUNTED_WALLET = { id: 'unjustified', name: 'Unaccounted money', note: 'For money you cannot trace' } as const;
+
+/** A wallet's name, Unaccounted money included. */
+export const entryWalletName = (look: EntryLookups, id: string | null): string | null =>
+  id === UNACCOUNTED_WALLET.id ? UNACCOUNTED_WALLET.name : id ? (look.wallets.find((w) => w.id === id)?.name ?? null) : null;
+
 export interface EntryWallet {
   id: string;
   name: string;
@@ -294,7 +303,7 @@ const nameIn = <T extends { id: string; name: string }>(list: T[], id: string | 
 
 /** The banner's second line, such as "Electricity, in Monthly bills". */
 export function summaryOf(d: EntryDraft, look: EntryLookups): string {
-  const wallet = (id: string | null) => nameIn(look.wallets, id);
+  const wallet = (id: string | null) => entryWalletName(look, id);
   if (d.type === 'expense' || d.type === 'income') {
     const item = itemOf(d, look.items);
     if (d.type === 'income' && d.borrowed) return `${loanName('', d.lender)}, to pay back`;
@@ -362,6 +371,7 @@ export function entryProblem(d: EntryDraft, look: EntryLookups): string | null {
     const from = wallet(d.fromId);
     const charge = d.type === 'transfer' ? amountOfEntry(d.charge) : 0;
     if (from && amount + charge > from.balance + 0.5) return `${from.name} has only ${fcfa(from.balance)}.`;
+    if (d.fromId === UNACCOUNTED_WALLET.id && d.type !== 'expense') return 'Unaccounted money can only pay an expense.';
   }
   return null;
 }

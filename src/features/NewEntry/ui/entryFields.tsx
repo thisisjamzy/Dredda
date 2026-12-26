@@ -31,6 +31,8 @@ import {
   withItem,
   withPlanned,
   withType,
+  entryWalletName,
+  UNACCOUNTED_WALLET,
   type EntryDraft,
   type EntryLookups,
   type EntryType,
@@ -115,12 +117,16 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
   };
   const d = draft;
   const usable = look.wallets.filter((w) => !w.frozen);
-  const walletName = (id: string | null) => look.wallets.find((w) => w.id === id)?.name ?? 'Choose a wallet';
+  const walletName = (id: string | null) => entryWalletName(look, id) ?? 'Choose a wallet';
   const walletList = (key: 'fromId' | 'toId', list: EntryWallet[], then: FieldId | null) => (
     <ul role="menu" className={styles.choices}>
       {list.map((w) => (
         <Choice key={w.id} label={w.name} note={`${fcfa(w.balance)}${w.savings ? ', savings' : ''}`} chosen={d[key] === w.id} onPick={() => pick({ ...d, [key]: w.id }, then)} />
       ))}
+      {/* Spending from money that cannot be traced (James, 26 December 2026): an expense only. */}
+      {key === 'fromId' && d.type === 'expense' && (
+        <Choice label={UNACCOUNTED_WALLET.name} note={UNACCOUNTED_WALLET.note} chosen={d.fromId === UNACCOUNTED_WALLET.id} onPick={() => pick({ ...d, fromId: UNACCOUNTED_WALLET.id }, then)} />
+      )}
     </ul>
   );
 
