@@ -694,3 +694,61 @@ export function basketActionHref(p: BasketPlan, r: PlanRow, now: Date): string |
   if (left > 0) q.set('amount', String(left));
   return `/new?${q.toString()}`;
 }
+
+// ---------------------------------------------------------------------------
+// Skipped items, and every item across months (James, 26 December 2026): a
+// skipped item stays in sight with Bring back, and a basket can be seen
+// across months, not only one at a time.
+// ---------------------------------------------------------------------------
+
+export interface SkippedItem {
+  itemId: string;
+  name: string;
+  /** What it would plan that month if it were not skipped. */
+  usual: number;
+}
+
+/** The basket's items skipped in `month`, with what each would plan there. */
+export function skippedIn(items: BasketItemSource[], month: string, basket: CadenceBasket | null): SkippedItem[] {
+  return items
+    .filter((i) => !(i as { archived?: boolean }).archived && (i.excludedMonths ?? []).includes(month))
+    .map((i) => {
+      const back = { ...i, excludedMonths: (i.excludedMonths ?? []).filter((m) => m !== month) };
+      const detail = itemOccurrenceDetail(back, month, basket);
+      return { itemId: i.id, name: i.name, usual: r2(detail?.planned ?? i.amount ?? 0) };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export type MonthMark = 'paid' | 'part' | 'planned' | 'skipped' | 'none';
+
+export interface EveryItemRow {
+  itemId: string;
+  name: string;
+  /** Its plan in the month being looked at, or its usual amount. */
+  amount: number;
+  marks: { month: string; mark: MonthMark; amount: number }[];
+  /** Ended before the month being looked at. */
+  stopped: boolean;
+}
+
+/** Every item the basket has, with how each stood in `months` (oldest first). */
+export function everyItem(plan: BasketPlan, items: BasketItemSource[], months: string[], month: string): EveryItemRow[] {
+  return items
+    .filter((i) => !(i as { archived?: boolean }).archived)
+    .map((i) => {
+      const marks = months.map((m) => {
+        const rows = (plan.rows[m] ?? []).filter((r) => r.itemId === i.id);
+        const planned = r2(rows.reduce((s, r) => s + r.amount, 0));
+        const paid = r2(rows.reduce((s, r) => s + r.paid, 0));
+        const mark: MonthMark = (i.excludedMonths ?? []).includes(m) ? 'skipped' : rows.length === 0 ? 'none' : paid >= planned - 0.5 ? 'paid' : paid > 0.5 ? 'part' : 'planned';
+        return { month: m, mark, amount: mark === 'paid' || mark === 'part' ? paid : planned };
+      });
+      const here = marks.find((x) => x.month === month);
+      const retired = (i as { retiredAfter?: string | null }).retiredAfter;
+      return { itemId: i.id, name: i.name, amount: here && here.mark !== 'none' && here.mark !== 'skipped' ? here.amount : r2(i.amount ?? 0), marks, stopped: Boolean(retired && retired < month) };
+    })
+    .sort((a, b) => Number(a.stopped) - Number(b.stopped) || a.name.localeCompare(b.name));
+}
+
+export const MARK_WORD: Record<MonthMark, string> = { paid: 'Paid', part: 'Part paid', planned: 'Planned', skipped: 'Skipped', none: 'Not in' };

@@ -313,3 +313,78 @@
     display: grid;
   }
 }
+
+/* Skipped items and every item across months (James, 26 December 2026) */
+
+.rowSkipped .rowName {
+  color: var(--color-text-muted);
+}
+
+.everyRow {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.marks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mark {
+  display: grid;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-tonal);
+  font-size: var(--text-caption);
+  line-height: 1.3;
+}
+
+.markHere {
+  outline: var(--border-thin) solid var(--color-border);
+}
+
+.markMonth {
+  color: var(--color-text-muted);
+}
+
+.markWord {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mark_paid .markWord {
+  color: var(--color-accent);
+}
+
+.mark_skipped,
+.mark_none {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--border-thin) var(--color-border-subtle);
+}
+
+.mark_skipped .markWord,
+.mark_none .markWord {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.everyNote {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+@media (min-width: 640px) {
+  .everyRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+    align-items: center;
+  }
+}

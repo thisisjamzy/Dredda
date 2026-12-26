@@ -2,20 +2,20 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, CalendarDays, Check, ChevronLeft, Lock, LockOpen, MoreHorizontal, Pencil, Plus, Share2, Tag, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
-import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
+import { ArrowLeft, CalendarDays, Check, ChevronLeft, List, Lock, LockOpen, MoreHorizontal, Pencil, Plus, Share2, Tag, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
+import { addMonths, monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { filterCount } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, handOverBasketDelete, incomeHref, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow } from '@/src/entities/Money';
+import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, everyItem, handOverBasketDelete, skippedIn, incomeHref, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow, type SkippedItem } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
 import { BasketItemDialog } from '@/src/features/BasketItem';
-import { CloseBasketDialog, useDone } from '@/src/features/BudgetPlan';
+import { BringBackDialog, CloseBasketDialog, useDone } from '@/src/features/BudgetPlan';
 import { EditBasketDialog } from '@/src/features/EditBasket';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { usePreview } from '@/src/shared/lib/usePreview';
-import { BasketCard, BasketItems, BasketStats } from '@/src/widgets/BasketDetail';
+import { BasketCard, BasketItems, BasketStats, EveryItem, SkippedItems } from '@/src/widgets/BasketDetail';
 import { AnchoredMenu, IconButton, PressButton, PressLink, Toast } from '@/src/shared/ui';
 import styles from './Basket.module.css';
 
@@ -80,6 +80,9 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
+  // Every item across months, and a skipped item to bring back (James, 26 December 2026).
+  const [every, setEvery] = useState(false);
+  const [back, setBack] = useState<SkippedItem | null>(null);
   const { done, toast: doneToast } = useDone();
   const { run } = useWalletWriter();
   const preview = usePreview();
@@ -89,7 +92,7 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
   const bucket = data.buckets.find((b) => b.id === plan.id) ?? null;
   const closed = Boolean((bucket ?? source)?.closedMonths?.[month]);
   const monthLabel = monthWord(month);
-  const savedItems = data.itemSources[plan.id] ?? [];
+  const savedItems = useMemo(() => data.itemSources[plan.id] ?? [], [data.itemSources, plan.id]);
   const itemCategories = data.categories.filter((c) => c.type === (plan.flow === 'income' ? 'Income' : plan.flow === 'savings' ? 'Savings' : 'Expense'));
   const itemWallets = wallets.filter((w) => (plan.flow === 'expense' ? !w.savings : true));
 
@@ -110,6 +113,14 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
     router.push(`/budget/${encodeURIComponent(plan.id)}/${encodeURIComponent(r.itemId)}${m === current ? '' : `?month=${m}`}`);
   };
   const walletName = (wid: string | null) => wallets.find((w) => w.id === wid)?.name ?? '';
+  const skipped = useMemo(() => (view.wholeBasket ? [] : skippedIn(savedItems, month, source)), [view.wholeBasket, savedItems, month, source]);
+  const everyRows = useMemo(() => everyItem(plan, savedItems, [-2, -1, 0, 1].map((k) => addMonths(month, k)), month), [plan, savedItems, month]);
+  // An item's own page, on the month being looked at.
+  const openItemPage = (itemId: string) => {
+    if (plan.flow === 'income') return router.push(incomeHref(itemId, month === current ? null : month));
+    router.push(`/budget/${encodeURIComponent(plan.id)}/${encodeURIComponent(itemId)}${month === current ? '' : `?month=${month}`}`);
+  };
+  const backItem = back ? (savedItems.find((i) => i.id === back.itemId) ?? null) : null;
 
   const fields = useMemo(() => basketItemFields(view.rows, categoryName, walletName), [view.rows, categoryName, wallets]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useListQuery({ listId: BASKET_ITEMS_LIST_ID, fields, defaults: ITEM_DEFAULTS });
@@ -160,6 +171,15 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
                       onClick={() => {
                         setMenu(null);
                         setEditing(true);
+                      }}
+                    />
+                    <MenuItem
+                      icon={List}
+                      title={every ? `Back to ${monthLabel}` : 'Every item'}
+                      note={every ? 'Items and totals for one month' : 'Across months, skipped ones too'}
+                      onClick={() => {
+                        setMenu(null);
+                        setEvery((e) => !e);
                       }}
                     />
                     {!view.wholeBasket && view.months.length > 0 && <MenuItem icon={CalendarDays} title="See one month" note="Items and totals for one month" onClick={() => setMenu('months')} />}
@@ -215,33 +235,59 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
 
       <div className={styles.gap} aria-hidden />
 
-      <BasketItems
-        rows={shown}
-        flow={plan.flow}
-        wholeBasket={view.wholeBasket}
-        categoryName={categoryName}
-        walletName={walletName}
-        actionHref={(r) => (month > current || closed ? null : basketActionHref(plan, r, now))}
-        onOpen={openRow}
-        tools={
-          <>
-            {view.rows.length > 0 && <AddFilter list={list} look={look} as="icon" />}
-            <IconButton icon={Plus} label="Add an item" tone="accent" onClick={() => openItem(null)} />
-          </>
-        }
-        empty={
-          filtered ? (
-            <p className={styles.muted}>
-              No items match these filters.{' '}
-              <PressButton className={styles.link} onClick={list.clearFilters}>
-                Clear them
-              </PressButton>
-            </p>
-          ) : (
-            <p className={styles.muted}>Nothing in this basket{view.wholeBasket ? '' : ' this month'} yet. Add an item with the plus.</p>
-          )
-        }
-      />
+      {every ? (
+        <EveryItem
+          rows={everyRows}
+          current={month}
+          onOpen={openItemPage}
+          tools={
+            <PressButton className={styles.link} onClick={() => setEvery(false)}>
+              Back to {monthLabel}
+            </PressButton>
+          }
+        />
+      ) : (
+        <>
+          <BasketItems
+            rows={shown}
+            flow={plan.flow}
+            wholeBasket={view.wholeBasket}
+            categoryName={categoryName}
+            walletName={walletName}
+            actionHref={(r) => (month > current || closed ? null : basketActionHref(plan, r, now))}
+            onOpen={openRow}
+            tools={
+              <>
+                {view.rows.length > 0 && <AddFilter list={list} look={look} as="icon" />}
+                <IconButton icon={Plus} label="Add an item" tone="accent" onClick={() => openItem(null)} />
+              </>
+            }
+            empty={
+              filtered ? (
+                <p className={styles.muted}>
+                  No items match these filters.{' '}
+                  <PressButton className={styles.link} onClick={list.clearFilters}>
+                    Clear them
+                  </PressButton>
+                </p>
+              ) : (
+                <p className={styles.muted}>Nothing in this basket{view.wholeBasket ? '' : ' this month'} yet. Add an item with the plus.</p>
+              )
+            }
+          />
+          <SkippedItems items={skipped} monthLabel={monthLabel} onOpen={openItemPage} onBringBack={closed ? null : setBack} />
+        </>
+      )}
+      {back && backItem && (
+        <BringBackDialog
+          onClose={() => setBack(null)}
+          basket={{ id: plan.id, name: plan.name, cadence: source }}
+          item={backItem}
+          month={month}
+          usual={back.usual}
+          onDone={done}
+        />
+      )}
       {item && (
         <BasketItemDialog
           open

@@ -142,3 +142,20 @@ test('savings: what is already set aside counts, live from its wallet', async ()
   assert.equal(p.wallet, null);
   assert.equal(itemInputsOf(d, null)[0].amount, 0);
 });
+
+test('a skipped item stays in sight, with what it would plan, and every item shows its months', async () => {
+  const { everyItem, skippedIn } = await import('../src/entities/Money/model/baskets');
+  const bills = SAMPLE_BASKET_ITEMS.bills;
+  const rent = bills.find((i) => i.name === 'Rent')!;
+  const skippedItems = bills.map((i) => (i.id === rent.id ? { ...i, excludedMonths: ['2027-01'] } : i));
+  const basket = SAMPLE_BASKETS.find((b) => b.id === 'bills')!;
+  const s = skippedIn(skippedItems, '2027-01', basket);
+  assert.deepEqual(s.map((x) => x.name), ['Rent']);
+  assert.ok(s[0].usual > 0);
+  assert.deepEqual(skippedIn(skippedItems, '2026-12', basket), []);
+  const again = buildBasketPlans({ buckets: SAMPLE_BASKETS, itemsByBucket: { ...SAMPLE_BASKET_ITEMS, bills: skippedItems }, payments: SAMPLE_BASKET_PAYMENTS, months: monthsFrom('2025-12', 25), toDisplay: (n) => n });
+  const rows = everyItem(again.find((p) => p.id === 'bills')!, skippedItems, ['2026-11', '2026-12', '2027-01'], '2026-12');
+  const r = rows.find((x) => x.name === 'Rent')!;
+  assert.deepEqual(r.marks.map((m) => m.mark), ['paid', 'paid', 'skipped']);
+  assert.equal(r.stopped, false);
+});
