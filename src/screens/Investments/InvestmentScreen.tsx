@@ -2,13 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarClock, CalendarX, Check, ChevronDown, Download, MoreHorizontal, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import {
   Amount,
   amount,
+  dayKeyOf,
+  dayRecord,
   handOverDebtMessage,
   historyRows,
   incomeHref,
@@ -38,7 +40,7 @@ import {
   type Side,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
-import { AddMoneyDialog, CatchUpDialog, CloseInvestmentDialog, DeleteInvestmentDialog, InvestmentDialog, MarkGapDialog, RegularPaymentsDialog, ReinvestDialog, ReportMenu, ReturnDialog } from '@/src/features/Investments';
+import { AddMoneyDialog, CatchUpDialog, EditEntryDialog, CloseInvestmentDialog, DeleteInvestmentDialog, InvestmentDialog, MarkGapDialog, RegularPaymentsDialog, ReinvestDialog, ReportMenu, ReturnDialog } from '@/src/features/Investments';
 import { PaymentLinkDialog } from '@/src/features/LinkPayments';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { DebtCard } from '@/src/widgets/DebtsOverview';
@@ -50,6 +52,7 @@ import { spring } from '@/src/shared/motion/tokens';
 import { AnchoredMenu, ConfirmDialog, IconButton, PressButton } from '@/src/shared/ui';
 import own from './Investments.module.css';
 import { PaymentsOverTime } from './PaymentsOverTime';
+import { DayPanel } from './DayPanel';
 
 type Form = 'edit' | 'return' | 'reinvest' | 'more' | 'close' | 'delete' | 'export' | 'late' | 'schedule' | 'gap' | null;
 /** History shows this many before "See all". */
@@ -79,6 +82,14 @@ export function InvestmentScreen({ id }: { id: string }) {
   // Open beside the list on a wide screen, closed under the card on a small one.
   const details = chosen ?? !small;
   const [taking, setTaking] = useState<HistoryRow | null>(null);
+  // A day's records, from the calendar or History (James, 27 December 2026).
+  const params = useSearchParams();
+  const [dayOpen, setDay] = useState<{ key: string; side: Side } | null>(() => {
+    // From an entry's page: "Open the investment" lands on that entry's day.
+    const key = params.get('day');
+    return key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? { key, side: params.get('side') === 'put' ? 'put' : 'return' } : null;
+  });
+  const [editing, setEditing] = useState<InvestmentEntry | null>(null);
   const [gapSide, setGapSide] = useState<Side>('put');
   const [unmarking, setUnmarking] = useState<PaymentPeriod | null>(null);
   const { done, toast } = useDone();
@@ -368,6 +379,7 @@ export function InvestmentScreen({ id }: { id: string }) {
                 open('gap');
               }}
               onRemove={setUnmarking}
+              onDay={(key, side) => setDay({ key, side })}
             />
           )}
           {v.open && (
@@ -436,7 +448,7 @@ export function InvestmentScreen({ id }: { id: string }) {
             <ul>
               {rows.map((r) => (
                 <li key={r.entry?.id ?? r.missed}>
-                  <PressButton className={styles.row} aria-haspopup="dialog" aria-label={r.entry ? `${r.title}, ${amount(r.entry.amount)}, ${shortDay(r.date)}. Take it back` : `Return missed, ${shortDay(r.date)}. Expect it again`} onClick={() => setTaking(r)}>
+                  <PressButton className={styles.row} aria-haspopup="dialog" aria-label={r.entry ? `${r.title}, ${amount(r.entry.amount)}, ${shortDay(r.date)}. See the day` : `Return missed, ${shortDay(r.date)}. See the day`} onClick={() => setDay({ key: dayKeyOf(r.date), side: r.entry && (r.entry.part === 'put_in' || r.entry.part === 'reinvested') ? 'put' : 'return' })}>
                     <DateTile date={r.date} />
                     <span className={`${styles.rowBody} ${own.historyRow}`}>
                       <span className={styles.rowText}>
@@ -528,6 +540,34 @@ export function InvestmentScreen({ id }: { id: string }) {
         />
       )}
       {form === 'export' && <ShareDialog open onClose={close} owner={preview ? 'Ama' : firstName(user?.displayName ?? '')} now={now} what={{ kind: 'investment', investment: v, walletName }} />}
+      {dayOpen && (
+        <DayPanel
+          record={dayRecord(source, dayOpen.side, dayOpen.key, now)}
+          walletName={walletName}
+          onClose={() => setDay(null)}
+          onEdit={(e) => {
+            setDay(null);
+            setEditing(e);
+          }}
+          onTakeBack={(e) => {
+            setDay(null);
+            setTaking(history.find((r) => r.entry?.id === e.id) ?? null);
+          }}
+          onExpectAgain={(key) => {
+            setDay(null);
+            setTaking(history.find((r) => r.missed === key) ?? null);
+          }}
+          onRecord={
+            v.open
+              ? () => {
+                  setDay(null);
+                  open(dayOpen.side === 'put' ? 'more' : 'return');
+                }
+              : null
+          }
+        />
+      )}
+      {editing && <EditEntryDialog onClose={() => setEditing(null)} entry={editing} investmentName={source.name} wallets={wallets} now={now} onDone={done} />}
       {taking && (
         <ConfirmDialog
           open

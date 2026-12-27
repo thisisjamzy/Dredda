@@ -391,7 +391,7 @@ export interface HistoryRow {
   soFar: number;
 }
 
-const TITLE: Record<InvestmentPart, string> = { put_in: 'Put in', reinvested: 'Reinvested', return: 'Return', closing: 'Came back' };
+export const ENTRY_TITLE_OF: Record<InvestmentPart, string> = { put_in: 'Put in', reinvested: 'Reinvested', return: 'Return', closing: 'Came back' };
 
 /** Everything after the first money in, newest first. */
 export function historyRows(v: InvestmentView, walletName: (id: string | null) => string): HistoryRow[] {
@@ -407,9 +407,9 @@ export function historyRows(v: InvestmentView, walletName: (id: string | null) =
       if (!e) return { entry: null, missed, date, title: 'Return missed', note: shortDay(date).slice(4), wallet: '', amount: '0', soFar };
       const back = !isIn(e);
       if (back) soFar = r2(soFar + e.amount);
-      if (isSettled(e)) return { entry: e, missed: null, date, title: TITLE[e.part], note: `${shortDay(date).slice(4)}, already in your wallets`, wallet: '', amount: `+${marked(e.amount)}`, soFar };
+      if (isSettled(e)) return { entry: e, missed: null, date, title: ENTRY_TITLE_OF[e.part], note: `${shortDay(date).slice(4)}, already in your wallets`, wallet: '', amount: `+${marked(e.amount)}`, soFar };
       const wallet = walletName(e.walletId);
-      return { entry: e, missed: null, date, title: TITLE[e.part], note: `${shortDay(date).slice(4)}, ${back ? 'into' : 'from'} ${wallet}`, wallet, amount: `${back ? '+' : ''}${marked(e.amount)}`, soFar };
+      return { entry: e, missed: null, date, title: ENTRY_TITLE_OF[e.part], note: `${shortDay(date).slice(4)}, ${back ? 'into' : 'from'} ${wallet}`, wallet, amount: `${back ? '+' : ''}${marked(e.amount)}`, soFar };
     })
     .reverse();
 }

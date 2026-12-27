@@ -1,7 +1,7 @@
 // Edit entry: the form filled from a saved entry, and the entries changed elsewhere.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { draftOfStored, editableTypes, editElsewhere, type StoredEntry } from '../src/entities/Money/model/entry';
+import { dayOf, draftOfStored, editableTypes, editElsewhere, type StoredEntry } from '../src/entities/Money/model/entry';
 
 const date = new Date(2026, 11, 14, 12);
 const tx = (extra: Partial<StoredEntry> = {}): StoredEntry => ({ id: 't1', record: 'transaction', date, amount: 2000, description: 'Airtime', type: 'Expense', direction: 'Outflow', accountId: 'mtn', categoryId: 'phone', bucketItem: null, ...extra });
@@ -41,6 +41,7 @@ test('debt, investment and balance check entries are changed from their own page
   assert.equal(editElsewhere(tx()), null);
   assert.equal(editElsewhere(tx({ isDebtRepayment: true, linkedDebtId: 'd1' }))?.href, '/debts/d1');
   assert.equal(editElsewhere(tx({ incomeSubtype: 'debt_financing', linkedDebtId: 'd2' }))?.href, '/debts/d2');
-  assert.equal(editElsewhere(tx({ investment: { id: 'v1' } }))?.href, '/investments/v1');
+  assert.equal(editElsewhere(tx({ investment: { id: 'v1' } }))?.href, `/investments/v1?day=${dayOf(date)}&side=put`);
+  assert.equal(editElsewhere(tx({ investment: { id: 'v1' }, direction: 'Inflow' }))?.href, `/investments/v1?day=${dayOf(date)}&side=return`);
   assert.equal(editElsewhere(tx({ isUnjustifiedAdjustment: true }))?.href, '/settings/balance-check');
 });

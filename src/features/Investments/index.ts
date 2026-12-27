@@ -7,3 +7,4 @@ export { MarkGapDialog, RegularPaymentsDialog, Timeline } from './ScheduleDialog
 export { ReportMenu } from './ReportMenu';
 export { buildReport, type Report } from './report';
 export { FromExpenseDialog } from './FromExpenseDialog';
+export { EditEntryDialog } from './EditEntryDialog';

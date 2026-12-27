@@ -336,3 +336,29 @@ export const STATE_WORDS: Record<DayState, string> = {
 };
 
 export { short as shortDayKey };
+
+/** One day on an investment's calendar (James, 27 December 2026): what was
+ *  due, and every entry for it, the one that paid it and any made that day. */
+export interface DayRecord {
+  key: string;
+  date: Date;
+  side: Side;
+  /** The due day, or null when nothing was due. */
+  due: DueDay | null;
+  entries: InvestmentEntry[];
+}
+
+export function dayRecord(s: InvestmentSource, side: Side, key: string, now: Date): DayRecord {
+  const due = daysOf(s, side, now)?.days.find((d) => d.key === key) ?? null;
+  const ids = new Set<string>();
+  const entries: InvestmentEntry[] = [];
+  const add = (e: InvestmentEntry | undefined) => {
+    if (e && !ids.has(e.id)) {
+      ids.add(e.id);
+      entries.push(e);
+    }
+  };
+  add(s.entries.find((e) => e.id === due?.entryId));
+  for (const e of s.entries) if (dayKeyOf(e.date) === key) add(e);
+  return { key, date: new Date(`${key}T00:00`), side, due, entries };
+}

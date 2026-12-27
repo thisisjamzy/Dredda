@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dayKeyOf } from '../src/entities/Money/model/basketForm';
 import type { InvestmentEntry, InvestmentSource } from '../src/entities/Money/model/investments';
-import { amountOn, coverChoices, daysOf, paymentsIn, periodWords } from '../src/entities/Money/model/investmentDays';
+import { amountOn, coverChoices, dayRecord, daysOf, paymentsIn, periodWords } from '../src/entities/Money/model/investmentDays';
 
 const day = (m: number, d: number) => new Date(2026, m - 1, d);
 const NOW = new Date(2026, 11, 15, 10);
@@ -166,4 +166,17 @@ test('a statement and a weekly report, named after the investment', async () => 
   assert.deepEqual(now.rows.map((x) => x.what), ['Paid', 'Due today', 'Still to come', 'Still to come', 'Still to come', 'Still to come', 'Still to come']);
   assert.equal(now.byline, 'Run by Akwa Market Women');
   assert.equal(w.bars.length, 6);
+});
+
+test('a day opens its records: the entry that paid it, or the one made that day', () => {
+  const s = akwa();
+  const covered = dayRecord(s, 'put', '2026-12-03', NOW);
+  assert.equal(covered.due?.state, 'late');
+  assert.deepEqual(covered.entries.map((e) => e.id), ['e-2026-12-04']);
+  const own = dayRecord(s, 'put', '2026-12-04', NOW);
+  assert.deepEqual(own.entries.map((e) => e.id), ['e-2026-12-04']);
+  const missed = dayRecord(s, 'put', '2026-11-18', NOW);
+  assert.equal(missed.due?.state, 'missed');
+  assert.equal(missed.entries.length, 0);
+  assert.equal(dayRecord(s, 'put', '2026-12-25', NOW).due, null);
 });
