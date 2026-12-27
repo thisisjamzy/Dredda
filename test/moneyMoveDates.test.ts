@@ -4,7 +4,7 @@ import { itemOccurrenceDetail } from '../src/core/shared/budget/monthBudget';
 import { datesPatch, movable } from '../src/entities/Money/model/moveDates';
 import { SAMPLE_BASKETS, SAMPLE_BASKET_ITEMS } from '../src/entities/Money/api/sampleBaskets';
 
-const ts = (d: Date) => ({ toDate: () => d });
+const ts = (d: Date) => ({ toDate: () => d }) as never;
 const bills = SAMPLE_BASKETS.find((b) => b.id === 'bills')!;
 const rent = SAMPLE_BASKET_ITEMS.bills.find((i) => i.name === 'Rent')!;
 
