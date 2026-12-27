@@ -77,9 +77,21 @@ export function AnchoredMenu({ open, onClose, align = 'start', up = false, label
     menu.style.maxHeight = '';
     menu.style.overflowY = '';
     const height = menu.offsetHeight;
-    const screen = window.visualViewport?.height ?? window.innerHeight;
-    const below = screen - box.bottom - gap * 2;
-    const above = box.top - gap * 2;
+    // Inside a window or panel that clips (overflow), its edges are the limit,
+    // not the screen's (James, 27 December 2026): a list at the foot of Plan
+    // income was cut off, and scrolling it moved the window instead.
+    let top = 0;
+    let bottom = window.visualViewport?.height ?? window.innerHeight;
+    for (let el = wrapper.parentElement; el && el !== document.body; el = el.parentElement) {
+      const o = getComputedStyle(el);
+      if (/(auto|scroll|hidden|clip)/.test(o.overflowY)) {
+        const r = el.getBoundingClientRect();
+        top = Math.max(top, r.top);
+        bottom = Math.min(bottom, r.bottom);
+      }
+    }
+    const below = bottom - box.bottom - gap * 2;
+    const above = box.top - top - gap * 2;
     const goUp = up ? height <= above || above >= below : height > below && above > below;
     if (goUp !== up) {
       menu.style.top = goUp ? 'auto' : `calc(100% + ${gap}px)`;

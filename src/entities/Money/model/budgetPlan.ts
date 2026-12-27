@@ -49,7 +49,12 @@ export function planPlaces(input: { budget: MonthBudget; next: MonthBudget; next
     if (need > 0.5) suggested.push({ basketId: g.bucketId, name: g.name, flow: 'expense', note: `Needs ${amount(need)} in ${monthWord(next.month)}`, need, places });
   }
   for (const g of groupsOf(budget)) {
-    const open = g.items.filter((i) => !i.closed && (i.type === 'Expense' || i.type === 'Savings'));
+    // An item already paid or saved for the month can still be given more
+    // (James, 27 December 2026): a savings basket whose month is done, or a
+    // debt repayment already paid, stays in the list.
+    const kinds = g.items.filter((i) => i.type === 'Expense' || i.type === 'Savings');
+    const stillOpen = kinds.filter((i) => !i.closed);
+    const open = stillOpen.length ? stillOpen : kinds;
     if (!open.length) continue;
     const saving = open[0].type === 'Savings';
     const p = plan.get(g.bucketId);
@@ -58,6 +63,8 @@ export function planPlaces(input: { budget: MonthBudget; next: MonthBudget; next
     if (toGo !== null && toGo > 0.5) suggested.push({ basketId: g.bucketId, name: g.name, flow: 'savings', note: `${amount(toGo)} to go`, need: toGo, places });
     else others.push({ basketId: g.bucketId, name: g.name, flow: saving ? 'savings' : 'expense', note: `${amount(g.available)} planned in ${monthWord(budget.month)}`, need: null, places });
   }
+  // Savings first among the rest, so pushing money to savings is one tap away.
+  others.sort((a, c) => Number(c.flow === 'savings') - Number(a.flow === 'savings'));
   return { suggested: suggested.filter((s, n) => suggested.findIndex((x) => x.basketId === s.basketId) === n), others };
 }
 
