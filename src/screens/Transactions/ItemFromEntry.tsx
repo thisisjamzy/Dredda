@@ -300,6 +300,7 @@ export function ItemFromEntry({ entryId, preview, names, onClose, onAdded }: Pro
           </Cell>
           <Cell label="When" value={when} open={open === 'when'} onToggle={() => toggle('when')}>
             <RangeCalendar
+              single
               from={item.due ? dayToDate(item.due) : null}
               to={item.due ? dayToDate(item.due) : null}
               onPick={(d) => {

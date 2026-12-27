@@ -11,6 +11,8 @@ type Props = {
   to: Date | null;
   /** Days after this can't be picked (nothing has happened yet). */
   max?: Date;
+  /** One day, not a range: every tap is the day chosen. */
+  single?: boolean;
   /** First tap starts a range (one day), the second ends it. */
   onPick: (from: Date, to: Date | null) => void;
 };
@@ -19,7 +21,7 @@ const sameDay = (a: Date | null, b: Date) => Boolean(a) && a!.toDateString() ===
 const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 /** A real month grid for choosing a range of days, Monday first. */
-export function RangeCalendar({ from, to, max, onPick }: Props) {
+export function RangeCalendar({ from, to, max, single = false, onPick }: Props) {
   const anchor = to ?? from ?? max ?? new Date();
   const [shown, setShown] = useState({ year: anchor.getFullYear(), month: anchor.getMonth() });
   const title = new Date(shown.year, shown.month, 1).toLocaleString('en-GB', { month: 'long', year: 'numeric' });
@@ -27,6 +29,10 @@ export function RangeCalendar({ from, to, max, onPick }: Props) {
   const last = max ? startOf(max) : null;
 
   function pick(day: Date) {
+    // A date field picks one day: before, a later day was read as the end of
+    // a range and the old day came back, so dates could only move earlier
+    // (James, 27 December 2026).
+    if (single) return onPick(day, null);
     // A finished range of more than one day starts again.
     if (!from || (to && !sameDay(from, to))) return onPick(day, null);
     if (day < from) return onPick(day, from);
