@@ -21,6 +21,8 @@ type Props = {
   onEditReturns: () => void;
   onMarkGap: (side: Side) => void;
   onRemove: (period: PaymentPeriod) => void;
+  /** A day tapped on the calendar: its records. */
+  onDay: (key: string, side: Side) => void;
 };
 
 const SHOWN = { month: 6, week: 8 } as const;
@@ -34,7 +36,7 @@ const KEY: { state: DayState | 'paidOther'; label: string }[] = [
 const count = (n: number) => `${n} ${n === 1 ? 'payment' : 'payments'}`;
 
 /** The section, for whichever sides have a schedule (money put in first). */
-export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditReturns, onMarkGap, onRemove }: Props) {
+export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditReturns, onMarkGap, onRemove, onDay }: Props) {
   const sides = (['put', 'return'] as Side[]).filter((x) => daysOf(source, x, now));
   const [side, setSide] = useState<Side>(sides[0] ?? 'put');
   const [by, setBy] = useState<'month' | 'week'>('month');
@@ -173,10 +175,11 @@ export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditRe
                 const words = d ? `${STATE_WORDS[d.state]}${d.paidOn ? `, on ${shortDayKey(dayKeyOf(d.paidOn))}` : ''}, ${amount(d.amount)}` : 'Nothing due';
                 return (
                   <td key={date.toISOString()}>
+                    {/* Every day opens its records (James, 27 December 2026). */}
                     {inMonth && (
-                      <span className={`${own.day} ${cls}`} title={words} aria-label={`${date.getDate()}: ${words}`}>
+                      <PressButton className={`${own.day} ${own.dayButton} ${cls}`} title={words} aria-label={`${date.getDate()}: ${words}. See the records`} aria-haspopup="dialog" onClick={() => onDay(dayKeyOf(date), s.side)}>
                         {date.getDate()}
-                      </span>
+                      </PressButton>
                     )}
                   </td>
                 );

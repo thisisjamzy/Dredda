@@ -294,3 +294,15 @@ export async function investmentFromExpense(
     },
   };
 }
+
+/** An investment's entry changed in place (James, 27 December 2026): its
+ *  amount, day, wallet or note. Wallets and months follow, as for any edit. */
+export async function editInvestmentEntry(uid: string, entryId: string, m: { amount: number; date: Date; walletId: string; note: string }, ctx: CurrencyContext): Promise<void> {
+  const saved = (await getDoc(transactionRef(uid, entryId))).data();
+  if (!saved) throw new Error('This entry is not there any more.');
+  await updateTransactionWithAggregation(
+    uid,
+    { id: entryId, date: m.date, type: saved.type, description: m.note.trim(), accountId: m.walletId, categoryId: saved.categoryId ?? null, amount: m.amount, direction: saved.direction },
+    ctx,
+  );
+}

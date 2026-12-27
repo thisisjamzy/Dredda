@@ -464,7 +464,12 @@ export function editElsewhere(s: StoredEntry): { why: string; href: string; labe
   if (s.isDebtRepayment || s.incomeSubtype === 'debt_financing' || debtId)
     return { why: 'This entry belongs to a debt, so it is changed from the debt, where its balance is kept right.', href: debtId ? `/debts/${encodeURIComponent(debtId)}` : '/debts', label: 'Open the debt' };
   if (s.investment)
-    return { why: 'This entry belongs to an investment, so it is changed from the investment.', href: `/investments/${encodeURIComponent(s.investment.id)}`, label: 'Open the investment' };
+    return {
+      why: 'This entry belongs to an investment, so it is changed from the investment.',
+      // Straight to its day there, where it can be edited (James, 27 December 2026).
+      href: `/investments/${encodeURIComponent(s.investment.id)}?day=${dayOf(s.date)}&side=${s.direction === 'Outflow' ? 'put' : 'return'}`,
+      label: 'Edit it in the investment',
+    };
   if (s.isUnjustifiedAdjustment) return { why: 'This entry came from a balance check, so it is undone from the check.', href: '/settings/balance-check', label: 'Open balance checks' };
   return null;
 }
