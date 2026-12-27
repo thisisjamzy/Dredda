@@ -35,10 +35,15 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-4);
+}
+
+.header > .back {
+  flex: none;
 }
 
 .titles {
+  flex: 1;
   min-width: 0;
 }
 
@@ -237,7 +242,7 @@
     grid-template-columns: 18rem minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
     grid-template-areas:
-      'card header'
+      'header header'
       'card main'
       'stats main';
     column-gap: var(--space-12);
