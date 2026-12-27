@@ -180,7 +180,16 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
         ) : (
           <div className={styles.pair}>
             <Select label="Starts" showLabel value={draft.startMonth} options={[...(draft.startMonth ? [] : [{ value: '', label: 'When its items start' }]), ...months]} onChange={(startMonth) => set({ startMonth })} />
-            <Select label="Ends" showLabel value={draft.endMonth ?? ''} options={[{ value: '', label: 'No end date' }, ...months.slice(12)]} onChange={(v) => set({ endMonth: v || null })} />
+            {/* Saving by a date ends on that date ("By when?"), so it has no Ends of its own. */}
+            {!(draft.kind === 'savings' && draft.growth === 'by_date') && (
+              <Select
+                label="Ends"
+                showLabel
+                value={draft.endMonth ?? ''}
+                options={[{ value: '', label: 'No end date' }, ...(draft.endMonth && !months.slice(12).some((m) => m.value === draft.endMonth) ? [{ value: draft.endMonth, label: new Date(`${draft.endMonth}-01T00:00`).toLocaleString('en-GB', { month: 'long', year: 'numeric' }) }] : []), ...months.slice(12)]}
+                onChange={(v) => set({ endMonth: v || null })}
+              />
+            )}
           </div>
         )}
         {draft.kind === 'expense' && (
