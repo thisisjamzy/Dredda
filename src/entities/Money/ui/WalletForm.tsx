@@ -83,7 +83,7 @@ export function BlockChoice({ blocked, onChange }: { blocked: boolean; onChange:
         className={styles.blockRow}
         label={
           <span className={styles.blockLabel}>
-            <Icon size={18} aria-hidden className={styles.red} />
+            <Icon size={18} aria-hidden className={styles.lockIcon} />
             {blocked ? 'Money is blocked' : 'Block this money'}
           </span>
         }

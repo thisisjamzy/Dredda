@@ -64,6 +64,14 @@
   cursor: pointer;
 }
 
+/* The chosen use (James, 27 December 2026): after .use, so it wins. */
+.use.on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+}
+
 .fieldset:has(.tones) {
   container-type: inline-size;
 }
@@ -181,7 +189,8 @@
   font-weight: var(--weight-semibold);
 }
 
-.red {
+/* Not .red: that name is the red card swatch, which painted the lock as a red square. */
+.lockIcon {
   color: var(--color-accent);
 }
 
