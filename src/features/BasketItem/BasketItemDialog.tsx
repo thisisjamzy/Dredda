@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { itemInputOf, itemProblems, ItemFields, keptOfItem, removeBasketItem, saveBasketItem, useWalletWriter, type BasketFlow, type ItemDraft } from '@/src/entities/Money';
+import { itemInputOf, itemProblems, ItemFields, keptOfItem, moveItemDates, removeBasketItem, saveBasketItem, toDate, useWalletWriter, type BasketFlow, type BasketItemSource, type ItemDraft } from '@/src/entities/Money';
+import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { Button, Dialog, PressButton } from '@/src/shared/ui';
 import styles from './BasketItem.module.css';
@@ -12,7 +13,7 @@ type Choice = { id: string; name: string };
 type Props = {
   open: boolean;
   onClose: () => void;
-  basket: { id: string; name: string; flow: BasketFlow; fixed: boolean };
+  basket: { id: string; name: string; flow: BasketFlow; fixed: boolean; cadence?: CadenceBasket | null };
   /** The item to change, or a new one. */
   item: ItemDraft;
   /** The saved item's fields the form does not show (kept on Save). */
@@ -49,6 +50,15 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
     if (kind === 'income' && !saved) input.toAccountId = item.walletId;
     const { ok } = await run(async (uid, ctx) => {
       const id = await saveBasketItem(uid, basket.id, basket.fixed ? 'Fixed' : 'Variable', start.id, input);
+      // A new date moves every month from now on, months with their own date
+      // included (James, 27 December 2026): before, only the usual date changed.
+      if (saved && start.id && item.due && item.due !== start.due) {
+        const at = toDate(item.due);
+        const now = new Date();
+        const later = at > now ? at : now;
+        const month = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, '0')}`;
+        await moveItemDates(uid, basket.id, [saved as BasketItemSource], month, at.getDate(), 'future', basket.cadence ?? null);
+      }
       if (afterSave) await afterSave(uid, id, ctx);
     });
     if (ok) {

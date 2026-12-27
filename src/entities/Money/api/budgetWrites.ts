@@ -9,6 +9,7 @@ import { closeBucketMonth, createAllocation, editMonthLine, planItem, reopenBuck
 import { planPatch } from '@/src/core/shared/budget/planPatch';
 import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
 import type { BasketItemSource } from '../model/baskets';
+import { datesPatch, type MoveScope } from '../model/moveDates';
 import { convert, round2, type CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { resolveMove, undoResolution } from '@/src/core/shared/firestore/moves';
 import { revertAllocation, settleOverspend, updateJustification } from '@/src/core/shared/firestore/overspend';
@@ -223,4 +224,9 @@ export async function settleMove(uid: string, m: { fromId: string; toId: string;
 
 export async function unsettleMove(uid: string, ids: string[]): Promise<void> {
   for (const id of ids) await undoResolution(uid, id);
+}
+
+/** Items moved to `day` of `month`, for that month or from it on (James, 27 December 2026). */
+export async function moveItemDates(uid: string, basketId: string, items: BasketItemSource[], month: string, day: number, scope: MoveScope, basket: CadenceBasket | null): Promise<void> {
+  for (const item of items) await planItem(uid, basketId, item.id, datesPatch(item, month, day, scope, basket));
 }

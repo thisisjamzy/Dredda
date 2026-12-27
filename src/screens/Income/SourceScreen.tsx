@@ -1,5 +1,6 @@
 'use client';
 
+import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -336,7 +337,7 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
         <BasketItemDialog
           open
           onClose={close}
-          basket={{ id: bucket.id, name: bucket.name, flow: 'income', fixed: bucket.kind !== 'Variable' }}
+          basket={{ id: bucket.id, name: bucket.name, flow: 'income', fixed: bucket.kind !== 'Variable', cadence: bucket as CadenceBasket }}
           item={draftOfItem(saved)}
           saved={saved}
           categories={data.categories.filter((c) => c.type === 'Income')}

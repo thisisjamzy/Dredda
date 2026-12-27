@@ -9,3 +9,4 @@ export { RecordMoveDialog } from './RecordMoveDialog';
 export { OtherWayDialog } from './OtherWayDialog';
 export { useDone, type Done } from '@/src/entities/Money';
 export { BringBackDialog } from './BringBackDialog';
+export { MoveDatesDialog, type MoveRow } from './MoveDatesDialog';
