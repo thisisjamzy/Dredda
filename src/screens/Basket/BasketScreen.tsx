@@ -292,7 +292,23 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
                   </PressButton>
                 </p>
               ) : (
-                <p className={styles.muted}>Nothing in this basket{view.wholeBasket ? '' : ' this month'} yet. Add an item with the plus.</p>
+                (() => {
+                  // A month before it starts says when it starts (James, 27 December 2026).
+                  const first = view.wholeBasket ? null : Object.keys(plan.rows).sort().find((m) => m > month && (plan.rows[m] ?? []).some((r) => r.amount > 0.5));
+                  const row = first ? orderRows(plan.rows[first])[0] : null;
+                  return first && row ? (
+                    <p className={styles.muted}>
+                      Nothing in {monthLabel}. {plan.flow === 'savings' ? 'Saving' : 'It'} starts in {monthWord(first, true)}: {amount(row.amount)}
+                      {row.due ? ` on ${row.due.getDate()} ${monthWord(first).slice(0, 3)}` : ''}
+                      {walletName(row.walletId) ? ` from ${walletName(row.walletId)}` : ''}.{' '}
+                      <PressButton className={styles.link} onClick={() => chooseMonth(first)}>
+                        See {monthWord(first)}
+                      </PressButton>
+                    </p>
+                  ) : (
+                    <p className={styles.muted}>Nothing in this basket{view.wholeBasket ? '' : ' this month'} yet. Add an item with the plus.</p>
+                  );
+                })()
               )
             }
           />
@@ -332,6 +348,8 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
           plan={plan}
           source={source}
           bucket={bucket}
+          items={savedItems}
+          savingsCategoryId={data.categories.find((c) => c.type === 'Savings')?.id ?? null}
           names={data.plans.map((p) => p.name)}
           wallets={wallets.map((w) => ({ id: w.id, name: w.name, savings: Boolean(w.savings) }))}
           onSaved={(m) => setToast(preview ? `${m}. The preview keeps nothing.` : m)}

@@ -30,6 +30,8 @@ export interface SavingsPlan {
   growth: 'schedule' | 'by_date' | 'whenever';
   /** Whenever: the wallet should not go under this. */
   floor: number | null;
+  /** Taken automatically on the day (a standing order), not moved by hand. */
+  auto?: boolean;
 }
 
 /** The fields of a Dreda bucket the Baskets pages read. */
@@ -533,8 +535,14 @@ export function basketPage(p: BasketPlan, month: string, now: Date, wallets: Bas
   const next = open.find((r) => r.due) ?? open[0] ?? null;
   const biggest = [...rowsIn].sort((a, b) => b.amount - a.amount)[0] ?? null;
   const when = (r: PlanRow | null) => (r?.due ? dayMon(r.due) : r?.paidOn ? dayMon(r.paidOn) : '');
-  const nextStat: BasketStat = next
-    ? { icon: 'next', label: 'Next', value: amount(next.amount), note: [next.name, next.due ? (p.flow === 'savings' || p.flow === 'income' ? `${next.due.toLocaleString('en-GB', { weekday: 'short' })} ${dayMon(next.due)}` : dayMon(next.due)) : ''].filter(Boolean).join(', ') }
+  // Nothing left this month: the first one coming in a later month (James,
+  // 27 December 2026), so a saving that starts in January says so.
+  const later = next || wholeBasket ? null : (months.filter((m) => m > month).map((m) => orderRows(p.rows[m]).find((r) => !r.done && r.amount > 0.5)).find(Boolean) ?? null);
+  const upcoming = next ?? later;
+  const dayWords = (d: Date) => (p.flow === 'savings' || p.flow === 'income' ? `${d.toLocaleString('en-GB', { weekday: 'short' })} ${dayMon(d)}` : dayMon(d));
+  const from0 = wallets.find((w) => w.id === (upcoming?.walletId ?? p.walletId));
+  const nextStat: BasketStat = upcoming
+    ? { icon: 'next', label: 'Next', value: amount(upcoming.amount), note: [upcoming.name, upcoming.due ? `${dayWords(upcoming.due)}${later && upcoming.due.getFullYear() !== now.getFullYear() ? ` ${upcoming.due.getFullYear()}` : ''}` : '', later && from0 ? `from ${from0.name}` : '', p.flow === 'savings' ? (p.savingsPlan?.auto ? 'taken automatically' : 'you move it') : ''].filter(Boolean).join(', ') }
     : { icon: 'next', label: 'Next', value: 'Nothing', note: wholeBasket ? 'All done' : `Nothing left in ${monthWord(month)}` };
   const before = monthsFrom(addMonths(current, -6), 6).filter((m) => (p.planned[m] ?? 0) > 0 || (p.paid[m] ?? 0) > 0);
   const usual = before.length ? r2(before.reduce((s, m) => s + (p.paid[m] ?? 0), 0) / before.length) : null;

@@ -17,6 +17,7 @@ import {
   savedBucketInput,
   setAmountsKind,
   setSavingsPlan,
+  syncSavingsItem,
   setIncomeWindow,
   incomeWindowOf,
   savingsPlanOf,
@@ -24,6 +25,7 @@ import {
   type BasketDraft,
   type BasketPlan,
   type BasketSource,
+  type BasketItemSource,
 } from '@/src/entities/Money';
 import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
 import { Button, Checkbox, ChoiceChips, DateField, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
@@ -38,6 +40,9 @@ type Props = {
   source: BasketSource;
   /** The saved document (null in the preview). */
   bucket: FirestoreBucket | null;
+  /** Its saved items: a savings basket's monthly saving follows its plan. */
+  items?: BasketItemSource[];
+  savingsCategoryId?: string | null;
   names: string[];
   wallets: { id: string; name: string; savings: boolean; balance?: number }[];
   onSaved: (message: string) => void;
@@ -46,7 +51,7 @@ type Props = {
 };
 
 /** Edit basket, and Delete basket from it (design: Forms, section 9). */
-export function EditBasketDialog({ open, onClose, now, plan, source, bucket, names, wallets, onSaved, onDeleted }: Props) {
+export function EditBasketDialog({ open, onClose, now, plan, source, bucket, items = [], savingsCategoryId = null, names, wallets, onSaved, onDeleted }: Props) {
   const [initial] = useState<BasketDraft>(() => draftOfBucket(source, now));
   const [draft, setDraft] = useState<BasketDraft>(initial);
   const [tried, setTried] = useState(false);
@@ -78,7 +83,13 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
     const { ok } = await run(async (uid, ctx) => {
       await editBasket(uid, plan.id, editedBucketInput(savedBucketInput(bucket!), { ...draft, fromId: draft.walletId }, draft.often !== initial.often), hasPast && past ? { currency: ctx.base } : null);
       if (draft.amountsKind !== initial.amountsKind) await setAmountsKind(uid, plan.id, draft.amountsKind);
-      if (draft.kind === 'savings') await setSavingsPlan(uid, plan.id, savingsPlanOf(draft));
+      if (draft.kind === 'savings') {
+        await setSavingsPlan(uid, plan.id, savingsPlanOf(draft));
+        // Its monthly saving follows the plan (James, 27 December 2026).
+        const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const saved = Object.values(plan.paid).reduce((t, n) => t + n, 0);
+        await syncSavingsItem(uid, { id: plan.id, cadence: { ...source, deadline: null } }, items, draft, saved, month, savingsCategoryId);
+      }
       if (draft.kind === 'income' && (draft.windowOn !== initial.windowOn || draft.windowFrom !== initial.windowFrom || draft.windowTo !== initial.windowTo)) await setIncomeWindow(uid, plan.id, incomeWindowOf(draft));
     });
     setUnfinished(!ok && hasPast && past);

@@ -47,3 +47,13 @@ test('Income shows active income first; stopped and archived only under Stopped'
   );
   assert.deepEqual(list.map((r) => `${r.name}:${r.status}`), ['Bonus:Stopped after June', 'Sales:Archived']);
 });
+
+test('saving by a date plans what each month needs, not 0, and says how it moves', async () => {
+  const { emptyBasket, itemInputsOf, savingEach } = await import('../src/entities/Money/model/basketForm');
+  const d = { ...emptyBasket('savings', new Date(2026, 11, 27)), name: 'Trust Fund', target: '3600000', growth: 'by_date' as const, byDate: '2029-12-28', startMonth: '2027-01', fromId: 'bali', toId: 'limbe', saveAuto: true };
+  assert.equal(savingEach(d), 100000);
+  const [item] = itemInputsOf(d, null);
+  assert.equal(item.amount, 100000);
+  assert.equal(item.automation?.mode, 'prepare');
+  assert.equal(itemInputsOf({ ...d, saveAuto: false }, null)[0].automation?.mode, 'remind');
+});
