@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowUpDown, CalendarDays, History, Trash2 } from 'lucide-react';
+import { Archive, ArrowUpDown, CalendarDays, History, Trash2 } from 'lucide-react';
 import {
   basketProblems,
   deleteBasket,
+  deleteEmptyBasket,
   AMOUNTS_KIND_CHOICES,
   draftOfBucket,
   editBasket,
@@ -40,7 +41,8 @@ type Props = {
   names: string[];
   wallets: { id: string; name: string; savings: boolean; balance?: number }[];
   onSaved: (message: string) => void;
-  onDeleted: (name: string) => void;
+  /** `archived`: kept with its records (Undo brings it back); false: deleted for good. */
+  onDeleted: (name: string, archived: boolean) => void;
 };
 
 /** Edit basket, and Delete basket from it (design: Forms, section 9). */
@@ -86,10 +88,12 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
     }
   };
 
+  // Archive once money is recorded against it, delete while nothing is (James, 27 December 2026).
+  const recorded = Object.values(plan.paid).some((n) => n > 0.5);
   const remove = async () => {
-    const { ok } = await run((uid) => deleteBasket(uid, plan.id));
+    const { ok } = await run((uid) => (recorded ? deleteBasket(uid, plan.id) : deleteEmptyBasket(uid, plan.id)));
     if (ok) {
-      onDeleted(plan.name);
+      onDeleted(plan.name, recorded);
       close();
     }
   };
@@ -100,12 +104,14 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
     const open_ = (plan.rows[current] ?? []).filter((r) => !r.done);
     const leftNow = open_.reduce((s, r) => s + r.amount - r.paid, 0);
     return (
-      <Dialog open={open} onClose={close} title={`Delete ${plan.name}?`} header={false}>
+      <Dialog open={open} onClose={close} title={`${recorded ? 'Archive' : 'Delete'} ${plan.name}?`} header={false}>
         <div className={styles.confirm}>
           <span className={styles.bin} aria-hidden>
-            <Trash2 size={20} />
+            {recorded ? <Archive size={20} /> : <Trash2 size={20} />}
           </span>
-          <h2 className={styles.h2}>Delete {plan.name}?</h2>
+          <h2 className={styles.h2}>
+            {recorded ? 'Archive' : 'Delete'} {plan.name}?
+          </h2>
           <p className={styles.muted}>Here is what happens if you go ahead.</p>
           <ul className={styles.effects}>
             <li>
@@ -132,7 +138,7 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
               </span>
             </li>
           </ul>
-          <p className={styles.muted}>You can undo this, and bring it back later from Settings, archived baskets.</p>
+          <p className={styles.muted}>{recorded ? 'Money is recorded against it, so it is archived, not deleted. You can undo this, and bring it back later from Settings, archived baskets.' : 'Nothing is recorded against it, so it is deleted for good, with its items. This cannot be undone.'}</p>
           {error && (
             <p className={styles.problem} role="alert">
               {error}
@@ -143,7 +149,7 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
               Keep basket
             </Button>
             <Button onClick={remove} loading={busy}>
-              Delete basket
+              {recorded ? 'Archive basket' : 'Delete basket'}
             </Button>
           </div>
         </div>
@@ -190,8 +196,8 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
         )}
         <div className={styles.footer}>
           <PressButton className={styles.deleteLink} onClick={() => setDeleting(true)}>
-            <Trash2 size={16} aria-hidden />
-            Delete this basket
+            {recorded ? <Archive size={16} aria-hidden /> : <Trash2 size={16} aria-hidden />}
+            {recorded ? 'Archive this basket' : 'Delete this basket'}
           </PressButton>
           <Button onClick={save} loading={busy}>
             Save changes

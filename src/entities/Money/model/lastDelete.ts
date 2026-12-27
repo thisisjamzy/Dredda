@@ -17,13 +17,14 @@ export function takeDelete(): { name: string; done: DeleteDone | null } | null {
 }
 
 // The same for a deleted basket: its id brings it back (null in the preview).
-let lastBasket: { name: string; id: string | null } | null = null;
+let lastBasket: { name: string; id: string | null; archived?: boolean } | null = null;
 
-export function handOverBasketDelete(name: string, id: string | null) {
-  lastBasket = { name, id };
+/** `archived`: kept with what was recorded, and Undo brings it back; otherwise gone for good. */
+export function handOverBasketDelete(name: string, id: string | null, archived = true) {
+  lastBasket = { name, id: archived ? id : null, archived };
 }
 
-export function takeBasketDelete(): { name: string; id: string | null } | null {
+export function takeBasketDelete(): { name: string; id: string | null; archived?: boolean } | null {
   const was = lastBasket;
   lastBasket = null;
   return was;
