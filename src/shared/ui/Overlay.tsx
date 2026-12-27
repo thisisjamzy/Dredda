@@ -7,6 +7,7 @@ import { X } from 'lucide-react';
 import { exit, snap } from '@/src/shared/motion/tokens';
 import { useIsPhone } from '@/src/shared/lib/useIsPhone';
 import { useLatest } from '@/src/shared/lib/useLatest';
+import { useScrollLock } from '@/src/shared/lib/useScrollLock';
 import { PressButton } from './PressButton';
 import styles from './Overlay.module.css';
 
@@ -37,6 +38,7 @@ function Overlay({ kind, open, onClose, title, header = true, wide = false, phon
   const titleId = useId();
   const isPhone = useIsPhone();
   const close = useLatest(onClose);
+  useScrollLock(open);
 
   // Only when it opens and closes: never on a re-render, or typing would
   // move the focus out of the field and shut the phone keyboard.

@@ -16,6 +16,7 @@ import { AnchoredMenu, PressButton, PressLink } from '@/src/shared/ui';
 import { exit, snap } from '@/src/shared/motion/tokens';
 import styles from './Notifications.module.css';
 import { useLatest } from '@/src/shared/lib/useLatest';
+import { useScrollLock } from '@/src/shared/lib/useScrollLock';
 
 const ICON: Partial<Record<NotificationType, LucideIcon>> = {
   payment_due_soon: Calendar,
@@ -38,6 +39,7 @@ export function NotificationsPanel({ open, onClose, inbox }: Props) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
   const close = useLatest(onClose);
+  useScrollLock(open);
 
   // Only when it opens and closes, not on every re-render.
   useEffect(() => {

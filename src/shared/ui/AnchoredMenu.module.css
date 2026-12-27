@@ -9,6 +9,8 @@
   border: var(--border-thin) solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-2);
+  /* Reaching the end of a menu that scrolls never moves the page. */
+  overscroll-behavior: contain;
 }
 
 .start {

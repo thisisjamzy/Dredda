@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { exit, menuEnter, menuFrom, snap } from '@/src/shared/motion/tokens';
+import { useScrollLock } from '@/src/shared/lib/useScrollLock';
 import styles from './AnchoredMenu.module.css';
 
 type Props = {
@@ -17,14 +18,17 @@ type Props = {
   role?: 'menu' | 'dialog';
   /** Extra class, such as a wider panel. */
   className?: string;
+  /** Holds the page still while open: for a menu as big as a page, such as the phone menu. */
+  lock?: boolean;
   children: ReactNode;
 };
 
 /** A menu anchored under the button that opens it, on every screen size.
  *  Never a bottom sheet. Place it inside a positioned wrapper with its
  *  trigger. Escape and a click outside close it. */
-export function AnchoredMenu({ open, onClose, align = 'start', up = false, label, role = 'menu', className, children }: Props) {
+export function AnchoredMenu({ open, onClose, align = 'start', up = false, label, role = 'menu', className, lock = false, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  useScrollLock(open && lock);
 
   useEffect(() => {
     if (!open) return;
