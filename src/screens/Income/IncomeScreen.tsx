@@ -7,7 +7,7 @@ import { ArrowDownLeft, CircleDot, Clock, Info, PieChart, Pencil, Plus, Repeat, 
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { filterCount } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, EMPTY_TAB, hubNotes, incomeFields, incomeHref, INCOME_DEFAULTS, INCOME_LIST_ID, incomePlan, inTab, monthChoices, monthWord, SOURCE_TABS, useDone, useIncome, Words, type BudgetFigure, type SourceTab } from '@/src/entities/Money';
+import { amount, EMPTY_TAB, hubNotes, incomeFields, incomeHref, INCOME_DEFAULTS, INCOME_LIST_ID, incomePlan, inTab, monthChoices, monthWord, SOURCE_TABS, stoppedIncome, useDone, useIncome, Words, type BudgetFigure, type SourceTab } from '@/src/entities/Money';
 import { CreateBasketDialog } from '@/src/features/CreateBasket';
 import { ForecastDialog } from '@/src/features/IncomePlan';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
@@ -30,10 +30,12 @@ export function IncomeScreen() {
   const inUrl = month === current ? null : month;
   const plan = useMemo(() => incomePlan(data.budget, data.totals, data.dates, walletName), [data.budget, data.totals, data.dates, walletName]);
   const notes = hubNotes(hub, month, plan.expected);
-  const [tab, setTab] = useState<SourceTab>('all');
-  const fields = useMemo(() => incomeFields(hub.rows, walletName), [hub.rows, walletName]);
+  const [tab, setTab] = useState<SourceTab>('active');
+  // Stopped and archived income, kept out of every tab but Stopped.
+  const all = useMemo(() => [...hub.rows, ...stoppedIncome(data.buckets, data.items, month, new Set(hub.rows.map((r) => r.id)))], [hub.rows, data.buckets, data.items, month]);
+  const fields = useMemo(() => incomeFields(all, walletName), [all, walletName]);
   const list = useListQuery({ listId: INCOME_LIST_ID, fields, defaults: INCOME_DEFAULTS });
-  const base = useMemo(() => hub.rows.filter((r) => inTab(r, tab)), [hub.rows, tab]);
+  const base = useMemo(() => all.filter((r) => inTab(r, tab)), [all, tab]);
   const shown = useQueried(base, fields, list.query);
   const filtered = filterCount(list.query) > 0;
   const look: FieldLook = { icons: ICONS, now, money: amount };
@@ -124,7 +126,7 @@ export function IncomeScreen() {
                 <h2 id="sources" className={styles.h2}>
                   Sources
                 </h2>
-                <ListTabs label="Kind of income" value={tab} options={SOURCE_TABS} onChange={setTab} />
+                <ListTabs label="Where it stands" value={tab} options={SOURCE_TABS} onChange={setTab} />
               </div>
               {filtered && (
                 <div className={styles.chips}>

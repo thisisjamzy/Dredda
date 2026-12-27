@@ -15,6 +15,7 @@ import {
   type CreateBucketInput,
   type CreateBucketLineItemInput,
 } from '@/src/core/shared/firestore/aggregation';
+import { planItem } from '@/src/core/shared/firestore/bucketBudget';
 import { bringInPastExpenses } from '@/src/core/shared/firestore/basketInvestments';
 import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
 import { updateDoc } from 'firebase/firestore';
@@ -92,4 +93,9 @@ export async function setSavingsPlan(uid: string, basketId: string, plan: Saving
 /** Income: the days it arrives between, or null for a set day. Dredda's own field. */
 export async function setIncomeWindow(uid: string, basketId: string, window: { from: number; to: number } | null): Promise<void> {
   await updateDoc(bucketRef(uid, basketId), { incomeWindow: window });
+}
+
+/** The last month an item applies, or no end (James, 27 December 2026). */
+export async function setItemUntil(uid: string, basketId: string, itemId: string, until: string | null): Promise<void> {
+  await planItem(uid, basketId, itemId, until ? { month: until, set: { retiredAfter: until }, clear: [], unskip: false } : { month: '', set: {}, clear: ['retiredAfter'], unskip: false });
 }

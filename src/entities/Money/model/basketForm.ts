@@ -11,7 +11,7 @@ import { amount as group } from './format';
 import { monthWord, type SavingsPlan } from './baskets';
 
 export type BasketKindChoice = 'expense' | 'income' | 'savings';
-export type HowOften = 'once' | 'week' | 'month' | 'year';
+export type HowOften = 'once' | 'day' | 'week' | 'month' | 'quarter' | 'year';
 export type SaveOften = 'week' | 'twice' | 'month';
 
 export const KIND_CHOICES: { value: BasketKindChoice; title: string; note: string }[] = [
@@ -22,8 +22,10 @@ export const KIND_CHOICES: { value: BasketKindChoice; title: string; note: strin
 
 export const OFTEN_CHOICES: { value: HowOften; label: string }[] = [
   { value: 'once', label: 'One time' },
+  { value: 'day', label: 'Every day' },
   { value: 'week', label: 'Every week' },
   { value: 'month', label: 'Every month' },
+  { value: 'quarter', label: 'Every 3 months' },
   { value: 'year', label: 'Every year' },
 ];
 
@@ -33,8 +35,8 @@ export const SAVE_OFTEN_CHOICES: { value: SaveOften; label: string }[] = [
   { value: 'month', label: 'Every month' },
 ];
 
-const CADENCE: Record<HowOften, BasketCadence> = { once: 'Once', week: 'Weekly', month: 'Monthly', year: 'Yearly' };
-const OFTEN_OF: Partial<Record<BasketCadence, HowOften>> = { Once: 'once', Weekly: 'week', Monthly: 'month', Yearly: 'year' };
+const CADENCE: Record<HowOften, BasketCadence> = { once: 'Once', day: 'Daily', week: 'Weekly', month: 'Monthly', quarter: 'Quarterly', year: 'Yearly' };
+const OFTEN_OF: Partial<Record<BasketCadence, HowOften>> = { Once: 'once', Daily: 'day', Weekly: 'week', Monthly: 'month', Quarterly: 'quarter', Yearly: 'year' };
 
 export interface ItemDraft {
   key: string;
@@ -47,6 +49,44 @@ export interface ItemDraft {
   due: string;
   walletId: string | null;
   notes: string;
+  /** How often this item repeats (James, 27 December 2026): like its basket,
+   *  or its own. Absent: a schedule the form cannot show, left as it is. */
+  often?: ItemOften;
+  /** The last month it applies (yyyy-MM), or '' for no end. */
+  until?: string;
+}
+
+export type ItemOften = 'basket' | 'once' | 'day' | 'week' | 'month' | 'quarter' | 'year';
+
+export const ITEM_OFTEN_CHOICES: { value: ItemOften; label: string }[] = [
+  { value: 'basket', label: 'Like the basket' },
+  { value: 'once', label: 'One time' },
+  { value: 'day', label: 'Every day' },
+  { value: 'week', label: 'Every week' },
+  { value: 'month', label: 'Every month' },
+  { value: 'quarter', label: 'Every 3 months' },
+  { value: 'year', label: 'Every year' },
+];
+
+const ITEM_FREQUENCY: Record<Exclude<ItemOften, 'basket'>, Frequency> = { once: 'Once', day: 'Daily', week: 'Weekly', month: 'Monthly', quarter: 'Quarterly', year: 'Yearly' };
+
+/** The item's own schedule for a choice; null follows the basket. */
+export function recurrenceOf(often: ItemOften): { frequency: Frequency; interval: number; rule: null } | null {
+  return often === 'basket' ? null : { frequency: ITEM_FREQUENCY[often], interval: 1, rule: null };
+}
+
+/** The choice a saved schedule stands for, or undefined when the form cannot show it (custom rules, every day). */
+export function oftenOf(r: { frequency: Frequency; interval?: number; rule?: string | null } | null | undefined): ItemOften | undefined {
+  if (!r) return 'basket';
+  if (r.rule) return undefined;
+  const n = r.interval ?? 1;
+  if (r.frequency === 'Once') return 'once';
+  if (r.frequency === 'Daily' && n === 1) return 'day';
+  if (r.frequency === 'Weekly' && n === 1) return 'week';
+  if (r.frequency === 'Monthly' && n === 1) return 'month';
+  if ((r.frequency === 'Monthly' && n === 3) || (r.frequency === 'Quarterly' && n === 1)) return 'quarter';
+  if (r.frequency === 'Yearly' && n === 1) return 'year';
+  return undefined;
 }
 
 export interface BasketDraft {
@@ -106,7 +146,7 @@ export const dateOfDay = (day: string): Date | null => {
 let seq = 0;
 export function emptyItem(walletId: string | null = null, categoryId: string | null = null): ItemDraft {
   seq += 1;
-  return { key: `item-${seq}`, id: null, name: '', amount: '', categoryId, due: '', walletId, notes: '' };
+  return { key: `item-${seq}`, id: null, name: '', amount: '', categoryId, due: '', walletId, notes: '', often: 'basket', until: '' };
 }
 
 export function emptyBasket(kind: BasketKindChoice, now: Date): BasketDraft {
@@ -222,7 +262,7 @@ const dayIn = (month: string, day: number) => {
 
 /** Dreda's bucket for the draft. */
 export function bucketInputOf(d: BasketDraft, currency: string): CreateBucketInput {
-  const cadence: BasketCadence = d.kind === 'savings' ? (d.saveOften === 'week' ? 'Weekly' : 'Monthly') : d.kind === 'income' ? CADENCE[d.often === 'once' ? 'month' : d.often] : CADENCE[d.often];
+  const cadence: BasketCadence = d.kind === 'savings' ? (d.saveOften === 'week' ? 'Weekly' : 'Monthly') : CADENCE[d.often];
   const once = cadence === 'Once';
   const end = d.endMonth ? new Date(firstOf(d.endMonth).getFullYear(), firstOf(d.endMonth).getMonth() + 1, 0) : null;
   return {
@@ -256,6 +296,7 @@ export function itemInputOf(i: ItemDraft, d: Pick<BasketDraft, 'kind' | 'startMo
     categoryType: d.kind === 'income' ? 'Income' : d.kind === 'savings' ? 'Savings' : 'Expense',
     accountId: i.walletId,
     dueDate: due ?? dateOfDay(d.neededBy) ?? null,
+    ...(i.often ? { recurrence: recurrenceOf(i.often) } : {}),
   };
 }
 
@@ -265,7 +306,7 @@ export function itemInputsOf(d: BasketDraft, savingsCategoryId: string | null): 
   const each = amountOf(d.each);
   if (d.kind === 'income') {
     const start = firstOf(d.startMonth);
-    const due = d.often === 'week' ? nextWeekday(start, d.expectedOn) : dayIn(d.startMonth, d.expectedOn);
+    const due = d.often === 'once' ? (dateOfDay(d.neededBy) ?? start) : d.often === 'day' ? start : d.often === 'week' ? nextWeekday(start, d.expectedOn) : dayIn(d.startMonth, d.expectedOn);
     return [
       {
         ...ITEM_BASE,
@@ -356,7 +397,17 @@ export function editedBucketInput(saved: CreateBucketInput, d: BasketDraft, ofte
 }
 
 /** An item's form from a saved item. */
-export function draftOfItem(i: { id: string; name: string; amount: number; categoryId?: string | null; dueDate: { toDate(): Date } | null; accountId: string | null; description?: string }): ItemDraft {
+export function draftOfItem(i: {
+  id: string;
+  name: string;
+  amount: number;
+  categoryId?: string | null;
+  dueDate: { toDate(): Date } | null;
+  accountId: string | null;
+  description?: string;
+  recurrence?: { frequency: Frequency; interval?: number; rule?: string | null } | null;
+  retiredAfter?: string | null;
+}): ItemDraft {
   return {
     ...emptyItem(),
     id: i.id,
@@ -366,6 +417,8 @@ export function draftOfItem(i: { id: string; name: string; amount: number; categ
     due: i.dueDate ? dayKeyOf(i.dueDate.toDate()) : '',
     walletId: i.accountId,
     notes: i.description ?? '',
+    often: oftenOf(i.recurrence),
+    until: i.retiredAfter ?? '',
   };
 }
 

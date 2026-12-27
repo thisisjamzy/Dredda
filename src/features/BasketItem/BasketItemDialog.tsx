@@ -2,8 +2,11 @@
 
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { itemInputOf, itemProblems, ItemFields, keptOfItem, moveItemDates, removeBasketItem, saveBasketItem, toDate, useWalletWriter, type BasketFlow, type BasketItemSource, type ItemDraft } from '@/src/entities/Money';
-import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
+import { itemInputOf, itemProblems, ItemFields, keptOfItem, moveItemDates, recurrenceOf, removeBasketItem, saveBasketItem, setItemUntil, toDate, useWalletWriter, type BasketFlow, type BasketItemSource, type ItemDraft } from '@/src/entities/Money';
+import { basketCadenceOf, type CadenceBasket } from '@/src/core/shared/budget/cadence';
+import type { BasketCadence } from '@/src/core/shared/firestore/types';
+
+const OFTEN_WORD: Partial<Record<BasketCadence, string>> = { Daily: 'Every day', Weekly: 'Every week', Monthly: 'Every month', Quarterly: 'Every 3 months', Yearly: 'Every year', Custom: 'Its own schedule' };
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { Button, Dialog, PressButton } from '@/src/shared/ui';
 import styles from './BasketItem.module.css';
@@ -33,6 +36,9 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
   const [tried, setTried] = useState(false);
   const { run, busy, error, clearError } = useWalletWriter();
   const editing = Boolean(start.id);
+  // A one-time basket's items do not repeat; otherwise each item can follow it or have its own.
+  const cadence = basket.cadence ? basketCadenceOf(basket.cadence) : basket.fixed ? 'Monthly' : 'Once';
+  const basketOften = cadence === 'Once' ? null : (OFTEN_WORD[cadence] ?? null);
   const kind = basket.flow === 'income' ? 'income' : basket.flow === 'savings' ? 'savings' : 'expense';
 
   const close = () => {
@@ -48,6 +54,10 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
     }
     const input = { ...itemInputOf(item, { kind, startMonth: '', neededBy: '' }), ...(saved ? keptOfItem(saved) : {}) };
     if (kind === 'income' && !saved) input.toAccountId = item.walletId;
+    // The form's own choice wins over the saved schedule (James, 27 December 2026).
+    if (item.often !== undefined) input.recurrence = recurrenceOf(item.often);
+    const until = item.often === 'once' ? '' : (item.until ?? '');
+    const untilChanged = until !== (start.until ?? '');
     const { ok } = await run(async (uid, ctx) => {
       const id = await saveBasketItem(uid, basket.id, basket.fixed ? 'Fixed' : 'Variable', start.id, input);
       // A new date moves every month from now on, months with their own date
@@ -59,6 +69,7 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
         const month = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, '0')}`;
         await moveItemDates(uid, basket.id, [saved as BasketItemSource], month, at.getDate(), 'future', basket.cadence ?? null);
       }
+      if (untilChanged) await setItemUntil(uid, basket.id, id, until || null);
       if (afterSave) await afterSave(uid, id, ctx);
     });
     if (ok) {
@@ -79,7 +90,7 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
   return (
     <Dialog open={open} onClose={close} title={editing ? 'Edit basket item' : 'New basket item'} phone="page">
       <div className={styles.body}>
-        <ItemFields item={item} onChange={setItem} categories={categories} wallets={wallets} basketName={basket.name} tried={tried} walletLabel={kind === 'income' ? 'Goes into' : 'Pay from'} categoryType={kind === 'income' ? 'Income' : kind === 'savings' ? 'Savings' : 'Expense'} />
+        <ItemFields item={item} onChange={setItem} categories={categories} wallets={wallets} basketName={basket.name} tried={tried} walletLabel={kind === 'income' ? 'Goes into' : 'Pay from'} categoryType={kind === 'income' ? 'Income' : kind === 'savings' ? 'Savings' : 'Expense'} basketOften={basketOften} />
         {error && (
           <p className={styles.problem} role="alert">
             {error}

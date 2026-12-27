@@ -158,9 +158,9 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
         <TextField label="Basket name" value={draft.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} autoComplete="off" />
         {draft.kind === 'expense' && <ChoiceChips label="How often?" value={draft.often} options={OFTEN_CHOICES} onChange={(often) => set({ often })} />}
         {draft.kind === 'expense' && draft.often !== 'once' && <ChoiceChips label="Fixed or variable?" value={draft.amountsKind} options={AMOUNTS_KIND_CHOICES} onChange={(amountsKind) => set({ amountsKind })} />}
-        {draft.kind === 'income' && <ChoiceChips label="How often?" value={draft.often === 'once' ? 'month' : draft.often} options={OFTEN_CHOICES.filter((o) => o.value !== 'once')} onChange={(often) => set({ often })} />}
+        {draft.kind === 'income' && <ChoiceChips label="How often?" value={draft.often} options={OFTEN_CHOICES} onChange={(often) => set({ often })} />}
         {draft.kind === 'savings' && <TextField label="How much do you need?" inputMode="decimal" value={draft.target} onChange={(e) => set({ target: e.target.value })} suffix="FCFA" placeholder="0" />}
-        {draft.kind === 'income' && draft.often !== 'week' && <IncomeWindowFields draft={draft} set={set} />}
+        {draft.kind === 'income' && (draft.often === 'month' || draft.often === 'quarter' || draft.often === 'year') && <IncomeWindowFields draft={draft} set={set} />}
         {draft.kind === 'savings' && <SavingsFields draft={draft} set={set} wallets={wallets} now={now} schedule={false} />}
         <Select
           label={draft.kind === 'income' ? 'Goes into' : draft.kind === 'savings' ? 'Take from' : 'Pay from'}
@@ -169,8 +169,8 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, nam
           options={[{ value: '', label: 'Set on each item' }, ...(draft.kind === 'income' ? wallets : spendWallets).map((w) => ({ value: w.id, label: w.name }))]}
           onChange={(v) => set({ walletId: v || null })}
         />
-        {draft.often === 'once' && draft.kind === 'expense' ? (
-          <DateField label="Needed by" value={draft.neededBy} onChange={(neededBy) => set({ neededBy })} clearable placeholder="No date" />
+        {draft.often === 'once' && draft.kind !== 'savings' ? (
+          <DateField label={draft.kind === 'income' ? 'Expected on' : 'Needed by'} value={draft.neededBy} onChange={(neededBy) => set({ neededBy })} clearable placeholder="No date" />
         ) : (
           <div className={styles.pair}>
             <Select label="Starts" showLabel value={draft.startMonth} options={[...(draft.startMonth ? [] : [{ value: '', label: 'When its items start' }]), ...months]} onChange={(startMonth) => set({ startMonth })} />

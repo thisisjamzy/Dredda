@@ -3,7 +3,7 @@
 import { DateField, Select, TextField } from '@/src/shared/ui';
 import { CategoryField } from './CategoryField';
 import type { CategoryType } from '../model/categories';
-import { itemProblems, type ItemDraft } from '../model/basketForm';
+import { ITEM_OFTEN_CHOICES, itemProblems, type ItemDraft, type ItemOften } from '../model/basketForm';
 import styles from './ItemFields.module.css';
 
 type Choice = { id: string; name: string };
@@ -21,11 +21,13 @@ type Props = {
   walletLabel?: string;
   /** The money type its categories are: spending unless said. */
   categoryType?: CategoryType;
+  /** How often its basket repeats ("Every month"); null for a one-time basket, whose items do not repeat. */
+  basketOften?: string | null;
 };
 
 /** A basket item: the amount, what it is, its category and date, the wallet, and notes
  *  (design: Forms, "New basket item"). */
-export function ItemFields({ item, onChange, categories, wallets, basketName, tried, walletLabel = 'Pay from', categoryType = 'Expense' }: Props) {
+export function ItemFields({ item, onChange, categories, wallets, basketName, tried, walletLabel = 'Pay from', categoryType = 'Expense', basketOften = null }: Props) {
   const problems = itemProblems(item);
   const set = (patch: Partial<ItemDraft>) => onChange({ ...item, ...patch });
   return (
@@ -44,8 +46,32 @@ export function ItemFields({ item, onChange, categories, wallets, basketName, tr
         <CategoryField value={item.categoryId} onChange={(categoryId) => set({ categoryId })} categories={categories} type={categoryType} />
         <DateField label={categoryType === 'Income' ? 'Expected on' : 'Due'} value={item.due} onChange={(due) => set({ due })} clearable placeholder="No date" align="end" />
       </div>
+      {/* How often this item repeats, and until when (James, 27 December 2026). */}
+      {basketOften && item.often !== undefined && (
+        <div className={styles.pair}>
+          <Select
+            label="How often"
+            showLabel
+            value={item.often}
+            options={ITEM_OFTEN_CHOICES.map((o) => (o.value === 'basket' ? { value: o.value, label: `Like the basket (${basketOften.toLowerCase()})` } : o))}
+            onChange={(v) => set({ often: v as ItemOften, ...(v === 'once' ? { until: '' } : {}) })}
+          />
+          {item.often !== 'once' && <Select label="Until" showLabel value={item.until ?? ''} options={untilChoices(item.until ?? '')} onChange={(v) => set({ until: v })} />}
+        </div>
+      )}
       <Select label={walletLabel} showLabel value={item.walletId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />
       <TextField label="Notes" value={item.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Anything to remember" autoComplete="off" />
     </div>
   );
+}
+
+/** No end, or the last month it applies, for the next two years. */
+function untilChoices(current: string): { value: string; label: string }[] {
+  const now = new Date();
+  const months = Array.from({ length: 25 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    return { value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleString('en-GB', { month: 'long', year: 'numeric' }) };
+  });
+  const past = current && !months.some((m) => m.value === current) ? [{ value: current, label: new Date(`${current}-01T00:00`).toLocaleString('en-GB', { month: 'long', year: 'numeric' }) }] : [];
+  return [{ value: '', label: 'No end' }, ...past, ...months];
 }
