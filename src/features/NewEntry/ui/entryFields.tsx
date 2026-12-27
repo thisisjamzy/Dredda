@@ -339,7 +339,7 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
     add({ id: 'from', label: owed ? 'Into wallet' : 'From wallet', value: walletName(d.fromId), body: walletList('fromId', usable, null) });
   }
 
-  const calendar = <RangeCalendar from={dayToDate(d.day)} to={dayToDate(d.day)} max={now} onPick={(day) => pick({ ...d, day: dayOfDate(day) })} />;
+  const calendar = <RangeCalendar single from={dayToDate(d.day)} to={dayToDate(d.day)} max={now} onPick={(day) => pick({ ...d, day: dayOfDate(day) })} />;
   const timeField = (
     // The phone's own time picker (a wheel on iPhone, a clock on Android) and
     // hours and minutes to type on a computer. A typed field with a number

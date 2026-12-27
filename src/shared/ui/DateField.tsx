@@ -46,6 +46,7 @@ export function DateField({ label, value, onChange, placeholder = 'Choose a date
         </PressButton>
         <AnchoredMenu open={open} onClose={() => setOpen(false)} label={label} role="dialog" align={align} className={styles.calendarMenu}>
           <RangeCalendar
+            single
             from={date}
             to={date}
             onPick={(from) => {
