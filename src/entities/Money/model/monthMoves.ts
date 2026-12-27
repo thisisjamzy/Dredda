@@ -67,13 +67,11 @@ export function pairsOf(input: BudgetInput): MovePair[] {
   const items = live(budget);
 
   // What savings and transfer baskets plan, one pair of wallets each.
-  const outgoing = new Map<string, number>();
   for (const i of items) {
     if (i.type !== 'Savings' && i.type !== 'Transfer') continue;
     if (!i.toAccountId || !i.accountId || i.toAccountId === i.accountId) continue;
     const left = i.closed ? 0 : Math.max(0, i.available - i.actual);
     if (left <= 0.5 && i.actual <= 0.5) continue;
-    if (left > 0.5) outgoing.set(i.accountId, (outgoing.get(i.accountId) ?? 0) + left);
     const key = `${i.accountId}>${i.toAccountId}`;
     // A set aside has no day of its own: it is due by the end of the month.
     const by = left > 0.5 ? (occurrences(i, input.dates).find((o) => !o.paid)?.date ?? i.due ?? monthEnd) : null;
@@ -103,47 +101,35 @@ export function pairsOf(input: BudgetInput): MovePair[] {
     pairs.set(key, was);
   }
 
-  // This month only: a wallet that cannot cover the payments still due from it.
-  if (when === 'this') {
-    const due = new Map<string, { date: Date; amount: number }[]>();
-    for (const i of items) {
-      if (i.closed || i.type !== 'Expense' || !i.accountId) continue;
-      for (const o of occurrences(i)) if (!o.paid) due.set(i.accountId, [...(due.get(i.accountId) ?? []), { date: o.date, amount: o.amount }]);
-    }
-    const need = (id: string) => (due.get(id) ?? []).reduce((s, p) => s + p.amount, 0) + (outgoing.get(id) ?? 0);
-    const spare = new Map(wallets.map((w) => [w.id, spendableOf(w) - need(w.id)]));
-    for (const w of wallets) {
-      const short = -(spare.get(w.id) ?? 0);
-      const payments = (due.get(w.id) ?? []).sort((a, c) => a.date.getTime() - c.date.getTime());
-      if (short <= 0.5 || !payments.length) continue;
-      const from = wallets.filter((x) => x.id !== w.id && (spare.get(x.id) ?? 0) >= short - 0.5).sort((a, c) => (spare.get(c.id) ?? 0) - (spare.get(a.id) ?? 0))[0];
-      if (!from) continue;
-      spare.set(from.id, (spare.get(from.id) ?? 0) - short);
-      const have = spendableOf(w) - (outgoing.get(w.id) ?? 0);
-      let running = 0;
-      const by = payments.find((p) => (running += p.amount) > have + 0.5)?.date ?? payments[0].date;
-      const key = `${from.id}>${w.id}`;
+  // Every wallet short of what it needs, covered from wallets with money to
+  // spare (James, 27 December 2026): this month from what each holds now, a
+  // month ahead from the income planned into each. See walletPlan.
+  if (when !== 'past') {
+    const plan = walletPlan(input);
+    for (const mv of plan.moves) {
+      const key = `${mv.fromId}>${mv.toId}`;
       const planned = pairs.get(key);
       if (planned) {
-        planned.left = r2(planned.left + Math.ceil(short));
-        planned.total = r2(planned.total + Math.ceil(short));
+        planned.left = r2(planned.left + mv.amount);
+        planned.total = r2(planned.total + mv.amount);
+        if (mv.by && (!planned.by || mv.by < planned.by)) planned.by = mv.by;
         continue;
       }
-      const moved = between(from.id, w.id).reduce((s, t) => s + t.amount, 0);
+      const moved = when === 'this' ? between(mv.fromId, mv.toId).reduce((s2, t) => s2 + t.amount, 0) : 0;
       pairs.set(key, {
         key,
-        fromId: from.id,
-        toId: w.id,
-        fromName: from.name,
-        toName: w.name,
+        fromId: mv.fromId,
+        toId: mv.toId,
+        fromName: name(mv.fromId),
+        toName: name(mv.toId),
         kind: 'short',
-        total: r2(Math.ceil(short) + moved),
+        total: r2(mv.amount + moved),
         moved: r2(moved),
         settled: 0,
-        left: Math.ceil(short),
-        by: by < today ? today : by,
+        left: mv.amount,
+        by: mv.by && when === 'this' && mv.by < today ? today : mv.by,
         doneOn: null,
-        forWhat: `for ${payments.length} ${payments.length === 1 ? 'payment' : 'payments'}`,
+        forWhat: mv.bills.length ? `for ${listNames(mv.bills)}` : 'to cover what is planned from it',
         items: [],
       });
     }
@@ -177,4 +163,123 @@ export interface MovesView {
 export function movesView(input: BudgetInput): MovesView {
   const pairs = pairsOf(input);
   return { stillToMove: r2(pairs.reduce((s, p) => s + p.left, 0)), moved: r2(pairs.reduce((s, p) => s + p.moved, 0)), pairs };
+}
+
+// ---------------------------------------------------------------------------
+// What each wallet needs and has (James, 27 December 2026): one place for
+// money moves. A bill paid from another wallet no longer counts against the
+// wallet it was planned from; money moved in raises what a wallet has; a bill
+// paid drops out. Nothing has to be ticked by hand.
+// ---------------------------------------------------------------------------
+
+export interface WalletBill {
+  key: string;
+  name: string;
+  basket: string;
+  /** Still to pay. */
+  amount: number;
+  /** The first day still unpaid, or null for one with no date. */
+  date: Date | null;
+  bucketId: string;
+  itemId: string;
+  /** A savings or transfer line leaving this wallet. */
+  move: boolean;
+}
+
+export interface WalletNeed {
+  id: string;
+  name: string;
+  /** This month: spendable now. Ahead: income planned into it that month. */
+  has: number;
+  needs: number;
+  /** needs - has, when above 0. */
+  short: number;
+  /** has - needs, when above 0. */
+  spare: number;
+  /** Income planned into it this month (what makes it a source first). */
+  income: number;
+  bills: WalletBill[];
+}
+
+export interface WalletMove {
+  fromId: string;
+  toId: string;
+  amount: number;
+  /** The first bill it is for. */
+  by: Date | null;
+  bills: string[];
+}
+
+export interface WalletPlan {
+  when: 'this' | 'ahead';
+  wallets: WalletNeed[];
+  moves: WalletMove[];
+  /** Shortfall no wallet has the money to cover. */
+  uncovered: number;
+}
+
+const listNames = (names: string[]) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`);
+
+export function walletPlan(input: BudgetInput): WalletPlan {
+  const { budget, now, wallets, month } = input;
+  const when = monthWhen(month, now);
+  const ahead = when === 'next' || when === 'later';
+  const items = live(budget);
+  const bills = new Map<string, WalletBill[]>();
+  const income = new Map<string, number>();
+  for (const i of items) {
+    if (i.closed) continue;
+    const left = r2(Math.max(0, i.available - i.actual));
+    if (i.type === 'Income') {
+      const into = i.toAccountId ?? i.accountId;
+      // Ahead: all of it; this month: only what is still to come is not in the balance yet, so it does not count.
+      if (into && ahead) income.set(into, r2((income.get(into) ?? 0) + i.available));
+      continue;
+    }
+    if (!i.accountId || left <= 0.5) continue;
+    if ((i.type === 'Savings' || i.type === 'Transfer') && i.toAccountId === i.accountId) continue;
+    const first = occurrences(i, input.dates).find((o) => !o.paid)?.date ?? i.due ?? null;
+    const list = bills.get(i.accountId) ?? [];
+    list.push({ key: i.key, name: i.name, basket: i.bucketName, amount: left, date: first, bucketId: i.bucketId, itemId: i.itemId, move: i.type === 'Savings' || i.type === 'Transfer' });
+    bills.set(i.accountId, list);
+  }
+  const order = (a: WalletBill, b: WalletBill) => (a.date?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.date?.getTime() ?? Number.MAX_SAFE_INTEGER);
+  const out: WalletNeed[] = wallets
+    .filter((w) => !w.frozen)
+    .map((w) => {
+      const mine = (bills.get(w.id) ?? []).sort(order);
+      // Planned savings and transfers out are moves of their own; only bills need covering here.
+      const needs = r2(mine.filter((b) => !b.move).reduce((t, b) => t + b.amount, 0) + mine.filter((b) => b.move).reduce((t, b) => t + b.amount, 0));
+      const has = r2(ahead ? (income.get(w.id) ?? 0) : spendableOf(w));
+      return { id: w.id, name: w.name, has, needs, short: r2(Math.max(0, needs - has)), spare: r2(Math.max(0, has - needs)), income: income.get(w.id) ?? 0, bills: mine };
+    });
+
+  // Cover the shortfalls, the earliest bill first, from income wallets first, then the most spare.
+  const spare = new Map(out.map((w) => [w.id, w.spare]));
+  const sources = () =>
+    out
+      .filter((w) => (spare.get(w.id) ?? 0) > 0.5)
+      .sort((a, b) => Number(b.income > 0.5) - Number(a.income > 0.5) || (spare.get(b.id) ?? 0) - (spare.get(a.id) ?? 0));
+  const moves: WalletMove[] = [];
+  let uncovered = 0;
+  const shortOnes = out.filter((w) => w.short > 0.5).sort((a, b) => order(a.bills[0] ?? ({} as WalletBill), b.bills[0] ?? ({} as WalletBill)));
+  for (const w of shortOnes) {
+    let need = Math.ceil(w.short);
+    // The bills the move is for: the ones its money runs out on.
+    let running = 0;
+    const runsOut = w.bills.filter((b) => (running += b.amount) > w.has + 0.5);
+    const forBills = runsOut.filter((b) => !b.move).map((b) => b.name);
+    // Due by the day its money runs out.
+    const by = runsOut.find((b) => b.date)?.date ?? w.bills.find((b) => b.date)?.date ?? null;
+    for (const from of sources()) {
+      if (need <= 0.5) break;
+      const give = Math.min(need, Math.floor(spare.get(from.id) ?? 0));
+      if (give <= 0.5) continue;
+      spare.set(from.id, (spare.get(from.id) ?? 0) - give);
+      moves.push({ fromId: from.id, toId: w.id, amount: give, by, bills: forBills });
+      need -= give;
+    }
+    uncovered = r2(uncovered + Math.max(0, need));
+  }
+  return { when: ahead ? 'ahead' : 'this', wallets: out, moves, uncovered };
 }

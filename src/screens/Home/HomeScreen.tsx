@@ -4,7 +4,7 @@ import { greetingFor } from '@/src/core/viewmodels/home';
 import { Avatar, firstName, useProfile } from '@/src/entities/Session';
 import { longDate, monthName, useHome } from '@/src/entities/Money';
 import { PhoneMenu } from '@/src/widgets/AppShell';
-import { Balance, MoneyToMove, NextBill, NextReturn, PaymentsCalendar, QuickLinks, RecentTransactions, UnaccountedFor, UpcomingPayments, Wallets, WhereItWent } from '@/src/widgets/HomeSections';
+import { Balance, NextBill, NextReturn, PaymentsCalendar, QuickLinks, RecentTransactions, UnaccountedFor, UpcomingPayments, Wallets, WhereItWent } from '@/src/widgets/HomeSections';
 import { CheckInDue } from './CheckInDue';
 import styles from './Home.module.css';
 
@@ -52,9 +52,6 @@ export function HomeScreen() {
             <NextBill payment={home.payments[0]} wallet={walletName(home.payments[0]?.accountId ?? null)} />
             <NextReturn item={home.returns[0]} wallet={walletName(home.returns[0]?.walletId ?? null)} />
             <UnaccountedFor value={home.unaccounted} />
-          </div>
-          <div className={styles.move}>
-            <MoneyToMove move={home.move} walletName={walletName} />
           </div>
           <div className={styles.wallets}>
             <Wallets wallets={home.wallets} />

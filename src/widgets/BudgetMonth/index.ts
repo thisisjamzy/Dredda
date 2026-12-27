@@ -11,3 +11,4 @@ export { UnplannedRows } from './UnplannedRows';
 export { PlanIdeaCard } from './PlanIdeaCard';
 export { FitWays } from './FitWays';
 export { MovePairs } from './MovePairs';
+export { WalletNeeds } from './WalletNeeds';

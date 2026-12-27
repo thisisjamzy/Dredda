@@ -30,7 +30,10 @@ const dayMonth = (d: Date) => d.toLocaleString('en-GB', { day: 'numeric', month:
  *  what is there to spend, and what is missing; then the payments. */
 export function UpcomingCover({ walletId, inIt, spendable, cover, payments, moveFrom }: { walletId: string; inIt: number; spendable: number; cover: Cover; payments: DuePayment[]; moveFrom: string | null }) {
   const filled = cover.needed > 0 ? Math.min(1, spendable / cover.needed) : 1;
-  const moveHref = `/new?type=transfer${moveFrom ? `&from=${moveFrom}` : ''}&to=${walletId}${cover.missing > 0 ? `&amount=${Math.ceil(cover.missing)}` : ''}`;
+  // Moves are planned and recorded on Money to move (James, 27 December 2026).
+  void walletId;
+  void moveFrom;
+  const moveHref = '/budget/moves';
   return (
     <section aria-labelledby="upcoming-title" className={styles.upcoming}>
       <div className={styles.cover}>
@@ -68,7 +71,7 @@ export function UpcomingCover({ walletId, inIt, spendable, cover, payments, move
             <p className={styles.missing}>{fcfa(cover.missing)} is missing</p>
             <p className={styles.sub}>{cover.by ? `Move it in by ${shortDay(cover.by)} so every payment can go out.` : 'Move it in before these payments go out.'}</p>
             <ButtonLink href={moveHref} variant="accent" block={false} className={styles.smallButton}>
-              Move money here
+              See money to move
             </ButtonLink>
           </>
         ) : (

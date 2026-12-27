@@ -321,3 +321,97 @@
     display: none;
   }
 }
+
+/* Each wallet on Money to move (James, 27 December 2026) */
+.needs {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+  border-top: var(--border-thin) solid var(--color-border);
+}
+
+.needsTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+}
+
+.need {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.needHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.needName {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.needShort {
+  color: var(--color-accent);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.needOk {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.needChev {
+  color: var(--color-text-muted);
+}
+
+.needChevOpen {
+  color: var(--color-text-muted);
+  transform: rotate(180deg);
+}
+
+.needFigures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.needFigures dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.needFigures dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.needBills {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-tonal);
+}
+
+.needBill {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-body-sm);
+}
