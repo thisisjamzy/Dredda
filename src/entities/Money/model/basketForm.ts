@@ -8,7 +8,7 @@ import type { BasketCadence, Frequency, IncomeMode } from '@/src/core/shared/fir
 import type { CreateBucketInput, CreateBucketLineItemInput } from '@/src/core/shared/firestore/aggregation';
 import { amountOf } from './wallets';
 import { amount as group } from './format';
-import { monthWord, type SavingsPlan } from './baskets';
+import { monthlyToReach, monthWord, type SavingsPlan } from './baskets';
 
 export type BasketKindChoice = 'expense' | 'income' | 'savings';
 export type HowOften = 'once' | 'day' | 'week' | 'month' | 'quarter' | 'year';
@@ -132,6 +132,8 @@ export interface BasketDraft {
   startWalletId: string | null;
   startMode: 'all' | 'amount' | 'percent';
   startValue: string;
+  /** How the saving moves (James, 27 December 2026): taken automatically on the day, or moved by hand. */
+  saveAuto: boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -171,6 +173,7 @@ export function emptyBasket(kind: BasketKindChoice, now: Date): BasketDraft {
     startWalletId: null,
     startMode: 'all',
     startValue: '',
+    saveAuto: false,
     incomeMode: 'lump_sum',
     each: '',
     expectedOn: kind === 'income' ? 28 : 1,
@@ -324,7 +327,9 @@ export function itemInputsOf(d: BasketDraft, savingsCategoryId: string | null): 
   const saving = (name: string, due: Date): CreateBucketLineItemInput => ({
     ...ITEM_BASE,
     name,
-    amount: each,
+    // By a date: what each month needs to get there (it was saved as 0, so nothing was planned).
+    amount: d.growth === 'by_date' ? savingEach(d) : each,
+    automation: savingAutomation(d),
     categoryId: savingsCategoryId ?? '',
     categoryType: 'Savings',
     accountId: d.fromId,
@@ -357,6 +362,7 @@ export function draftOfBucket(
     windowFrom: b.incomeWindow?.from ?? 24,
     windowTo: b.incomeWindow?.to ?? 5,
     growth: b.savingsPlan?.growth ?? 'schedule',
+    saveAuto: Boolean(b.savingsPlan?.auto),
     byDate: b.savingsPlan?.growth === 'by_date' && deadline ? dayKeyOf(deadline) : '',
     floor: b.savingsPlan?.floor ? String(b.savingsPlan.floor) : '',
     startOn: Boolean(b.savingsPlan?.start),
@@ -451,11 +457,23 @@ export const AMOUNTS_KIND_CHOICES: { value: BasketDraft['amountsKind']; label: s
 ];
 
 /** The savings plan a savings draft describes (Dredda's own field on the basket). */
+/** By a date: the monthly amount from the start month to the date, rounded up. */
+export function savingEach(d: Pick<BasketDraft, 'target' | 'byDate' | 'startMonth'>, saved = 0, from?: string): number {
+  const by = dateOfDay(d.byDate);
+  const month = from && from > d.startMonth ? from : d.startMonth;
+  const n = month ? monthlyToReach(amountOf(d.target), saved, by, month) : null;
+  return n ? Math.ceil(n) : 0;
+}
+
+/** Taken automatically: prepared on its day for one tap; by hand: a reminder. */
+export const savingAutomation = (d: Pick<BasketDraft, 'saveAuto'>) => (d.saveAuto ? { mode: 'prepare' as const, trigger: 'due' as const } : { mode: 'remind' as const });
+
 export function savingsPlanOf(d: BasketDraft): SavingsPlan {
   return {
     start: d.startOn && d.startWalletId ? { walletId: d.startWalletId, mode: d.startMode, value: d.startMode === 'all' ? 0 : amountOf(d.startValue) } : null,
     growth: d.growth,
     floor: d.growth === 'whenever' && amountOf(d.floor) > 0 ? amountOf(d.floor) : null,
+    ...(d.saveAuto ? { auto: true } : {}),
   };
 }
 

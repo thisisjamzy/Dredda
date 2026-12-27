@@ -57,6 +57,17 @@ export function SavingsFields({ draft, set, wallets, now, schedule, problem }: P
           <AmountField label="Keep at least this in the wallet (optional)" value={draft.floor} onChange={(floor) => set({ floor })} />
         </>
       )}
+      {draft.growth !== 'whenever' && (
+        <ChoiceChips
+          label="How does the money move?"
+          value={draft.saveAuto ? 'auto' : 'hand'}
+          options={[
+            { value: 'hand', label: 'I move it myself' },
+            { value: 'auto', label: 'Taken automatically' },
+          ]}
+          onChange={(v) => set({ saveAuto: v === 'auto' })}
+        />
+      )}
       <Optional title="Some is already set aside" note="Money already in a wallet that counts towards this. Nothing moves." on={draft.startOn} onChange={(startOn) => set({ startOn })}>
         <div className={styles.startFields}>
           <Select label="Where is it?" showLabel value={draft.startWalletId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ startWalletId: v || null })} />

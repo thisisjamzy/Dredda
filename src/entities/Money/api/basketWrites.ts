@@ -20,8 +20,11 @@ import { planItem } from '@/src/core/shared/firestore/bucketBudget';
 import { bringInPastExpenses } from '@/src/core/shared/firestore/basketInvestments';
 import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
 import { updateDoc } from 'firebase/firestore';
-import { bucketRef } from '@/src/core/shared/firestore/refs';
-import type { SavingsPlan } from '../model/baskets';
+import { bucketLineItemRef, bucketRef } from '@/src/core/shared/firestore/refs';
+import { planPatch } from '@/src/core/shared/budget/planPatch';
+import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
+import type { BasketItemSource, SavingsPlan } from '../model/baskets';
+import { itemInputsOf, savingAutomation, savingEach, type BasketDraft } from '../model/basketForm';
 
 /** A new basket and the items it starts with. */
 export async function createBasket(uid: string, input: CreateBucketInput, items: CreateBucketLineItemInput[]): Promise<string> {
@@ -105,4 +108,34 @@ export async function setIncomeWindow(uid: string, basketId: string, window: { f
 /** The last month an item applies, or no end (James, 27 December 2026). */
 export async function setItemUntil(uid: string, basketId: string, itemId: string, until: string | null): Promise<void> {
   await planItem(uid, basketId, itemId, until ? { month: until, set: { retiredAfter: until }, clear: [], unskip: false } : { month: '', set: {}, clear: ['retiredAfter'], unskip: false });
+}
+
+/** A savings basket's monthly saving kept in step with its plan (James, 27 December 2026):
+ *  "By a date" plans what each month needs, from this month on; with no saving
+ *  yet, one is made. Whenever I can plans nothing, so it is left alone. */
+export async function syncSavingsItem(
+  uid: string,
+  basket: { id: string; cadence: CadenceBasket | null },
+  items: BasketItemSource[],
+  d: BasketDraft,
+  saved: number,
+  month: string,
+  savingsCategoryId: string | null,
+): Promise<void> {
+  if (d.kind !== 'savings' || d.growth === 'whenever') return;
+  const live = items.filter((i) => !(i as { archived?: boolean }).archived && !((i as { retiredAfter?: string | null }).retiredAfter && (i as { retiredAfter?: string | null }).retiredAfter! < month));
+  const automation = savingAutomation(d);
+  if (!live.length) {
+    const start = d.startMonth && d.startMonth > month ? d.startMonth : month;
+    const [input] = itemInputsOf({ ...d, startMonth: start, each: d.growth === 'by_date' ? String(savingEach(d, saved, month)) : d.each }, savingsCategoryId);
+    if (input) await saveBasketItem(uid, basket.id, 'Fixed', null, input);
+    return;
+  }
+  for (const i of live) {
+    if (d.growth === 'by_date') {
+      const each = savingEach(d, saved, month) / live.length;
+      if (each > 0.5) await planItem(uid, basket.id, i.id, planPatch(i, month, { amount: Math.ceil(each), dueDay: null }, 'future', basket.cadence));
+    }
+    await updateDoc(bucketLineItemRef(uid, basket.id, i.id), { automation });
+  }
 }
