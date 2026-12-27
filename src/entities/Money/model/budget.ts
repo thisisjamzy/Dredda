@@ -273,6 +273,10 @@ export interface BudgetChart {
   /** Whether anything can still be "Still to go" (not in a past month). */
   toGo: boolean;
   bars: ChartBar[];
+  /** The month's money as one bar (James, 27 December 2026): each part, in
+   *  order, out of `whole`. Over is shown apart, past the end. */
+  whole: number;
+  split: { key: string; label: string; value: number; tone: ChartTone }[];
 }
 
 /** A round top for the axis: 400k, 600k, 1.2m. */
@@ -342,7 +346,15 @@ function chartOf(input: BudgetInput, when: MonthWhen): BudgetChart {
     },
   ];
   const title = income > 0 ? `Where your ${amount(income)} ${when === 'past' ? 'went' : 'goes'}` : `Where your money ${when === 'past' ? 'went' : 'goes'}`;
-  return { title, top, ticks: [0, 0.25, 0.5, 0.75, 1].map((f) => r(top * f)), bars, toGo: !past };
+  const split = [
+    { key: 'paid', label: past ? 'Spent' : 'Paid', value: paid, tone: 'paid' as const },
+    { key: 'topay', label: 'Still to pay', value: exp - paid, tone: 'togo' as const },
+    { key: 'saved', label: 'Saved', value: saved, tone: 'saved' as const },
+    { key: 'tosave', label: 'Still to save', value: sav - saved, tone: 'togo' as const },
+    { key: 'kept', label: 'Kept for later', value: kept, tone: 'saved' as const },
+    open >= 0 ? { key: 'open', label: past ? 'Left over' : 'Not planned yet', value: open, tone: 'open' as const } : { key: 'over', label: 'Over what came in', value: -open, tone: 'over' as const },
+  ].filter((x) => x.value > 0.5);
+  return { title, top, ticks: [0, 0.25, 0.5, 0.75, 1].map((f) => r(top * f)), bars, toGo: !past, whole: Math.max(income, all), split };
 }
 
 // ---- Money to move ----
