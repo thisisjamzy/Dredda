@@ -102,7 +102,7 @@ function DeadEnd({ icon, title, text, children }: { icon: ReactNode; title: stri
 export function ItemFromEntry({ entryId, preview, names, onClose, onAdded }: Props) {
   const { user } = useFirebaseUser();
   const uid = user?.uid ?? null;
-  const { plans, wallets, categories, now, loading } = useBaskets();
+  const { plans, wallets, categories, now, loading, itemSources } = useBaskets();
   const { entry: ledgerEntry } = useLedgerEntry(entryId, names);
   const [read, setRead] = useState<StoredEntry | 'gone' | null>(() => (preview ? (sampleStoredEntry(entryId) ?? 'gone') : null));
   const [basketId, setBasketId] = useState<string | null>(null);
@@ -168,6 +168,15 @@ export function ItemFromEntry({ entryId, preview, names, onClose, onAdded }: Pro
     });
     if (ok) onAdded({ message: itemAddedMessage(item, basket.name), entryId: entry.id, link });
   };
+
+  // Already planned in this basket: link the entry to that item, not a new one (James, 27 December 2026).
+  const linkTo = async (target: { id: string; name: string }) => {
+    if (!entry || !basket) return;
+    const link = { bucketId: basket.id, itemId: target.id };
+    const { ok } = await run((u, ctx) => linkEntryToItem(u, entry.id, link, ctx));
+    if (ok) onAdded({ message: `Linked to ${target.name} in ${basket.name}`, entryId: entry.id, link });
+  };
+  const already = basket ? (itemSources[basket.id] ?? []).filter((i) => !(i as { archived?: boolean }).archived) : [];
 
   let body: ReactNode;
   let foot: ReactNode = null;
@@ -252,9 +261,24 @@ export function ItemFromEntry({ entryId, preview, names, onClose, onAdded }: Pro
     const when = item.due ? `${longDayOf(item.due)}${once ? ', just once' : ', then every month'}` : 'No date';
     body = (
       <>
+        {already.length > 0 && (
+          <div className={styles.linkBox}>
+            <p className={styles.cellLabel}>Already planned in {basket.name}? Link it to that item instead</p>
+            <ul className={styles.linkList}>
+              {already.map((i) => (
+                <li key={i.id}>
+                  <PressButton className={styles.linkItem} disabled={busy} onClick={() => linkTo(i)}>
+                    <span>{i.name}</span>
+                    <span className={styles.muted}>{amount(i.amount)}</span>
+                  </PressButton>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p className={styles.filled}>
           <Info size={18} aria-hidden />
-          Filled in from {ledgerEntry?.row.title ?? filledFrom(entry, categoryName)}. Change anything before you add it.
+          {already.length > 0 ? 'Or add it as a new item. ' : ''}Filled in from {ledgerEntry?.row.title ?? filledFrom(entry, categoryName)}. Change anything before you add it.
         </p>
         <div className={styles.cells}>
           <label className={`${styles.cell} ${styles.cellInput} ${tried && problems.name ? styles.cellProblem : ''}`}>
