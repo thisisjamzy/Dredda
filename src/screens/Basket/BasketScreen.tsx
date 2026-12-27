@@ -2,16 +2,16 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, CalendarDays, Check, ChevronLeft, List, Lock, LockOpen, MoreHorizontal, Pencil, Plus, Share2, Tag, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CalendarDays, Check, ChevronLeft, List, Lock, LockOpen, MoreHorizontal, Pencil, Plus, Share2, Tag, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
 import { addMonths, monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { filterCount } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, everyItem, handOverBasketDelete, skippedIn, incomeHref, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow, type SkippedItem } from '@/src/entities/Money';
+import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, everyItem, handOverBasketDelete, movable, skippedIn, incomeHref, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow, type SkippedItem } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
 import { BasketItemDialog } from '@/src/features/BasketItem';
-import { BringBackDialog, CloseBasketDialog, useDone } from '@/src/features/BudgetPlan';
+import { BringBackDialog, CloseBasketDialog, MoveDatesDialog, useDone, type MoveRow } from '@/src/features/BudgetPlan';
 import { EditBasketDialog } from '@/src/features/EditBasket';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { usePreview } from '@/src/shared/lib/usePreview';
@@ -83,6 +83,7 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
   // Every item across months, and a skipped item to bring back (James, 26 December 2026).
   const [every, setEvery] = useState(false);
   const [back, setBack] = useState<SkippedItem | null>(null);
+  const [moving, setMoving] = useState(false);
   const { done, toast: doneToast } = useDone();
   const { run } = useWalletWriter();
   const preview = usePreview();
@@ -120,6 +121,15 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
     if (plan.flow === 'income') return router.push(incomeHref(itemId, month === current ? null : month));
     router.push(`/budget/${encodeURIComponent(plan.id)}/${encodeURIComponent(itemId)}${month === current ? '' : `?month=${month}`}`);
   };
+  // The month's items, for Move dates (James, 27 December 2026).
+  const moveRows = useMemo((): MoveRow[] => {
+    const rows = plan.rows[month] ?? [];
+    return savedItems.flatMap((i) => {
+      const mine = rows.filter((x) => x.itemId === i.id);
+      if (!mine.length) return [];
+      return [{ item: i, due: mine.find((x) => x.due)?.due ?? null, planned: mine.reduce((t, x) => t + x.amount, 0), paid: mine.every((x) => x.done), movable: movable(i, month, source) }];
+    });
+  }, [plan.rows, month, savedItems, source]);
   const backItem = back ? (savedItems.find((i) => i.id === back.itemId) ?? null) : null;
 
   const fields = useMemo(() => basketItemFields(view.rows, categoryName, walletName), [view.rows, categoryName, wallets]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -182,6 +192,17 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
                         setEvery((e) => !e);
                       }}
                     />
+                    {!view.wholeBasket && moveRows.length > 0 && !closed && (
+                      <MenuItem
+                        icon={CalendarClock}
+                        title="Move dates"
+                        note="All items or the ones you choose"
+                        onClick={() => {
+                          setMenu(null);
+                          setMoving(true);
+                        }}
+                      />
+                    )}
                     {!view.wholeBasket && view.months.length > 0 && <MenuItem icon={CalendarDays} title="See one month" note="Items and totals for one month" onClick={() => setMenu('months')} />}
                     <MenuItem
                       icon={Share2}
@@ -278,6 +299,9 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
           <SkippedItems items={skipped} monthLabel={monthLabel} onOpen={openItemPage} onBringBack={closed ? null : setBack} />
         </>
       )}
+      {moving && (
+        <MoveDatesDialog onClose={() => setMoving(false)} basket={{ id: plan.id, name: plan.name, cadence: source, income: plan.flow === 'income' }} month={month} rows={moveRows} onDone={done} />
+      )}
       {back && backItem && (
         <BringBackDialog
           onClose={() => setBack(null)}
@@ -292,7 +316,7 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
         <BasketItemDialog
           open
           onClose={() => setItem(null)}
-          basket={{ id: plan.id, name: plan.name, flow: plan.flow, fixed: plan.shape !== 'once' }}
+          basket={{ id: plan.id, name: plan.name, flow: plan.flow, fixed: plan.shape !== 'once', cadence: source }}
           item={item.draft}
           saved={item.saved}
           categories={itemCategories}

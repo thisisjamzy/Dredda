@@ -1,5 +1,6 @@
 'use client';
 
+import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -278,7 +279,7 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
             </div>
             {due.length > 0 && (
               <div>
-                <dt>Due</dt>
+                <dt>{type === 'Income' ? 'Expected' : 'Due'}</dt>
                 <dd>{monthly ? `The ${ordinal(due[0].getDate())} of every month` : due.map((d) => `${d.getDate()} ${word.slice(0, 3)}`).join(', ')}</dd>
               </div>
             )}
@@ -353,7 +354,7 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
         <BasketItemDialog
           open
           onClose={() => setForm(null)}
-          basket={{ id: basket.id, name: basket.name, flow, fixed: regular }}
+          basket={{ id: basket.id, name: basket.name, flow, fixed: regular, cadence: basket as CadenceBasket }}
           item={draftOfItem(source)}
           saved={source}
           categories={data.categories.filter((c) => c.type === (type === 'Transfer' ? 'Expense' : type))}

@@ -42,7 +42,7 @@ export function ItemFields({ item, onChange, categories, wallets, basketName, tr
       <TextField label="What is it?" value={item.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} autoComplete="off" />
       <div className={styles.pair}>
         <CategoryField value={item.categoryId} onChange={(categoryId) => set({ categoryId })} categories={categories} type={categoryType} />
-        <DateField label="Due" value={item.due} onChange={(due) => set({ due })} clearable placeholder="No date" align="end" />
+        <DateField label={categoryType === 'Income' ? 'Expected on' : 'Due'} value={item.due} onChange={(due) => set({ due })} clearable placeholder="No date" align="end" />
       </div>
       <Select label={walletLabel} showLabel value={item.walletId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />
       <TextField label="Notes" value={item.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Anything to remember" autoComplete="off" />

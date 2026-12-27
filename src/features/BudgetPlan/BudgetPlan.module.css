@@ -206,3 +206,59 @@
   align-items: start;
   gap: var(--space-3);
 }
+
+/* Move dates (James, 27 December 2026) */
+.moveHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.moveAll {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.moveList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moveRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-thin) solid var(--color-border-subtle);
+}
+
+.moveText {
+  display: grid;
+  min-width: 0;
+}
+
+.moveText > span:first-child {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moveNote {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.moveAmount {
+  font-variant-numeric: tabular-nums;
+}
