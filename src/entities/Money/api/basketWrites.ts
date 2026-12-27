@@ -6,6 +6,7 @@
 
 import {
   archiveBucket,
+  deleteBucket,
   createBucket,
   createBucketLineItem,
   deleteBucketLineItem,
@@ -74,6 +75,12 @@ export async function editBasket(uid: string, basketId: string, input: CreateBuc
 /** Delete is an archive: what was paid stays, and Undo (or Settings, archived baskets) brings it back. */
 export async function deleteBasket(uid: string, basketId: string): Promise<void> {
   await archiveBucket(uid, basketId);
+}
+
+/** A basket with nothing recorded against it, removed for good with its items (James, 27 December 2026).
+ *  Refused, with a message, if anything is linked to it after all. */
+export async function deleteEmptyBasket(uid: string, basketId: string): Promise<void> {
+  await deleteBucket(uid, basketId);
 }
 
 export async function undoDeleteBasket(uid: string, basketId: string): Promise<void> {

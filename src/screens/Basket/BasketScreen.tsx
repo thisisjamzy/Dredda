@@ -335,8 +335,8 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
           names={data.plans.map((p) => p.name)}
           wallets={wallets.map((w) => ({ id: w.id, name: w.name, savings: Boolean(w.savings) }))}
           onSaved={(m) => setToast(preview ? `${m}. The preview keeps nothing.` : m)}
-          onDeleted={(name) => {
-            handOverBasketDelete(name, preview ? null : plan.id);
+          onDeleted={(name, archived) => {
+            handOverBasketDelete(name, preview ? null : plan.id, archived);
             router.push('/baskets');
           }}
         />

@@ -115,7 +115,7 @@ export function BasketsScreen() {
   // A basket deleted on its own page arrives here with its Undo.
   const [deleted, setDeleted] = useState(() => takeBasketDelete());
   const [toast, setToast] = useState<string | null>(() =>
-    deleted ? `${deleted.name} deleted` : null,
+    deleted ? `${deleted.name} ${deleted.archived === false ? 'deleted' : 'archived'}` : null,
   );
   const writer = useWalletWriter();
   const onNew = () => setCreating(true);
@@ -315,7 +315,7 @@ export function BasketsScreen() {
           setDeleted(null);
         }}
         action={
-          deleted
+          deleted?.id
             ? {
                 label: "Undo",
                 run: () =>
