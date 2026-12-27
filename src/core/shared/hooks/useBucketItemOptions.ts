@@ -31,7 +31,9 @@ export interface BucketItemOption {
   /** Planned in the month of the date (active, not closed for the month). */
   planned: boolean;
   /** Retired by the month of the date: tagged "Retired", still listed. */
-  retired: boolean;
+  retired: boolean;  /** With anyCategory: same category as the record, and the item's planned amount. */
+  sameCategory?: boolean;
+  amount?: number;
 }
 
 export function bucketItemKey(link: BucketItemLink | null | undefined): string {
@@ -50,8 +52,11 @@ export function useBucketItemOptions({
   categoryId,
   dateValue,
   current,
+  anyCategory = false,
 }: {
   categoryId: string; // a real category id, or a TRANSFER_CATEGORIES kind for a transfer
+  /** Every spending item, the same category first (Add to a basket, James, 27 December 2026). */
+  anyCategory?: boolean;
   dateValue: string; // yyyy-MM-dd
   current: BucketItemLink | null | undefined;
 }): BucketItemOption[] {
@@ -68,7 +73,7 @@ export function useBucketItemOptions({
     const bucketById = new Map(buckets.map((bucket) => [bucket.id, bucket]));
     const options: BucketItemOption[] = Object.values(itemsByBucket)
       .flat()
-      .filter((item) => item.categoryId === categoryId)
+      .filter((item) => (anyCategory ? bucketById.get(item.goalId)?.type !== 'Income' && bucketById.get(item.goalId)?.type !== 'Savings' : item.categoryId === categoryId))
       // Only archived baskets' items are gone (the query above).
       .filter((item) => bucketById.has(item.goalId))
       .map((item) => {
@@ -78,9 +83,9 @@ export function useBucketItemOptions({
         const bucket = bucketById.get(item.goalId);
         const planned = !bucket?.closedMonths?.[month] && Boolean(itemOccurrence(item, month, bucket));
         const group = bucket?.name ?? 'Basket';
-        return { key: item.id, link: { bucketId: item.goalId, itemId: item.id }, label: `${group}: ${item.name}`, group, itemName: item.name, planned, retired: isRetiredBy(item, month) };
+        return { key: item.id, link: { bucketId: item.goalId, itemId: item.id }, label: `${group}: ${item.name}`, group, itemName: item.name, planned, retired: isRetiredBy(item, month), sameCategory: item.categoryId === categoryId, amount: item.amount };
       })
-      .sort((a, b) => a.group.localeCompare(b.group) || a.itemName.localeCompare(b.itemName));
+      .sort((a, b) => Number(b.sameCategory) - Number(a.sameCategory) || a.group.localeCompare(b.group) || a.itemName.localeCompare(b.itemName));
     if (current && !options.some((option) => option.key === current.itemId)) {
       const item = itemsByBucket[current.bucketId]?.find((candidate) => candidate.id === current.itemId);
       const group = bucketById.get(current.bucketId)?.name ?? 'Basket';
@@ -88,7 +93,7 @@ export function useBucketItemOptions({
       options.push({ key: current.itemId, link: { bucketId: current.bucketId, itemId: current.itemId }, label: `${group}: ${itemName}`, group, itemName, planned: false, retired: false });
     }
     return options;
-  }, [itemsByBucket, buckets, categoryId, dateValue, current]);
+  }, [itemsByBucket, buckets, categoryId, dateValue, current, anyCategory]);
 }
 
 /**

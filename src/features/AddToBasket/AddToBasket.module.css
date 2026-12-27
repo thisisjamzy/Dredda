@@ -85,3 +85,10 @@
   font-size: var(--text-body-sm);
   color: var(--color-text-primary);
 }
+
+/* Link or new (James, 27 December 2026) */
+.section {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
