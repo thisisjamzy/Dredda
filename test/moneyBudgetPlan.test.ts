@@ -6,7 +6,7 @@ import { budgetView, quietDates, type BudgetInput } from '../src/entities/Money/
 import { budgetItemView, coverSources, leftTargets } from '../src/entities/Money/model/budgetItem';
 import { keptForLater, spread, takeFrom, withMoves, type BudgetMove } from '../src/entities/Money/model/budgetMoves';
 import { firstSplit, fitWays, incomePlan, oneTimeBasket, planMoves, planPlaces } from '../src/entities/Money/model/budgetPlan';
-import { movesView } from '../src/entities/Money/model/monthMoves';
+import { movesView, walletPlan } from '../src/entities/Money/model/monthMoves';
 import { SAMPLE_BASKETS, SAMPLE_BASKET_ITEMS } from '../src/entities/Money/api/sampleBaskets';
 import { SAMPLE_BUDGET_BASKETS, SAMPLE_BUDGET_TXS, SAMPLE_MOVES, SAMPLE_NOTES, SAMPLE_TRANSFERS, sampleMonthBudget, sampleMonthInput } from '../src/entities/Money/api/sampleBudget';
 import { SAMPLE_WALLETS } from '../src/entities/Money/api/sampleHome';
@@ -187,3 +187,39 @@ test('the budget sheet adds up, and becomes a PDF', async () => {
 test('the sample month is the same through either door', () => {
   assert.equal(sampleMonthBudget('2026-12').plannedOutflow, month('2026-12').budget.plannedOutflow);
 });
+
+test('money to move: each wallet needs, has, and what moves follow from it', () => {
+  const dec = month('2026-12');
+  const p = walletPlan(dec);
+  const mtn = p.wallets.find((w) => w.id === 'mtn')!;
+  assert.ok(mtn.short > 0.5);
+  assert.equal(r0(mtn.needs - mtn.has), r0(mtn.short));
+  const into = p.moves.filter((m) => m.toId === 'mtn');
+  assert.equal(into.reduce((t, m) => t + m.amount, 0), Math.ceil(mtn.short));
+
+  // Money moved into it already: the move drops by that much.
+  const topped = walletPlan({ ...dec, wallets: dec.wallets.map((w) => (w.id === 'mtn' ? { ...w, balance: w.balance + 10000 } : w)) });
+  assert.equal(topped.moves.filter((m) => m.toId === 'mtn').reduce((t, m) => t + m.amount, 0), Math.ceil(mtn.short) - 10000);
+
+  // A bill planned from it paid from another wallet: it no longer counts against it.
+  const bill = mtn.bills.find((b) => !b.move)!;
+  const paid = { ...dec, budget: { ...dec.budget, items: dec.budget.items.map((i) => (i.key === bill.key ? { ...i, actual: i.available } : i)) } };
+  const after = walletPlan(paid).wallets.find((w) => w.id === 'mtn')!;
+  assert.equal(r0(after.needs), r0(mtn.needs - bill.amount));
+
+  // One wallet without enough spare: the move is split, or left uncovered.
+  const poor = walletPlan({ ...dec, wallets: dec.wallets.map((w) => (w.id === 'mtn' ? w : { ...w, balance: 0 })) });
+  assert.equal(poor.moves.filter((m) => m.toId === 'mtn').length, 0);
+  assert.equal(r0(poor.uncovered) >= r0(mtn.short), true);
+});
+
+test('money to move a month ahead: what each wallet needs against the income planned into it', () => {
+  const p = walletPlan(month('2027-01'));
+  assert.equal(p.when, 'ahead');
+  for (const w of p.wallets) assert.equal(w.has, w.income);
+  const moved = p.moves.reduce((t, m) => t + m.amount, 0);
+  const short = p.wallets.reduce((t, w) => t + Math.ceil(w.short), 0);
+  assert.equal(r0(moved + p.uncovered), short);
+});
+
+const r0 = (x: number) => Math.round(x);

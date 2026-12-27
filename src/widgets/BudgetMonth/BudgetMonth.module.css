@@ -546,3 +546,16 @@
 .asterisk {
   color: var(--color-accent);
 }
+
+/* Budget's one figure for Money to move (James, 27 December 2026) */
+.moveCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  color: inherit;
+  text-decoration: none;
+}

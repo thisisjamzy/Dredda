@@ -112,7 +112,7 @@ export function notificationDrafts(f: NotificationInputs): NotificationDraft[] {
         `short:${s.toId}:${dayKey(s.by)}`,
         `${f.walletName(s.toId)} is short`,
         `Move ${f.money(s.amount)} before ${shortDate(s.by)} to cover ${s.bills} ${s.bills === 1 ? 'bill' : 'bills'}`,
-        { label: 'Record a move', route: `/new?${query({ type: 'transfer', from: s.fromId, to: s.toId, amount: Math.ceil(s.amount) })}` },
+        { label: 'See money to move', route: '/budget/moves' },
       ),
     );
   }

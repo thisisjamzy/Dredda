@@ -3,9 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
-import { monthChoices, monthWord, movesView, useBudget, type MovePair } from '@/src/entities/Money';
+import { amount, monthChoices, monthWord, movesView, useBudget, walletPlan, type MovePair } from '@/src/entities/Money';
 import { OtherWayDialog, RecordMoveDialog, useDone } from '@/src/features/BudgetPlan';
-import { BudgetCard, MonthPicker, MovePairs } from '@/src/widgets/BudgetMonth';
+import { BudgetCard, MonthPicker, MovePairs, WalletNeeds } from '@/src/widgets/BudgetMonth';
 import { PageHead, plainChoices } from './parts';
 import styles from './Pages.module.css';
 
@@ -17,6 +17,8 @@ export function MovesScreen() {
   const { now, month } = data;
   const current = monthKeyOf(now);
   const view = useMemo(() => movesView(data), [data]);
+  // Every wallet's needs: the one place money moves are planned (James, 27 December 2026).
+  const plan = useMemo(() => walletPlan(data), [data]);
   const { done, toast } = useDone();
   const [open, setOpen] = useState<{ pair: MovePair; as: 'record' | 'other' } | null>(null);
   // Budget's "Move" opens the form for its pair straight away.
@@ -28,7 +30,7 @@ export function MovesScreen() {
   };
   return (
     <div className={`container ${styles.page}`}>
-      <PageHead title="Money to move" sub={`Between your wallets in ${monthWord(month)}`} back={month === current ? '/budget' : `/budget?month=${month}`} backLabel="Back to Budget" />
+      <PageHead title="Money to move" sub={plan.when === 'ahead' ? `What to move when ${monthWord(month)} starts` : `Between your wallets in ${monthWord(month)}`} back={month === current ? '/budget' : `/budget?month=${month}`} backLabel="Back to Budget" />
       {data.loading ? (
         <div className={styles.loading} aria-label="Loading money to move" />
       ) : (
@@ -55,6 +57,12 @@ export function MovesScreen() {
             ) : (
               <p className={styles.muted}>Nothing to move in {monthWord(month)}. Every wallet covers its own payments.</p>
             )}
+            {plan.uncovered > 0.5 && (
+              <p className={styles.muted}>
+                {amount(plan.uncovered)} is still short, and no wallet has that much to spare{plan.when === 'ahead' ? ' from the income planned' : ''}. Plan less from these wallets, or plan more income into them.
+              </p>
+            )}
+            <WalletNeeds wallets={plan.wallets} ahead={plan.when === 'ahead'} monthLabel={monthWord(month)} />
           </div>
         </div>
       )}

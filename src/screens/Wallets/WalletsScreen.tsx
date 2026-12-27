@@ -8,7 +8,6 @@ import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQue
 import { amount, fcfa, takeDelete, undoDeleteWallet, useWallets, useWalletWriter, walletCount, walletFields, WALLET_DEFAULTS, WALLETS_LIST_ID, type DeleteDone } from '@/src/entities/Money';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
 import { CreateWalletDialog } from '@/src/features/CreateWallet';
-import { MoneyToMove } from '@/src/widgets/HomeSections';
 import { MoneySits } from '@/src/widgets/WalletsOverview';
 import { WalletGrid } from '@/src/widgets/WalletGrid';
 import { usePreview } from '@/src/shared/lib/usePreview';
@@ -24,7 +23,7 @@ export function WalletsScreen() {
   const params = useSearchParams();
   const preview = usePreview();
   const data = useWallets();
-  const { wallets, split, move, now, loading } = data;
+  const { wallets, split, now, loading } = data;
   const [creating, setCreating] = useState(params.get('new') === '1');
   const [fresh, setFresh] = useState<string | null>(null);
   // A wallet deleted on its own page arrives here with its Undo.
@@ -37,7 +36,6 @@ export function WalletsScreen() {
   const shown = useQueried(wallets, fields, list.query);
   const filtered = filterCount(list.query) > 0 || list.query.search.trim() !== '';
   const look: FieldLook = { icons: ICONS, now, money: amount };
-  const walletName = (id: string) => wallets.find((w) => w.id === id)?.name ?? 'A wallet';
   const undo = async (done: DeleteDone | null) => {
     if (!done) return;
     await writer.run((uid, ctx) => undoDeleteWallet(uid, done, ctx));
@@ -101,9 +99,6 @@ export function WalletsScreen() {
       <div className={styles.layout}>
         <div className={styles.side}>
           <MoneySits wallets={wallets} total={split.total} />
-          <div className={styles.move}>
-            <MoneyToMove move={move} walletName={walletName} />
-          </div>
         </div>
         <WalletGrid
           wallets={loading ? [] : shown}

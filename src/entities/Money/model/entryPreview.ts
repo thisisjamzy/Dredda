@@ -178,13 +178,7 @@ function changesOf(d: EntryDraft, look: EntryLookups): PreviewChange[] {
     changes.push({ key: `debt:${debt.id}`, field: 'debt', label: owed ? `${debt.name}, still owed to you` : `${debt.name}, left to pay`, note: '', before: debt.balance, after: Math.max(0, debt.balance - amount) });
   }
 
-  // Money to move to cover the bills, as Home works it out.
-  const moveOf = (l: EntryLookups) => moneyToMove(homeWallets(l.wallets), billsOf(l.items));
-  const moveBefore = moveOf(look);
-  const moveAfter = moveOf(after);
-  const short = moveAfter ?? moveBefore;
-  if (Math.abs((moveBefore?.amount ?? 0) - (moveAfter?.amount ?? 0)) >= 0.5)
-    changes.push({ key: 'move', field: 'wallet', label: 'Money to move', note: moveAfter ? `${nameOf(look.wallets, short!.toId)} needs ${fmt(moveAfter.billsDue)} for bills` : 'Every bill is covered', before: moveBefore?.amount ?? 0, after: moveAfter?.amount ?? 0 });
+  // Money to move is planned in one place now (James, 27 December 2026), not in each entry's preview.
 
   return changes;
 }

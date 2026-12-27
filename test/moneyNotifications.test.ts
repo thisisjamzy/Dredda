@@ -28,12 +28,12 @@ test('the design: due on Friday, short wallet, quiet days, cushion', () => {
   assert.deepEqual(words, [
     'Electricity is due on Friday / 12000 from MTN Mobile Money / Mark paid',
     'Sewing machine is overdue / 5000 was due on Sat 12 Dec / Mark paid',
-    'MTN Mobile Money is short / Move 26000 before Wed 30 Dec to cover 4 bills / Record a move',
+    'MTN Mobile Money is short / Move 26000 before Wed 30 Dec to cover 4 bills / See money to move',
     'You drop below your cushion in May / The lowest point is 75000 / See the forecast',
     'Nothing added for 4 days / Count your wallets so nothing goes missing / Reconcile',
   ]);
   assert.equal(d[1].secondaryActions[0].label, 'Open debt');
-  assert.equal(d[2].primaryAction?.route, '/new?type=transfer&from=everyday&to=mtn&amount=26000');
+  assert.equal(d[2].primaryAction?.route, '/budget/moves');
   assert.equal(d[0].primaryAction?.route, '/new?type=expense&basket=b&item=Electricity&wallet=mtn&amount=12000');
 });
 
