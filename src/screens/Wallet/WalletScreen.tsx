@@ -137,12 +137,12 @@ export function WalletScreen({ id }: { id: string }) {
 
   return (
     <div className={`container ${styles.page}`}>
-      <PressLink href="/wallets" className={styles.back} aria-label="Back to Wallets">
-        <ArrowLeft size={20} aria-hidden />
-      </PressLink>
-
       <div className={styles.layout}>
+        {/* Back, the name and the tools on one row (James, 27 December 2026). */}
         <header className={styles.header}>
+          <PressLink href="/wallets" className={styles.back} aria-label="Back to Wallets">
+            <ArrowLeft size={20} aria-hidden />
+          </PressLink>
           <div className={styles.titles}>
             <h1 className={styles.h1}>{wallet.name}</h1>
             <p className={styles.meta}>
