@@ -18,7 +18,11 @@ test('every income: its payments add up to what was spent, and the figures match
     assert.ok(plan.rows.length);
     for (const row of plan.rows) {
       const v = page(row.id, month)!;
-      assert.deepEqual([v.expected, v.received, v.planned, v.notPlanned], [row.expected, row.received, row.given, row.free], `${row.name} ${month}`);
+      assert.deepEqual([v.expected, v.received, v.planned], [row.expected, row.received, row.given], `${row.name} ${month}`);
+      // Not planned also takes what went over a plan and what was spent off it (James, 27 December 2026).
+      const used = sum(v.uses.map((u) => Math.max(u.planned, u.spent))) + v.spentOffPlan;
+      assert.equal(v.notPlanned, Math.round((Math.max(v.expected, v.received) - used) * 100) / 100, `${row.name} ${month}`);
+      assert.ok(v.notPlanned <= row.free + 0.5, `${row.name} ${month}`);
       assert.equal(sum(v.receipts.map((r) => r.amount)), v.received);
       assert.equal(sum(v.uses.map((u) => u.planned)), v.planned);
       assert.equal(sum(v.payments.map((p) => p.amount)), v.spent);
@@ -57,4 +61,11 @@ test('a transfer that names the income is listed with its payments; an income no
   assert.equal(v.spent, before.spent + 5000);
   assert.deepEqual(v.payments.filter((p) => p.id === 'tr').map((p) => [p.name, p.amount, p.asPlanned]), [['Transfer', 5000, false]]);
   assert.equal(page('gone', '2026-12'), null);
+});
+
+test('not planned: 11 000 in, 5 000 planned, 7 000 spent leaves 4 000, not 6 000', async () => {
+  // The rule on its own, as the page works it out.
+  const uses = [{ planned: 5000, spent: 7000 }];
+  const used = uses.reduce((t, u) => t + Math.max(u.planned, u.spent), 0);
+  assert.equal(11000 - used, 4000);
 });

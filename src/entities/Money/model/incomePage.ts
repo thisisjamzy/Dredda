@@ -84,6 +84,12 @@ export function incomePage(
     })
     .sort((a, b) => b.date.getTime() - a.date.getTime());
   const spent = r2(payments.reduce((s, p) => s + p.amount, 0));
+  // What is truly left to plan (James, 27 December 2026): each item takes
+  // what was planned or what was spent, whichever is more, and spending off
+  // the plan takes its share too. 11k in, 5k planned, 7k spent: 4k, not 6k.
+  const offPlan = r2(payments.filter((p) => !p.asPlanned).reduce((s, p) => s + p.amount, 0));
+  const used = r2(line.plannedUses.reduce((s, u) => s + Math.max(u.planned, u.spent), 0) + offPlan);
+  const notPlanned = r2(Math.max(line.expected, line.received) - used);
   return {
     name: row.name,
     bucketId: row.bucketId,
@@ -95,13 +101,13 @@ export function incomePage(
       .map((t) => ({ id: t.id, date: t.date, amount: t.amount, walletId: t.accountId }))
       .sort((a, b) => b.date.getTime() - a.date.getTime()),
     planned: row.assigned,
-    notPlanned: row.free,
+    notPlanned,
     uses: line.plannedUses
       .map((u) => ({ itemId: u.itemId, bucketId: items.get(u.itemId)?.bucketId ?? '', name: u.name, basket: items.get(u.itemId)?.bucketName ?? '', planned: u.planned, spent: u.spent, left: r2(u.planned - u.spent) }))
       .sort((a, b) => b.planned - a.planned || a.name.localeCompare(b.name)),
     payments,
     spent,
-    spentOffPlan: r2(payments.filter((p) => !p.asPlanned).reduce((s, p) => s + p.amount, 0)),
+    spentOffPlan: offPlan,
     left: line.left,
     changes: [...line.deviations].sort((a, b) => b.at.getTime() - a.at.getTime()).map((d) => d.text),
   };
