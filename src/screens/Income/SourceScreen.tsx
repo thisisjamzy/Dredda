@@ -36,6 +36,7 @@ import {
   Words,
   type BudgetCard as Card,
   type IncomeData,
+  removeBasketItem,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { BasketItemDialog } from '@/src/features/BasketItem';
@@ -70,7 +71,7 @@ export function SourceScreen({ lineId }: { lineId: string }) {
   return <Source key={lineId} lineId={lineId} data={data} />;
 }
 
-type Form = 'plan' | 'edit' | 'invest' | 'share' | 'stop' | null;
+type Form = 'plan' | 'edit' | 'invest' | 'share' | 'stop' | 'delete' | null;
 
 function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const router = useRouter();
@@ -209,10 +210,12 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
                 {!loan && !investment && regular && <MenuRow icon={CircleArrowOutUpRight} title="Turn into an investment" note="Add what you put in" onClick={() => openForm('invest')} />}
                 {loan && <MenuRow icon={HandCoins} title="Open the debt" note="What is left to pay back" href={`/debts/${encodeURIComponent(loan.id)}`} />}
                 {view && <MenuRow icon={Download} title="Export as PDF" note={`${word}, to send or print`} onClick={() => openForm('share')} />}
-                {!loan && !investment && regular && (
+                {!loan && !investment && saved && bucket && (
                   <>
                     <hr className={styles.rule} />
-                    <MenuRow icon={Trash2} title="Stop this income" note="What came in stays" onClick={() => openForm('stop')} />
+                    {regular && <MenuRow icon={Trash2} title="Stop this income" note="What came in stays" onClick={() => openForm('stop')} />}
+                    {/* Delete (James, 27 December 2026): for income set up by mistake. */}
+                    <MenuRow icon={Trash2} title="Delete this income" note="Only when nothing was recorded against it" onClick={() => openForm('delete')} />
                   </>
                 )}
               </AnchoredMenu>
@@ -379,6 +382,24 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
           const { ok, value } = await run((uid) => stopIncome(uid, stopKey, current));
           done(ok ? `${name} stops after ${monthWord(current)}` : 'That did not work. Try again.', value ?? undefined);
           close();
+        }}
+      />
+      <ConfirmDialog
+        open={form === 'delete'}
+        onClose={close}
+        title={`Delete ${name}?`}
+        icon={Trash2}
+        lead="It is taken out of every month. Money already recorded against it must be removed or moved first; to keep what came in, stop it instead."
+        cancelLabel="Keep it"
+        confirmLabel="Delete it"
+        busy={busy}
+        onConfirm={async () => {
+          if (!bucketId) return;
+          const { ok } = await run((uid) => removeBasketItem(uid, bucketId, lineId));
+          close();
+          if (!ok) return done('It could not be deleted. If money was recorded against it, stop it instead, or remove those entries first.');
+          done(`${name} deleted`);
+          router.push('/income');
         }}
       />
       {toast}

@@ -234,6 +234,8 @@ export interface CadenceBasket {
   cadence?: BasketCadence | null;
   cadenceRule?: string | null;
   startMonth?: string | null;
+  /** A repeating basket's last day ("Ends"): its items stop after it. A one-time basket's is its needed-by date. */
+  deadline?: { toDate(): Date } | Date | null;
 }
 
 export interface CadenceItem {
@@ -280,11 +282,16 @@ export function itemSchedule(item: CadenceItem, bucket?: CadenceBasket | null): 
     }
   }
   if (!anchor) return null;
+  // A repeating basket that ends (Edit basket, "Ends") stops its items then:
+  // the end date was saved but never read, so they repeated forever.
+  const raw = bucket?.cadence && bucket.cadence !== 'Once' ? (bucket.deadline ?? null) : null;
+  const basketEnd = raw ? (raw instanceof Date ? raw : raw.toDate()) : null;
+  const capped = (end: Date | null) => (!basketEnd ? end : !end || basketEnd < end ? basketEnd : end);
   if (own) {
-    return { frequency: own.frequency, interval: own.interval ?? 1, anchor, endDate: own.endDate?.toDate() ?? null, rule: own.rule ?? null };
+    return { frequency: own.frequency, interval: own.interval ?? 1, anchor, endDate: capped(own.endDate?.toDate() ?? null), rule: own.rule ?? null };
   }
   if (inherited) {
-    return { frequency: cadenceFrequency(inherited, bucket?.cadenceRule), interval: 1, anchor, rule: inherited === 'Custom' ? (bucket?.cadenceRule ?? null) : null };
+    return { frequency: cadenceFrequency(inherited, bucket?.cadenceRule), interval: 1, anchor, endDate: basketEnd, rule: inherited === 'Custom' ? (bucket?.cadenceRule ?? null) : null };
   }
   return { frequency: 'Once', interval: 1, anchor };
 }

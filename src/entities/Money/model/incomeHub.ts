@@ -57,6 +57,8 @@ export interface IncomeRow {
   state: 'in' | 'part' | 'none' | 'forecast';
   walletId: string | null;
   due: Date | null;
+  /** Archived or stopped: kept for what came in, shown under Stopped only. */
+  stopped?: boolean;
 }
 
 export interface IncomeHub {
@@ -134,7 +136,7 @@ export function incomeHub(input: HubInput): IncomeHub {
     if (!i || (r.expected <= 0.5 && r.received <= 0.5)) continue;
     const days = i.dueDates.length ? i.dueDates : (dates.get(r.lineId) ?? (r.due ? [r.due] : []));
     const wallet = i.toAccountId ?? r.accountId;
-    const base = { id: r.lineId, name: r.name, ...money(r.expected, r.received, r.assigned), free: r.free, forecast: false, counted: true, walletId: wallet, due: days[0] ?? null };
+    const base = { id: r.lineId, name: r.name, ...money(r.expected, r.received, r.assigned), free: r.free, forecast: false, counted: true, walletId: wallet, due: days[0] ?? null, stopped: Boolean(i.archived) };
     const source = invested.get(investmentIdOfKey(r.lineId) ?? '');
     if (isDebtKey(r.lineId)) rows.push({ ...base, kind: 'loan', status: 'Completed', note: `Loan, came in ${dayOf(days[0], month)}` });
     else if (source) rows.push({ ...base, kind: 'investment', status: statusOf({ expected: r.expected, received: r.received, dates: days, month, now }), note: investmentNote(source) });
@@ -181,7 +183,7 @@ export function incomeHub(input: HubInput): IncomeHub {
     rows.push({ id, kind: 'investment', name: s.name, status: statusOf({ expected, received, dates: days, month, now }), note: investmentNote(s), ...money(expected, received, 0), forecast: false, counted: false, walletId: s.plan?.walletId ?? null, due: days[0] ?? null });
   }
 
-  const of = (f: (r: IncomeRow) => boolean) => rows.filter(f).length;
+  const of = (f: (r: IncomeRow) => boolean) => rows.filter((r) => !r.stopped && f(r)).length;
   const total = r2(maybe.reduce((s, r) => s + r.expected, 0));
   return {
     rows,
@@ -227,26 +229,79 @@ export function hubNotes(hub: IncomeHub, month: string, expected: number): { key
 
 // ---- The list ----
 
-export type SourceTab = 'all' | SourceKind;
+/** Where each income stands (James, 27 December 2026): active first, and
+ *  stopped or archived income only under Stopped. The kind is a filter. */
+export type SourceTab = 'active' | 'toplan' | 'coming' | 'in' | 'forecast' | 'stopped';
 export const SOURCE_TABS: { value: SourceTab; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'once', label: 'One-time' },
-  { value: 'investment', label: 'Investments' },
-  { value: 'loan', label: 'Loans' },
+  { value: 'active', label: 'Active' },
+  { value: 'toplan', label: 'To plan' },
+  { value: 'coming', label: 'Still to come' },
+  { value: 'in', label: 'Came in' },
+  { value: 'forecast', label: 'Forecasts' },
+  { value: 'stopped', label: 'Stopped' },
 ];
 export const EMPTY_TAB: Record<SourceTab, string> = {
-  all: 'No money is expected this month. Add what comes in with the plus.',
-  monthly: 'No regular income this month.',
-  once: 'No one-time income this month.',
-  investment: 'No returns are expected this month.',
-  loan: 'No loans this month.',
+  active: 'No money is expected this month. Add what comes in with the plus.',
+  toplan: 'Everything that came in has a plan.',
+  coming: 'Nothing more is expected this month.',
+  in: 'Nothing has come in this month yet.',
+  forecast: 'No money that might come in this month.',
+  stopped: 'No stopped or archived income.',
 };
-export const inTab = (r: IncomeRow, tab: SourceTab) => tab === 'all' || r.kind === tab;
+export const inTab = (r: IncomeRow, tab: SourceTab): boolean => {
+  if (tab === 'stopped') return Boolean(r.stopped);
+  if (r.stopped) return false;
+  if (tab === 'forecast') return r.forecast;
+  if (r.forecast) return false;
+  if (tab === 'toplan') return r.received > 0.5 && r.free > 0.5;
+  if (tab === 'coming') return r.state !== 'in';
+  if (tab === 'in') return r.state === 'in' || r.state === 'part';
+  return true;
+};
+
+export const KIND_WORD: Record<SourceKind, string> = { monthly: 'Regular', once: 'One-time', investment: 'Investment', loan: 'Loan' };
+
+/** Income that stopped (its last month is before this one) or whose basket is archived, for Stopped. */
+export function stoppedIncome(
+  buckets: { id: string; name: string; type?: string; archived?: boolean }[],
+  items: Record<string, { id: string; name: string; amount: number; archived?: boolean; retiredAfter?: string | null; accountId: string | null; toAccountId?: string | null }[]>,
+  month: string,
+  shown: Set<string>,
+): IncomeRow[] {
+  const out: IncomeRow[] = [];
+  for (const b of buckets) {
+    if (b.type !== 'Income') continue;
+    for (const i of items[b.id] ?? []) {
+      if (shown.has(i.id)) continue;
+      const ended = i.retiredAfter && i.retiredAfter < month ? i.retiredAfter : null;
+      if (!b.archived && !i.archived && !ended) continue;
+      out.push({
+        id: i.id,
+        kind: 'monthly',
+        name: i.name,
+        status: ended ? `Stopped after ${monthWord(ended)}` : 'Archived',
+        note: b.name,
+        percent: null,
+        received: 0,
+        expected: 0,
+        planned: 0,
+        free: 0,
+        forecast: false,
+        counted: false,
+        state: 'none',
+        walletId: i.toAccountId ?? i.accountId,
+        due: null,
+        stopped: true,
+      });
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
 
 export function incomeFields(rows: IncomeRow[], walletName: (id: string | null) => string): FieldDef<IncomeRow>[] {
   const wallets = [...new Set(rows.flatMap((r) => (r.walletId ? [r.walletId] : [])))];
   return [
+    { id: 'kind', label: 'Kind', type: 'select', get: (r) => r.kind, options: (Object.keys(KIND_WORD) as SourceKind[]).map((k) => ({ value: k, label: KIND_WORD[k] })) },
     { id: 'state', label: 'Came in', type: 'select', get: (r) => r.state, options: [{ value: 'in', label: 'All in' }, { value: 'part', label: 'Part of it' }, { value: 'none', label: 'Not yet' }, { value: 'forecast', label: 'Forecast' }] },
     { id: 'plan', label: 'Plan', type: 'select', get: (r) => (r.free > 0.5 ? 'left' : 'all'), options: [{ value: 'left', label: 'Some left to plan' }, { value: 'all', label: 'All planned' }] },
     { id: 'wallet', label: 'Wallet', type: 'select', get: (r) => r.walletId, options: wallets.map((w) => ({ value: w, label: walletName(w) })) },

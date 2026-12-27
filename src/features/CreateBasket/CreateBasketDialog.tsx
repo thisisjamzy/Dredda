@@ -66,6 +66,8 @@ const dayWord = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 =
 
 /** New basket (design: Forms, section 7): what it is for, then the basket,
  *  then its items for things to pay for. A page of its own on phones. */
+const EACH_WORD: Record<string, string> = { day: 'day', week: 'week', month: 'month', quarter: '3 months', year: 'year' };
+
 export function CreateBasketDialog({ open, onClose, now, wallets, categories, savingsCategoryId, names, startKind, onCreated }: Props) {
   const [step, setStep] = useState(startKind ? 1 : 0);
   const [draft, setDraft] = useState<BasketDraft>(() => emptyBasket(startKind ?? 'expense', now));
@@ -204,6 +206,8 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
                 ) : (
                   <Select label="Starts" showLabel value={draft.startMonth} options={months} onChange={(startMonth) => set({ startMonth })} />
                 )}
+                {/* How long it repeats (James, 27 December 2026). */}
+                {draft.often !== 'once' && <Select label="Ends" showLabel value={draft.endMonth ?? ''} options={[{ value: '', label: 'No end date' }, ...months.filter((m) => m.value >= draft.startMonth)]} onChange={(v) => set({ endMonth: v || null })} />}
                 <Select label="Pay from" showLabel value={draft.walletId ?? ''} options={[{ value: '', label: 'Choose later' }, ...spendWallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />
               </div>
               <Optional title="Investment basket" note="Every expense you record in it is also money put into an investment, which you can fill in later" on={draft.invests} onChange={(invests) => set({ invests })} />
@@ -214,7 +218,7 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
           {step === 1 && draft.kind === 'income' && (
             <>
               <TextField label="Basket name" value={draft.name} onChange={(e) => set({ name: e.target.value })} error={tried ? problems.name : null} placeholder="Shop sales" autoComplete="off" />
-              <ChoiceChips label="How often?" value={draft.often === 'once' ? 'month' : draft.often} options={OFTEN_CHOICES.filter((o) => o.value !== 'once')} onChange={(often) => set({ often, expectedOn: often === 'week' ? 1 : 28 })} />
+              <ChoiceChips label="How often?" value={draft.often} options={OFTEN_CHOICES} onChange={(often) => set({ often, expectedOn: often === 'week' ? 1 : 28 })} />
               <ChoiceChips
                 label="How does it come in?"
                 value={draft.incomeMode}
@@ -224,18 +228,23 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
                 ]}
                 onChange={(incomeMode) => set({ incomeMode })}
               />
-              <TextField label={`About how much each ${draft.often === 'week' ? 'week' : draft.often === 'year' ? 'year' : 'month'}?`} inputMode="decimal" value={draft.each} onChange={(e) => set({ each: e.target.value })} suffix="FCFA" placeholder="0" error={tried ? problems.each : null} />
+              <TextField label={draft.often === 'once' ? 'About how much?' : `About how much each ${EACH_WORD[draft.often]}?`} inputMode="decimal" value={draft.each} onChange={(e) => set({ each: e.target.value })} suffix="FCFA" placeholder="0" error={tried ? problems.each : null} />
               <Select label="Goes into" showLabel value={draft.walletId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />
               {tried && problems.wallet && <p className={styles.problem}>{problems.wallet}</p>}
               <div className={styles.pair}>
-                {draft.often === 'week' ? (
+                {draft.often === 'once' ? (
+                  <DateField label="Expected on" value={draft.neededBy} onChange={(neededBy) => set({ neededBy })} />
+                ) : draft.often === 'day' ? (
+                  <Select label="Starts" showLabel value={draft.startMonth} options={months} onChange={(startMonth) => set({ startMonth })} />
+                ) : draft.often === 'week' ? (
                   <Select label="Expected on" showLabel value={String(draft.expectedOn)} options={WEEKDAYS.map((w, i) => ({ value: String(i), label: w }))} onChange={(v) => set({ expectedOn: Number(v) })} />
                 ) : (
                   <Select label="Expected on" showLabel value={String(draft.expectedOn)} options={Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `The ${dayWord(i + 1)}` }))} onChange={(v) => set({ expectedOn: Number(v) })} />
                 )}
                 <CategoryField value={draft.categoryId} onChange={(categoryId) => set({ categoryId })} categories={kindCategories('Income')} type="Income" />
               </div>
-              {draft.often !== 'week' && <IncomeWindowFields draft={draft} set={set} />}
+              {draft.often !== 'once' && <Select label="Ends" showLabel value={draft.endMonth ?? ''} options={[{ value: '', label: 'No end date' }, ...months.filter((m) => m.value >= draft.startMonth)]} onChange={(v) => set({ endMonth: v || null })} />}
+              {(draft.often === 'month' || draft.often === 'quarter' || draft.often === 'year') && <IncomeWindowFields draft={draft} set={set} />}
             </>
           )}
 
