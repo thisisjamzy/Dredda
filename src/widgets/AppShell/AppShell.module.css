@@ -208,6 +208,7 @@
   width: min(calc(100vw - 2 * var(--page-margin) - 2 * var(--space-2)), 360px);
   max-height: calc(100dvh - 2 * var(--bottom-bar-height) - var(--space-4));
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .menuGroupLabel {

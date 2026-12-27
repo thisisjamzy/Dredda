@@ -13,6 +13,7 @@ import { useNotificationsPanel } from './notifications';
 import { searchKeys, useOpenSearch } from './search';
 import { useNavOpen } from './useNavOpen';
 import styles from './SideNav.module.css';
+import { useScrollLock } from '@/src/shared/lib/useScrollLock';
 
 /** Tablet and web (640 and up): the navigation down the left side. The full
  *  drawer on wide screens, or a rail of icons; where there is no room the
@@ -44,6 +45,7 @@ export function SideNav() {
 /** The drawer over the page. Keeps the keyboard inside until it closes. */
 function Drawer({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  useScrollLock(true);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const items = () => [...(ref.current?.querySelectorAll<HTMLElement>('a[href], button') ?? [])];

@@ -23,7 +23,7 @@ export function PhoneMenu() {
       <PressButton className={styles.menuButton} aria-label={open ? 'Close the menu' : 'Open the menu'} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
       </PressButton>
-      <AnchoredMenu open={open} onClose={close} align="end" label="Menu">
+      <AnchoredMenu open={open} onClose={close} align="end" label="Menu" lock>
         <MenuBody close={close} />
       </AnchoredMenu>
     </div>
