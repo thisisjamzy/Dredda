@@ -1,0 +1,30 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { ItemMonth } from '../src/core/shared/budget/monthBudget';
+import { SAMPLE_DEBTS } from '../src/entities/Money/api/sampleDebts';
+import { debtMonth } from '../src/entities/Money/model/debtMonth';
+import { debtView, type DebtSource } from '../src/entities/Money/model/debts';
+
+const now = new Date(2026, 11, 15, 10, 0);
+const line = (itemId: string, planned: number, day: number, actual = 0) =>
+  ({ bucketId: 'debt-repayments', itemId, name: itemId, due: new Date(2027, 0, day), planned, actual, accountId: null, archived: false }) as unknown as ItemMonth;
+
+test('the Debt repayments month groups lines by debt and flags what looks wrong', () => {
+  const open = SAMPLE_DEBTS.find((d) => debtView(d, now).open)!;
+  const left = debtView(open, now).left;
+  const closed: DebtSource = { ...SAMPLE_DEBTS[1], id: 'gone', status: 'cancelled', settled: { amount: 1, date: now } };
+  const m = debtMonth(
+    [line(`debt_${open.id}_a`, 1000, 20), line(`debt_${open.id}_b`, 1000, 5), line('debt_gone_x', 5000, 12), line('debt_lost_y', 300, 30), { ...line('other', 99, 1), bucketId: 'food' }],
+    [open, closed],
+    now,
+  );
+  assert.equal(m.planned, 7300);
+  const mine = m.groups.find((g) => g.debtId === open.id)!;
+  assert.deepEqual(mine.lines.map((l) => l.itemId), [`debt_${open.id}_b`, `debt_${open.id}_a`]);
+  assert.ok(mine.flags.includes('twice'));
+  assert.equal(mine.flags.includes('more_than_left'), 2000 > left + 0.5);
+  const gone = m.groups.find((g) => g.debtId === 'gone')!;
+  assert.deepEqual(gone.flags, ['closed']);
+  assert.ok(m.doubtful >= 5000);
+  assert.equal(m.groups.find((g) => g.debtId === null)!.name, 'debt_lost_y');
+});
