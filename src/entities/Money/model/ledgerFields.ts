@@ -13,6 +13,7 @@ export interface LedgerLookups {
   baskets: { id: string; name: string }[];
   items: { id: string; name: string; bucketId: string }[];
   categories: { id: string; name: string }[];
+  investments?: { id: string; name: string }[];
 }
 
 const TYPE_OF = { income: 'income', expense: 'expense', savings: 'savings', transfer: 'transfer' } as const;
@@ -23,7 +24,7 @@ const byName = <X extends { name: string }>(list: X[]) => [...list].sort((a, b) 
 export const NO_BASKET = 'none';
 
 /** In the order the design's Add filter menu lists them. */
-export function ledgerFields({ wallets, baskets, items, categories }: LedgerLookups): FieldDef<LedgerRow>[] {
+export function ledgerFields({ wallets, baskets, items, categories, investments = [] }: LedgerLookups): FieldDef<LedgerRow>[] {
   return [
     { id: 'method', label: 'Wallet', type: 'select', get: (r) => r.walletIds[0] ?? null, options: wallets.map((w) => ({ value: w.id, label: w.name })) },
     // An expense with no basket answers "Not in a basket", as its row says; income and transfers never have one.
@@ -36,6 +37,8 @@ export function ledgerFields({ wallets, baskets, items, categories }: LedgerLook
     },
     { id: 'item', label: 'Basket item', type: 'select', get: (r) => r.itemId, options: byName(items).map((i) => ({ value: i.id, label: i.name })) },
     { id: 'category', label: 'Category', type: 'select', get: (r) => r.categoryId, options: byName(categories).map((c) => ({ value: c.id, label: c.name })) },
+    // Money put into an investment or back from it (issue 11).
+    { id: 'investment', label: 'Investment', type: 'select', get: (r) => r.investment?.id ?? null, options: byName(investments).map((i) => ({ value: i.id, label: i.name })) },
     {
       id: 'direction',
       label: 'Type',

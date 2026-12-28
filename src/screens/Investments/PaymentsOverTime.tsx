@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
 import { Amount, amount, dayKeyOf, daysOf, EVERY_WORDS, periodWords, shortDayKey, STATE_WORDS, type Bucket, type DayState, type InvestmentSource, type PaymentPeriod, type Side } from '@/src/entities/Money';
 import { recordStyles as styles } from '@/src/widgets/MoneyRecord';
 import { monthGrid, WEEKDAYS, WEEKDAY_NAMES } from '@/src/shared/lib/monthGrid';
-import { IconButton, PressButton, Segmented } from '@/src/shared/ui';
+import { IconButton, PressButton, PressLink, Segmented } from '@/src/shared/ui';
 import own from './PaymentsOverTime.module.css';
 
 type Props = {
@@ -41,6 +41,7 @@ export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditRe
   const [side, setSide] = useState<Side>(sides[0] ?? 'put');
   const [by, setBy] = useState<'month' | 'week'>('month');
   const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const [unpaidOpen, setUnpaidOpen] = useState(false);
   const p = daysOf(source, sides.includes(side) ? side : (sides[0] ?? 'put'), now);
   if (!p) return null;
   const s = p.schedule;
@@ -48,6 +49,8 @@ export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditRe
   const top = Math.max(1, ...buckets.map((b) => b.due));
   const periods = (source.periods ?? []).filter((x) => x.side === s.side);
   const states = new Map(p.days.map((d) => [d.key, d]));
+  // Past due days with no payment, missed or not, newest first.
+  const unpaid = p.days.filter((d) => d.state === 'missed' || d.state === 'open').reverse();
   const firstMonth = { y: s.first.getFullYear(), m: s.first.getMonth() };
   const move = (delta: number) =>
     setMonth(({ y, m }) => {
@@ -92,6 +95,10 @@ export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditRe
           <dd>
             <Amount value={p.paid.amount} />
           </dd>
+          {/* A thin bar of paid against due (issue 12). */}
+          <dd className={own.bar} aria-hidden>
+            <span style={{ width: `${Math.min(100, p.due.amount > 0 ? (p.paid.amount / p.due.amount) * 100 : 0)}%` }} />
+          </dd>
           <dd className={styles.caption}>
             Of <Amount value={p.due.amount} /> due, {count(p.paid.count)}
           </dd>
@@ -106,6 +113,14 @@ export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditRe
             {count(p.missed.count + p.open.count)}
             {p.missed.count + p.open.count > 0 && (p.missed.count === 0 ? ', none marked as missed' : p.open.count === 0 ? ', all marked as missed' : `, ${p.missed.count} marked as missed`)}
           </dd>
+          {/* Tap to list the days (issue 14). */}
+          {unpaid.length > 0 && (
+            <dd className={styles.caption}>
+              <PressButton className={styles.link} onClick={() => setUnpaidOpen((o) => !o)} aria-expanded={unpaidOpen}>
+                {unpaidOpen ? 'Hide the days' : 'See the days'}
+              </PressButton>
+            </dd>
+          )}
         </div>
         <div>
           <dt>Due today</dt>
@@ -115,6 +130,24 @@ export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditRe
           <dd className={styles.caption}>{p.today ? count(1) : 'Nothing today'}</dd>
         </div>
       </dl>
+
+      {unpaidOpen && unpaid.length > 0 && (
+        <ul className={own.unpaid} aria-label="Days not paid">
+          {unpaid.map((d) => (
+            <li key={d.key}>
+              <PressButton className={own.unpaidRow} onClick={() => onDay(d.key, s.side)} aria-label={`${shortDayKey(d.key)}, ${STATE_WORDS[d.state]}. Record it or mark it as missed`}>
+                <span>
+                  {shortDayKey(d.key)} {d.date.getFullYear()}
+                </span>
+                <span className={styles.muted}>{d.state === 'missed' ? 'Missed' : 'Not paid'}</span>
+                <span>
+                  <Amount value={d.amount} />
+                </span>
+              </PressButton>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className={own.chartHead}>
         <p className={styles.strong}>Paid against due</p>
@@ -195,6 +228,10 @@ export function PaymentsOverTime({ source, now, walletName, onSchedule, onEditRe
           </li>
         ))}
       </ul>
+
+      <PressLink className={styles.link} href={`/transactions?investment=${encodeURIComponent(source.id)}&month=${month.y}-${String(month.m + 1).padStart(2, '0')}`}>
+        See {new Date(month.y, month.m, 1).toLocaleString('en-GB', { month: 'long' })}&apos;s transactions
+      </PressLink>
 
       <div className={styles.between}>
         <p className={styles.strong}>Gaps and earlier payments</p>

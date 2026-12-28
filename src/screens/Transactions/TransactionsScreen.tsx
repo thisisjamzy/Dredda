@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, BarChart3, CalendarDays, Check, List, ListChecks, MessageSquare, Pencil, Plus, Printer, Share, ShoppingBasket, Tag, Trash2, WalletCards, ArrowDownUp, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarDays, Check, List, ListChecks, MessageSquare, Pencil, Plus, Printer, Share, ShoppingBasket, Tag, Trash2, WalletCards, ArrowDownUp, TrendingUp, type LucideIcon } from 'lucide-react';
 import { filterCount, newId, type ListQuery } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
@@ -24,6 +24,7 @@ const ICONS: Record<string, LucideIcon> = {
   bucket: ShoppingBasket,
   item: List,
   category: Tag,
+  investment: TrendingUp,
   direction: ArrowDownUp,
   budget: Check,
   date: CalendarDays,
@@ -43,6 +44,18 @@ function itemQuery(bucketId: string, itemId: string): ListQuery {
   };
 }
 
+/** One investment's entries, in a month when given (issue 11: "See July's transactions"). */
+function investmentQuery(id: string, month: string | null): ListQuery {
+  const rules: ListQuery['filters'] = [{ id: newId('r'), kind: 'rule', field: 'investment', op: 'any_of', value: [id] }];
+  if (month && /^\d{4}-\d{2}$/.test(month)) {
+    const [y, m] = month.split('-').map(Number);
+    const last = new Date(y, m, 0).getDate();
+    rules.push({ id: newId('r'), kind: 'rule', field: 'date', op: 'on_or_after', value: { date: `${month}-01` } });
+    rules.push({ id: newId('r'), kind: 'rule', field: 'date', op: 'on_or_before', value: { date: `${month}-${String(last).padStart(2, '0')}` } });
+  }
+  return { ...LEDGER_DEFAULTS, filters: rules };
+}
+
 /** Transactions (design page 161984): every entry, sorted and filtered
  *  like Notion, as in Dreda; choose several to share, print or delete;
  *  open one for its details. `openId` comes from /transactions/[id]. */
@@ -60,7 +73,9 @@ export function TransactionsScreen({ openId }: { openId?: string }) {
   const bucketId = params.get('bucket');
   const itemId = params.get('item');
   const open = openId ?? params.get('open');
-  const override = useMemo(() => (bucketId && itemId ? itemQuery(bucketId, itemId) : null), [bucketId, itemId]);
+  const investmentId = params.get('investment');
+  const monthAsked = params.get('month');
+  const override = useMemo(() => (bucketId && itemId ? itemQuery(bucketId, itemId) : investmentId ? investmentQuery(investmentId, monthAsked) : null), [bucketId, itemId, investmentId, monthAsked]);
 
   const names = useLedgerLookups();
   const fields = useMemo(() => ledgerFields(names.lookups), [names.lookups]);
