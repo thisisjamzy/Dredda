@@ -49,7 +49,7 @@ import { MenuRow, PageHead } from '@/src/widgets/PageHeader';
 import { useBelowLaptop } from '@/src/shared/lib/useBelowLaptop';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { spring } from '@/src/shared/motion/tokens';
-import { AnchoredMenu, ConfirmDialog, IconButton, PressButton } from '@/src/shared/ui';
+import { AnchoredMenu, ConfirmDialog, IconButton, PressButton, PressLink } from '@/src/shared/ui';
 import own from './Investments.module.css';
 import { PaymentsOverTime } from './PaymentsOverTime';
 import { DayPanel } from './DayPanel';
@@ -434,9 +434,14 @@ export function InvestmentScreen({ id }: { id: string }) {
             </section>
           )}
           <section aria-labelledby="investment-history">
-            <h2 id="investment-history" className={styles.h2}>
-              History
-            </h2>
+            <div className={styles.between}>
+              <h2 id="investment-history" className={styles.h2}>
+                History
+              </h2>
+              <PressLink className={styles.link} href={`/transactions?investment=${encodeURIComponent(source.id)}`}>
+                See all in Transactions
+              </PressLink>
+            </div>
             {rows.length > 0 && (
               <div className={own.historyHead} aria-hidden>
                 <span>Entry</span>

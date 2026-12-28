@@ -9,10 +9,10 @@
 import { useMemo } from 'react';
 import { limit, orderBy, query, Timestamp, where, type CollectionReference, type Query } from 'firebase/firestore';
 import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { bucketsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
+import { bucketsRef, investmentsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
 import { toDisplay, toDisplayAt } from '@/src/core/shared/firestore/currency';
-import { countsInFigures, type FirestoreBucket, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
+import { countsInFigures, type FirestoreBucket, type FirestoreInvestment, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
 import { recordedAt } from '@/src/core/shared/time/recordedAt';
@@ -47,6 +47,7 @@ export function useLedgerLookups() {
     useMemo(() => (uid ? query(bucketsRef(uid)) : null), [uid]),
   );
   const { itemsByBucket } = useBucketLineItemsByBucket(buckets);
+  const { data: investments } = useFirestoreCollection<FirestoreInvestment>(useMemo(() => (uid ? query(investmentsRef(uid)) : null), [uid]));
 
   return useMemo(() => {
     if (preview) {
@@ -66,6 +67,7 @@ export function useLedgerLookups() {
       baskets: buckets.filter((b) => !b.archived).map((b) => ({ id: b.id, name: b.name })),
       items: items.map((i) => ({ id: i.id, name: i.name, bucketId: i.goalId })),
       categories: categories.map((c) => ({ id: c.id, name: c.name })),
+      investments: investments.map((i) => ({ id: i.id, name: i.name })),
     };
     const names: LedgerNames = {
       wallet: (id) => account.get(id)?.name ?? 'A wallet',
@@ -83,7 +85,7 @@ export function useLedgerLookups() {
         blocked: Boolean(a.frozen || a.notSpendable) || a.type === 'Savings Account' || (a.lockedAmount ?? 0) > 0,
       }));
     return { loading: accountsLoading || categoriesLoading || ctxLoading || bucketsLoading, lookups, names, wallets };
-  }, [preview, accounts, categories, buckets, itemsByBucket, ctx, accountsLoading, categoriesLoading, ctxLoading, bucketsLoading]);
+  }, [preview, accounts, categories, buckets, itemsByBucket, investments, ctx, accountsLoading, categoriesLoading, ctxLoading, bucketsLoading]);
 }
 
 /** A transaction as the ledger reads it, or null when it never shows (left
