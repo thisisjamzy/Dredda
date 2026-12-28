@@ -15,6 +15,8 @@ export interface DebtMonthLine {
   planned: number;
   paid: number;
   walletId: string | null;
+  /** The debt's planned repayment behind the line, when it can be changed from here. */
+  scheduledId: string | null;
 }
 
 export type DebtFlag = 'closed' | 'more_than_left' | 'twice';
@@ -59,7 +61,8 @@ export function debtMonth(items: ItemMonth[], debts: DebtSource[], now: Date): D
       g = { debtId: debt?.id ?? null, name: debt?.name ?? i.name, lines: [], planned: 0, paid: 0, left: view ? view.left : null, flags: [] };
       byDebt.set(key, g);
     }
-    g.lines.push({ itemId: i.itemId, name: i.name, due: i.due, planned: i.planned, paid: i.actual, walletId: i.accountId });
+    const scheduled = debt?.scheduled.find((s) => `debt_${debt.id}_${s.id}` === i.itemId && !s.recorded) ?? null;
+    g.lines.push({ itemId: i.itemId, name: i.name, due: i.due, planned: i.planned, paid: i.actual, walletId: i.accountId, scheduledId: scheduled?.id ?? null });
     g.planned += i.planned;
     g.paid += i.actual;
   }

@@ -150,6 +150,36 @@ export async function moveDue(uid: string, id: string, due: { scheduledId: strin
   await updateDebtPlan(uid, id, { amount: r.nextOverride?.amount ?? r.amount, interval: r.interval, firstPayment: date, paidFrom: r.paidFrom ?? null, automation: r.automation ?? 'off' }, 'next', say);
 }
 
+/**
+ * Changes one planned repayment's amount or date (the Debt repayments page,
+ * issue 26). Its budget line follows; Undo puts it back as it was.
+ */
+export async function changeRepayment(uid: string, id: string, scheduledId: string, change: { amount?: number; date?: Date }): Promise<Undo> {
+  const s = (await readDebt(uid, id)).paymentPlan.scheduled?.find((x) => x.id === scheduledId);
+  if (!s) throw new Error('This repayment is no longer planned.');
+  if (s.repaymentId) throw new Error('This repayment was already paid.');
+  await saveScheduledRepayment(
+    uid,
+    id,
+    { id: s.id, date: change.date ?? s.date.toDate(), amountMode: change.amount === undefined ? s.amountMode : 'set', amount: change.amount ?? s.amount, paidFrom: s.paidFrom, automation: s.automation, note: s.note },
+    say,
+  );
+  return async (u) => {
+    await putBack(u, id, s);
+  };
+}
+
+/** Takes one planned repayment out (with its budget line). Undo puts it back. */
+export async function dropRepayment(uid: string, id: string, scheduledId: string): Promise<Undo> {
+  const s = (await readDebt(uid, id)).paymentPlan.scheduled?.find((x) => x.id === scheduledId);
+  if (!s) throw new Error('This repayment is no longer planned.');
+  if (s.repaymentId) throw new Error('This repayment was already paid.');
+  await deleteScheduledRepayment(uid, id, s.id);
+  return async (u) => {
+    await putBack(u, id, s);
+  };
+}
+
 /** Dated repayments not paid yet go (with their budget lines), and can be put back. */
 async function clearDated(uid: string, id: string): Promise<Undo> {
   const open = ((await readDebt(uid, id)).paymentPlan.scheduled ?? []).filter((s) => !s.repaymentId);
