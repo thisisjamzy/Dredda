@@ -4,7 +4,7 @@ import { itemSchedule, type CadenceBasket, type CadenceItem } from '@/src/core/s
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Archive, ArrowDownLeft, CircleArrowOutUpRight, Download, HandCoins, Link2, MoreHorizontal, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
+import { Archive, ArrowDownLeft, Combine, CircleArrowOutUpRight, Download, HandCoins, Link2, MoreHorizontal, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
 import { isDebtKey } from '@/src/core/shared/budget/funding';
 import { addMonths, monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
@@ -42,7 +42,7 @@ import {
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { BasketItemDialog } from '@/src/features/BasketItem';
-import { InvestDialog, PlanIncomeDialog, type Forecast } from '@/src/features/IncomePlan';
+import { InvestDialog, JoinInvestmentDialog, PlanIncomeDialog, type Forecast } from '@/src/features/IncomePlan';
 import { LinkLine, LinkPaymentsDialog, useLinkPayments } from '@/src/features/LinkPayments';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { BudgetCard, MonthPicker } from '@/src/widgets/BudgetMonth';
@@ -74,7 +74,7 @@ export function SourceScreen({ lineId }: { lineId: string }) {
   return <Source key={lineId} lineId={lineId} data={data} />;
 }
 
-type Form = 'plan' | 'edit' | 'editLine' | 'invest' | 'share' | 'stop' | 'delete' | 'archive' | null;
+type Form = 'plan' | 'edit' | 'editLine' | 'invest' | 'join' | 'share' | 'stop' | 'delete' | 'archive' | null;
 
 function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const router = useRouter();
@@ -218,6 +218,9 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
                 {!saved && !loan && !investment && ownLine && <MenuRow icon={Pencil} title="Edit income" note="Amount, how often, day and wallet" onClick={() => openForm('editLine')} />}
                 {saved && bucket && <MenuRow icon={ShoppingBasket} title="Open its basket" note={bucket.name} href={`/baskets/${encodeURIComponent(bucket.id)}?basket=1`} />}
                 {!loan && !investment && regular && <MenuRow icon={CircleArrowOutUpRight} title="Turn into an investment" note="Add what you put in" onClick={() => openForm('invest')} />}
+                {!loan && !investment && ((saved && bucket) || ownLine) && data.investments.some((i) => !i.closed) && (
+                  <MenuRow icon={Combine} title="Join into an investment" note="When it is the returns of one you have" onClick={() => openForm('join')} />
+                )}
                 {loan && <MenuRow icon={HandCoins} title="Open the debt" note="What is left to pay back" href={`/debts/${encodeURIComponent(loan.id)}`} />}
                 {view && <MenuRow icon={Download} title="Export as PDF" note={`${word}, to send or print`} onClick={() => openForm('share')} />}
                 {!loan && !investment && ((saved && bucket) || ownLine) && (
@@ -360,6 +363,18 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
         />
       )}
       {form === 'editLine' && <EditIncomeLineDialog id={lineId} wallets={wallets} onClose={close} onDone={done} />}
+      {form === 'join' && (
+        <JoinInvestmentDialog
+          onClose={close}
+          now={now}
+          income={{ id: lineId, bucketId, name }}
+          receipts={receipts}
+          investments={data.investments}
+          plan={plannedUses(budget, lineId).map((u) => u.item)}
+          onDone={done}
+          onJoined={(id) => router.replace(`/investments/${encodeURIComponent(id)}`)}
+        />
+      )}
       {form === 'invest' && (
         <InvestDialog
           onClose={close}

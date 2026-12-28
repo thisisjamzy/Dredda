@@ -5,7 +5,7 @@
 
 import { doc, getDoc, getDocs, query, serverTimestamp, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
-import { createTransactionWithAggregation, deleteBucketLineItemPermanently, deleteTransactionWithAggregation } from '@/src/core/shared/firestore/aggregation';
+import { assignTransactionToItem, createTransactionWithAggregation, deleteBucketLineItemPermanently, deleteTransactionWithAggregation } from '@/src/core/shared/firestore/aggregation';
 import { editMonthLine, restoreItem, retireItem } from '@/src/core/shared/firestore/bucketBudget';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { linkItems } from '@/src/core/shared/firestore/funding';
@@ -20,6 +20,7 @@ import { investmentLineKey } from '@/src/core/shared/budget/otherIncome';
 import { loanName } from '../model/debts';
 import { changeFor, fitRepayments, forLine, storedShares, type PlanChange, type PlanItem } from '../model/incomePlanning';
 import { addInvestment, recordPastReturns, removeInvestment, type InvestmentDraft, type PastReturn } from './investmentWrites';
+import { deleteItem } from './itemVisibility';
 
 type Undo = (uid: string) => Promise<void>;
 export type PlanScope = 'month' | 'future';
@@ -299,4 +300,40 @@ export async function archiveForecast(uid: string, f: { debtId: string | null; i
   await linkItems(uid, monthKeyOf(f.date), asPicks(items.map((i) => changeFor(i, f.id, 0))), 'month');
   if (f.debtId) await deletePlannedDebt(uid, f.debtId, [], ctx);
   else await updateDoc(incomeLineRef(uid, f.id), { archived: true, updatedAt: serverTimestamp() });
+}
+
+/**
+ * Joins an income into an investment that already exists (James, 28
+ * December 2026: Blvrd, an income, and Blvrd 1, the investment made for the
+ * same money, were counted twice). Every payment that came in from the
+ * income becomes a return of the investment (on the due day `answers` gives,
+ * or an extra one), what the income was paying for is paid by the
+ * investment from `from` on, and the income is deleted (hidden, when
+ * something stays linked to it). Payments already linked to an investment
+ * are left alone. Cannot be undone.
+ */
+export async function joinIncomeIntoInvestment(
+  uid: string,
+  income: { id: string; bucketId: string | null },
+  investmentId: string,
+  input: { answers: Map<string, string>; from: string; plan: PlanItem[] },
+  ctx: CurrencyContext,
+): Promise<{ moved: number }> {
+  const [byItem, byLine] = await Promise.all([
+    getDocs(query(transactionsRef(uid), where('bucketItem.itemId', '==', income.id))),
+    getDocs(query(transactionsRef(uid), where('incomeLineId', '==', income.id))),
+  ]);
+  const seen = new Map([...byItem.docs, ...byLine.docs].map((d) => [d.id, d]));
+  const past = [...seen.values()].filter((d) => d.data().type === 'Income' && !d.data().linkedInvestmentId);
+  for (const d of past) {
+    const t = d.data();
+    // Out of the income first (so its basket item no longer counts it), then a return of the investment.
+    if (t.bucketItem) await assignTransactionToItem(uid, { ...t, id: d.id }, null, ctx);
+    await updateDoc(transactionRef(uid, d.id), { incomeLineId: null, linkedInvestmentId: investmentId, investmentPart: 'return', investmentDue: input.answers.get(d.id) ?? null, updatedAt: serverTimestamp() });
+  }
+  const key = investmentLineKey(investmentId);
+  const moved = input.plan.map((item) => ({ item, entries: storedShares(item.funding.map((f) => (f.lineId === income.id ? { ...f, lineId: key } : f)), item.planned) }));
+  if (moved.length) await linkItems(uid, input.from, asPicks(moved), 'future');
+  await deleteItem(uid, income.bucketId, income.id);
+  return { moved: past.length };
 }
