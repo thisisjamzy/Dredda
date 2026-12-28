@@ -411,81 +411,6 @@
 /* ---- The baskets ---- */
 
 /* Phones: cards that scroll sideways. */
-.tiles {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: min(15rem, 80%);
-  gap: var(--space-3);
-  margin-inline: calc(-1 * var(--page-margin));
-  padding-inline: var(--page-margin);
-  overflow-x: auto;
-  scroll-padding-inline: var(--page-margin);
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.tiles > li {
-  scroll-snap-align: start;
-}
-
-.tileCard {
-  display: grid;
-  gap: var(--space-1);
-  height: 100%;
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-canvas);
-  color: var(--color-text-primary);
-  text-decoration: none;
-}
-
-.tileRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.tileName {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: var(--weight-semibold);
-}
-
-.tileFigure {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-tonal);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-regular);
-}
-
-.tileTrack {
-  display: block;
-  height: var(--space-1);
-  margin-top: var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--color-border-subtle);
-  overflow: hidden;
-}
-
-.tileFill {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-full);
-  transform-origin: left;
-}
-
-.tileOver {
-  background: var(--color-accent);
-}
 
 /* ---- What a month taught you ---- */
 
@@ -503,21 +428,6 @@
   .axis,
   .svg {
     height: 15rem;
-  }
-
-  .tiles {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-8) var(--space-8);
-    margin-inline: 0;
-    padding-inline: 0;
-    overflow: visible;
-    scroll-padding-inline: 0;
-  }
-
-  .tileCard {
-    padding: 0;
-    background: transparent;
   }
 }
 
