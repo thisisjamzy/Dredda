@@ -99,7 +99,7 @@ export function incomeLineItem(line: IncomeLineView, month: string, receipts: Li
  * is added; a line whose old item survives only because its basket is
  * archived (kept for what was recorded) takes the line's plan again.
  */
-export function withIncomeLines(budget: MonthBudget, lines: IncomeLineView[], receipts: LineReceipt[]): MonthBudget {
+export function withIncomeLines(budget: MonthBudget, lines: IncomeLineView[], receipts: LineReceipt[], savedItemIds?: ReadonlySet<string>): MonthBudget {
   // Money that might come in is a forecast: it is not in the budget until it arrives.
   const live = lines.filter((l) => !l.archived && !l.forecast);
   if (!live.length) return budget;
@@ -122,6 +122,16 @@ export function withIncomeLines(budget: MonthBudget, lines: IncomeLineView[], re
       continue;
     }
     if (!old) {
+      // A line whose basket item is still saved (in a live basket) is read
+      // from that item, whose own schedule decides the months: an old copy
+      // of a one-time item must never plan it every month (James, 28
+      // December 2026: a one-time income shown as monthly).
+      if (savedItemIds?.has(l.id)) {
+        if (!own.length) continue;
+        added.push({ ...fresh, planned: 0, available: 0, unitAmount: 0, remaining: r2(-fresh.actual) });
+        moved += fresh.actual;
+        continue;
+      }
       if (fresh.planned <= 0 && !own.length) continue;
       added.push(fresh);
       plannedDelta += fresh.planned;

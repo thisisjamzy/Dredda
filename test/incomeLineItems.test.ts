@@ -46,3 +46,18 @@ test('archived lines and lines with nothing this month are left out', () => {
   const b = withIncomeLines(budget(), [line('gone', { archived: true }), line('bonus', { cadence: 'Once', expectedOn: new Date(2027, 2, 1) })], []);
   assert.equal(b.items.length, 0);
 });
+
+test('an old income line never plans a saved basket item in months the item is not in', () => {
+  // AIMS Travel DSA: a one-time item in October, with a monthly line of the same id left from Dreda.
+  const saved = new Set(['dsa']);
+  const b = withIncomeLines(budget(), [line('dsa', { amount: 173_197 })], [], saved);
+  assert.equal(b.items.length, 0);
+  assert.equal(b.plannedIncome, budget().plannedIncome);
+  // Money recorded on the line that month still counts, with nothing planned.
+  const r = withIncomeLines(budget(), [line('dsa', { amount: 173_197 })], [{ lineId: 'dsa', transactionId: 't9', amount: 1_000 }], saved);
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].planned, 0);
+  assert.equal(r.items[0].actual, 1_000);
+  // Without a saved item the line plans itself as before.
+  assert.equal(withIncomeLines(budget(), [line('dsa', { amount: 173_197 })], []).items.length, 1);
+});

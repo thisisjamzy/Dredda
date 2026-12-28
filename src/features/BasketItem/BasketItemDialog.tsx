@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { itemInputOf, itemProblems, ItemFields, keptOfItem, moveItemDates, recurrenceOf, deleteItem, saveBasketItem, setItemUntil, toDate, useWalletWriter, type BasketFlow, type BasketItemSource, type ItemDraft } from '@/src/entities/Money';
-import { basketCadenceOf, type CadenceBasket } from '@/src/core/shared/budget/cadence';
+import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
 import type { BasketCadence } from '@/src/core/shared/firestore/types';
 
 const OFTEN_WORD: Partial<Record<BasketCadence, string>> = { Daily: 'Every day', Weekly: 'Every week', Monthly: 'Every month', Quarterly: 'Every 3 months', Yearly: 'Every year', Custom: 'Its own schedule' };
@@ -37,7 +37,9 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
   const { run, busy, error, clearError } = useWalletWriter();
   const editing = Boolean(start.id);
   // A one-time basket's items do not repeat; otherwise each item can follow it or have its own.
-  const cadence = basket.cadence ? basketCadenceOf(basket.cadence) : basket.fixed ? 'Monthly' : 'Once';
+  // The cadence items really follow: only one stored on the basket (itemSchedule), so the form
+  // never says "Like the basket (every month)" for a basket whose items each come once.
+  const cadence = basket.cadence?.cadence ?? 'Once';
   const basketOften = cadence === 'Once' ? null : (OFTEN_WORD[cadence] ?? null);
   const kind = basket.flow === 'income' ? 'income' : basket.flow === 'savings' ? 'savings' : 'expense';
 
