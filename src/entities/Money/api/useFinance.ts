@@ -109,6 +109,7 @@ export function useFinance(from: Date): FinanceData {
     ];
 
     const built = new Map<string, MonthBudget>();
+    const savedItemIds = new Set(buckets.data.filter((b) => !b.archived).flatMap((b) => (itemsByBucket[b.id] ?? []).map((i) => i.id)));
     const budgetOf = (month: string): MonthBudget => {
       const hit = built.get(month);
       if (hit) return hit;
@@ -137,6 +138,7 @@ export function useFinance(from: Date): FinanceData {
         here
           .filter((t) => t.type === 'Income' && t.incomeLineId && t.incomeSubtype !== 'debt_financing' && !t.bucketItem)
           .map((t) => ({ lineId: t.incomeLineId!, transactionId: t.id, amount: inWallet(t.amount, t.accountId) })),
+        savedItemIds,
       );
       const budget = withOtherIncome(
         own,

@@ -226,6 +226,8 @@ export function monthBudgetFrom(src: MonthBudgetSources) {
   const datedTransfers = src.transfers;
   const categoryDocs = src.categories;
   const incomeLineDocs = src.incomeLines;
+  // Items saved in a live basket: their own schedule decides their months, never an old income line of the same id.
+  const savedItemIds = new Set(buckets.filter((b) => !b.archived).flatMap((b) => (itemsByBucket[b.id] ?? []).map((i) => i.id)));
   const accountCurrency = new Map(accounts.map((account) => [account.id, account.currency]));
   const categories = new Map(
     categoryDocs.map((category) => [category.id, { name: category.name, transactionType: category.transactionType }])
@@ -268,7 +270,7 @@ export function monthBudgetFrom(src: MonthBudgetSources) {
     .map((t) => ({ lineId: t.incomeLineId!, transactionId: t.id, amount: display(t.amount, accountCurrency.get(t.accountId) ?? ctx.base) }));
   const inWallet = (n: number, walletId: string) => display(n, accountCurrency.get(walletId) ?? ctx.base);
   return withOtherIncome(
-    withIncomeLines(built, lines, receipts),
+    withIncomeLines(built, lines, receipts, savedItemIds),
     datedTransactions.map((t) => ({ ...t, date: t.date.toDate(), amount: inWallet(t.amount, t.accountId) })),
     monthReturns(month, src.investments ?? [], src.invested ?? [], inWallet, ctx)
   );

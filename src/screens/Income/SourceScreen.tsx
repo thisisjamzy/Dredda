@@ -1,6 +1,6 @@
 'use client';
 
-import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
+import { itemSchedule, type CadenceBasket, type CadenceItem } from '@/src/core/shared/budget/cadence';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -113,7 +113,10 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
     );
 
   const days = own?.dueDates.length ? own.dueDates : (data.dates.get(lineId) ?? (own?.due ? [own.due] : []));
-  const frequency = investment?.plan ? RETURN_EVERY[investment.plan.every] : (own?.frequency ?? 'Monthly');
+  // How often it comes in, from the item's own schedule (the same one the edit form shows), not only
+  // from this month's line: a one-time income has no line in other months (James, 28 December 2026).
+  const schedule = saved ? itemSchedule(saved as unknown as CadenceItem, (bucket as unknown as CadenceBasket) ?? null) : null;
+  const frequency = investment?.plan ? RETURN_EVERY[investment.plan.every] : (own?.frequency ?? (saved ? (schedule?.rule ? 'Monthly' : (schedule?.frequency ?? 'Once')) : 'Monthly'));
   const regular = !loan && frequency !== 'Once';
   const on = frequency === 'Daily' || frequency === 'Weekdays' ? null : investment?.plan ? onDays(investment.plan) : days[0] && (frequency === 'Weekly' || frequency === 'Monthly') ? onDays({ every: frequency === 'Weekly' ? 'week' : 'month', first: days[0] }) : null;
   const when = on ? on.charAt(0).toLowerCase() + on.slice(1) : null;
