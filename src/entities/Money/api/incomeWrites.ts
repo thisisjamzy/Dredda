@@ -3,15 +3,15 @@
 // investment. Links, amounts and loans go through Dreda's own writes
 // (src/core/shared/firestore). Each write gives back what Undo needs.
 
-import { doc, getDocs, query, serverTimestamp, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, getDocs, query, serverTimestamp, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
-import { createTransactionWithAggregation, deleteTransactionWithAggregation } from '@/src/core/shared/firestore/aggregation';
+import { createTransactionWithAggregation, deleteBucketLineItemPermanently, deleteTransactionWithAggregation } from '@/src/core/shared/firestore/aggregation';
 import { editMonthLine, restoreItem, retireItem } from '@/src/core/shared/firestore/bucketBudget';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { linkItems } from '@/src/core/shared/firestore/funding';
 import { createIncomeLine, setIncomeLinePlan } from '@/src/core/shared/firestore/incomeLines';
 import { changePlannedDebtDate, createPlannedDebt, deletePlannedDebt, markPlannedDebtNotHappened, recordPlannedDebtIncome, resolveFunded } from '@/src/core/shared/firestore/plannedDebt';
-import { debtRef, incomeLineRef, transactionRef, transactionsRef } from '@/src/core/shared/firestore/refs';
+import { bucketLineItemRef, debtRef, incomeLineRef, transactionRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import type { PlannedDebtConfidence } from '@/src/core/shared/firestore/types';
 import { guardWrite } from '@/src/core/shared/firestore/writeGuard';
 import { addMonths, monthKeyOf } from '@/src/core/shared/budget/monthBudget';
@@ -230,6 +230,23 @@ export async function turnIntoInvestment(
       await removeInvestment(u, id);
     },
   };
+}
+
+/**
+ * Deletes an income set up by mistake (issue 25). Only when nothing was
+ * recorded against it; then its basket item goes for good, and the income
+ * line of the same id, which used to take its place, is archived (income
+ * lines are never deleted), so it leaves every month.
+ */
+export async function deleteIncome(uid: string, income: { id: string; bucketId: string | null }): Promise<void> {
+  const [byLine, byItem, moves] = await Promise.all([
+    getDocs(query(transactionsRef(uid), where('incomeLineId', '==', income.id))),
+    getDocs(query(transactionsRef(uid), where('bucketItem.itemId', '==', income.id))),
+    getDocs(query(transfersRef(uid), where('bucketItem.itemId', '==', income.id))),
+  ]);
+  if (!byLine.empty || !byItem.empty || !moves.empty) throw new Error('Money was recorded against this income. Stop it instead.');
+  if (income.bucketId && (await getDoc(bucketLineItemRef(uid, income.bucketId, income.id))).exists()) await deleteBucketLineItemPermanently(uid, income.bucketId, income.id);
+  if ((await getDoc(incomeLineRef(uid, income.id))).exists()) await updateDoc(incomeLineRef(uid, income.id), { archived: true, updatedAt: serverTimestamp() });
 }
 
 /** Removes a forecast added by mistake. What it would have paid for waits for another income. */

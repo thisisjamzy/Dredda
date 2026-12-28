@@ -36,7 +36,7 @@ import {
   Words,
   type BudgetCard as Card,
   type IncomeData,
-  removeBasketItem,
+  deleteIncome,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { BasketItemDialog } from '@/src/features/BasketItem';
@@ -210,7 +210,7 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
                 {!loan && !investment && regular && <MenuRow icon={CircleArrowOutUpRight} title="Turn into an investment" note="Add what you put in" onClick={() => openForm('invest')} />}
                 {loan && <MenuRow icon={HandCoins} title="Open the debt" note="What is left to pay back" href={`/debts/${encodeURIComponent(loan.id)}`} />}
                 {view && <MenuRow icon={Download} title="Export as PDF" note={`${word}, to send or print`} onClick={() => openForm('share')} />}
-                {!loan && !investment && saved && bucket && (
+                {!loan && !investment && ((saved && bucket) || data.lineIds.includes(lineId)) && (
                   <>
                     <hr className={styles.rule} />
                     {regular && <MenuRow icon={Trash2} title="Stop this income" note="What came in stays" onClick={() => openForm('stop')} />}
@@ -394,8 +394,7 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
         confirmLabel="Delete it"
         busy={busy}
         onConfirm={async () => {
-          if (!bucketId) return;
-          const { ok } = await run((uid) => removeBasketItem(uid, bucketId, lineId));
+          const { ok } = await run((uid) => deleteIncome(uid, { id: lineId, bucketId }));
           close();
           if (!ok) return done('It could not be deleted. If money was recorded against it, stop it instead, or remove those entries first.');
           done(`${name} deleted`);
