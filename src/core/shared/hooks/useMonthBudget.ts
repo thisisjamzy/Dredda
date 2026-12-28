@@ -98,9 +98,11 @@ export function useMonthBudget(monthOrNull: string | null) {
 
   // Income lines (money planning 3.1): the month budget's Income items for
   // lines with no live basket item (shared/budget/incomeLineItems.ts).
-  const { data: incomeLineDocs, loading: incomeLinesLoading } = useFirestoreCollection<FirestoreIncomeLine>(
+  const { data: incomeLineDocsAll, loading: incomeLinesLoading } = useFirestoreCollection<FirestoreIncomeLine>(
     useMemo(() => (uid ? query(incomeLinesRef(uid)) : null), [uid])
   );
+  // A deleted line is never shown or counted (James, 28 December 2026).
+  const incomeLineDocs = useMemo(() => incomeLineDocsAll.filter((l) => l.visibility !== 'deleted'), [incomeLineDocsAll]);
 
   // Investments and the money in and out of them: their returns join the
   // month's income once something is planned from them (otherIncome.ts).

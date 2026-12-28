@@ -1342,6 +1342,7 @@ export async function duplicateBucket(uid: string, goalId: string): Promise<stri
   });
   const items = await getDocs(bucketLineItemsRef(uid, goalId));
   for (const item of items.docs) {
+    if (item.data().visibility === 'deleted') continue;
     const data = item.data() as unknown as Record<string, unknown>;
     const { ref: _r, id: _i, payments: _p, expenseId: _e, transferId: _t, completed: _c, completedAt: _ca, closedMonths: _cm, investmentId: _in, createdAt: _cr, updatedAt: _u, ...rest } = data;
     await setDocWithRef(uid, 'basketItem', bucketLineItemRef(uid, id, crypto.randomUUID()), {
@@ -1447,7 +1448,8 @@ export async function deleteBucket(uid: string, goalId: string): Promise<void> {
 // stale against the now-corrected line item.
 export async function recalcBucketTotals(uid: string, goalId: string) {
   const snap = await getDocs(bucketLineItemsRef(uid, goalId));
-  const lineItems = snap.docs.map((d) => d.data());
+  // A deleted item (kept only for what was recorded) counts nowhere.
+  const lineItems = snap.docs.map((d) => d.data()).filter((li) => li.visibility !== 'deleted');
   // An item in its own currency (a 24 USD subscription in an XAF basket)
   // counts in the basket's currency at today's rate.
   const foreign = lineItems.some((li) => li.currency);

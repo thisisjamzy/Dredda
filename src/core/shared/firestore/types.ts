@@ -786,6 +786,8 @@ export interface FirestoreBucket {
  * bucket, a real transfer (linked back via `transferId`), either way the
  * transaction/transfer itself never needs to know about the bucket.
  */
+export type ItemVisibility = 'visible' | 'archived' | 'deleted';
+
 export interface FirestoreBucketLineItem {
   // The record's short ID ("PJ-7K2QXM"), src/shared/refs. Absent until
   // the record is created with one or backfilled.
@@ -1028,6 +1030,12 @@ export interface FirestoreBucketLineItem {
   scheduledRepaymentId?: string | null;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+  /**
+   * Visible, archived or deleted (James, 28 December 2026). Deleted: kept
+   * only because money was recorded against it, and never shown or counted
+   * anywhere, not even among archived items. Absent reads as visible.
+   */
+  visibility?: ItemVisibility;
 }
 
 export type JustificationReason = 'unexpected cost' | 'price increase' | 'emergency' | 'underestimated' | 'other';
@@ -1875,6 +1883,8 @@ export interface FirestoreIncomeLine {
   forecast?: { state: 'planned' | 'not_happened'; confidence: PlannedDebtConfidence } | null;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+  /** As on basket items: a deleted line is never shown or counted. */
+  visibility?: ItemVisibility;
 }
 
 export interface GoalSource {

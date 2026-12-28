@@ -129,7 +129,7 @@ export function useFinance(from: Date): FinanceData {
           baseCurrency: ctx.base,
           toDisplay: display,
         }),
-        lines.data.map((d) => {
+        lines.data.filter((d) => d.visibility !== 'deleted').map((d) => {
           const v = incomeLineView(d.id, d);
           const cur = d.currency ?? currencyOf.get(d.walletId) ?? ctx.display;
           return { ...v, amount: display(v.amount, cur), trickleAmount: v.trickleAmount == null ? null : display(v.trickleAmount, cur), changesFrom: plansIn(v.changesFrom, (n) => display(n, cur)), monthOverrides: plansIn(v.monthOverrides, (n) => display(n, cur)) };
