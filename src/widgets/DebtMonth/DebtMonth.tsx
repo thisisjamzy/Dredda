@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { addMonths } from '@/src/core/shared/budget/monthBudget';
-import { amount, debtMonth, FLAG_WORD, monthWord, useBudget, useDebts, useDone, type DebtMonthLine } from '@/src/entities/Money';
+import { amount, debtMonth, debtsAhead, FLAG_WORD, monthWord, useBudget, useDebts, useDone, type DebtMonthLine } from '@/src/entities/Money';
 import { RepaymentDialog } from './RepaymentDialog';
 import { PressLink } from '@/src/shared/ui';
 import { PageHead } from '@/src/widgets/PageHeader';
@@ -16,18 +16,19 @@ const day = (d: Date | null) => (d ? d.toLocaleDateString('en-GB', { weekday: 's
  * debts budgeted in a month, each with its repayments, what was paid, and
  * what looks wrong, with the debt to open to change its plan.
  */
-export function DebtMonth({ month: asked }: { month: string | null }) {
+export function DebtMonth({ month: asked, from }: { month: string | null; from?: string | null }) {
   const data = useBudget(asked);
   const debts = useDebts();
   const { month, now } = data;
   const view = useMemo(() => debtMonth(data.budget.items, debts.debts, now), [data.budget.items, debts.debts, now]);
+  const ahead = useMemo(() => debtsAhead(debts.debts, now), [debts.debts, now]);
   const [open, setOpen] = useState<{ debt: { id: string; name: string }; line: DebtMonthLine & { scheduledId: string } } | null>(null);
   const { done, toast } = useDone();
-  const href = (m: string) => `/baskets/debt-repayments?month=${m}`;
+  const href = (m: string) => `/baskets/debt-repayments?month=${m}${from ? `&from=${from}` : ''}`;
   if (data.loading || debts.loading) return <div className={`container ${styles.page}`} aria-label="Loading the debt repayments" />;
   return (
     <div className={`container ${styles.page}`}>
-      <PageHead title="Debt repayments" sub="What each debt takes this month. Tap a repayment to change it." back={`/budget?month=${month}`} backLabel="Back to Budget" />
+      <PageHead title="Debt repayments" sub="What each debt takes this month. Tap a repayment to change it." back={from === 'baskets' ? '/baskets' : `/budget?month=${month}`} backLabel={from === 'baskets' ? 'Back to Baskets' : 'Back to Budget'} />
       <div className={styles.months}>
         <PressLink href={href(addMonths(month, -1))} className={styles.step} aria-label="Month before">
           <ChevronLeft size={20} aria-hidden />
@@ -97,6 +98,44 @@ export function DebtMonth({ month: asked }: { month: string | null }) {
           ))}
         </ul>
       )}
+      {/* The plan ahead (James, 28 December 2026): every debt, its next repayments and when it is cleared. */}
+      <section className={styles.ahead} aria-labelledby="debt-plan">
+        <h2 id="debt-plan" className={styles.h2}>
+          The plan ahead
+        </h2>
+        {ahead.length === 0 ? (
+          <p className={styles.muted}>You owe nothing.</p>
+        ) : (
+          <ul className={styles.groups}>
+            {ahead.map((d) => (
+              <li key={d.id} className={styles.group}>
+                <div className={styles.row}>
+                  <PressLink href={`/debts/${encodeURIComponent(d.id)}`} className={styles.name}>
+                    {d.name}
+                  </PressLink>
+                  <span>{amount(d.left)} left</span>
+                </div>
+                {d.next.length === 0 ? (
+                  <p className={styles.flag}>No repayment is planned. Open the debt to plan one.</p>
+                ) : (
+                  <ul className={styles.lines}>
+                    {d.next.map((x) => (
+                      <li key={x.date.toISOString()} className={styles.row}>
+                        <span className={styles.muted}>{day(x.date)}</span>
+                        <span className={styles.muted}>{amount(x.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <span className={styles.muted}>
+                  {d.more > 0 ? `${d.more} more after these. ` : ''}
+                  {d.clearsOn ? `Cleared on ${d.clearsOn.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : d.next.length ? 'The plan does not clear it yet.' : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       {open && <RepaymentDialog debt={open.debt} line={open.line} onClose={() => setOpen(null)} onDone={done} />}
       {toast}
     </div>

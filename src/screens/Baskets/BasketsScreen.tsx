@@ -47,6 +47,7 @@ import {
   SixMonths,
   SummaryCard,
 } from "@/src/widgets/BasketsOverview";
+import { DebtPlanCard } from "@/src/widgets/DebtMonth";
 import {
   Button,
   IconButton,
@@ -226,6 +227,8 @@ export function BasketsScreen() {
             <SixMonths chart={overview.chart} />
           </div>
           <AheadNote ahead={overview.ahead} />
+          {/* The Debt repayments basket, kept by Dredda from your debts (James, 28 December 2026). */}
+          <DebtPlanCard />
         </div>
         <BasketTable
           rows={loading ? [] : shown}

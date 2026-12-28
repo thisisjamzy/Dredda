@@ -28,3 +28,12 @@ test('the Debt repayments month groups lines by debt and flags what looks wrong'
   assert.ok(m.doubtful >= 5000);
   assert.equal(m.groups.find((g) => g.debtId === null)!.name, 'debt_lost_y');
 });
+
+test('the plan ahead lists open debts you owe, soonest repayment first', async () => {
+  const { debtsAhead } = await import('../src/entities/Money/model/debtMonth');
+  const list = debtsAhead(SAMPLE_DEBTS, now);
+  for (const d of list) assert.ok(d.left > 0.5);
+  const firsts = list.filter((d) => d.next.length).map((d) => d.next[0].date.getTime());
+  assert.deepEqual(firsts, [...firsts].sort((a, b) => a - b));
+  assert.ok(list.every((d) => d.next.length <= 4));
+});
