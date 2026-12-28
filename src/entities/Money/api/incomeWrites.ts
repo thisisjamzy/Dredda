@@ -9,7 +9,7 @@ import { createTransactionWithAggregation, deleteBucketLineItemPermanently, dele
 import { editMonthLine, restoreItem, retireItem } from '@/src/core/shared/firestore/bucketBudget';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { linkItems } from '@/src/core/shared/firestore/funding';
-import { createIncomeLine, setIncomeLinePlan } from '@/src/core/shared/firestore/incomeLines';
+import { createIncomeLine, getIncomeLine, saveIncomeLine, setIncomeLinePlan } from '@/src/core/shared/firestore/incomeLines';
 import { changePlannedDebtDate, createPlannedDebt, deletePlannedDebt, markPlannedDebtNotHappened, recordPlannedDebtIncome, resolveFunded } from '@/src/core/shared/firestore/plannedDebt';
 import { bucketLineItemRef, debtRef, incomeLineRef, transactionRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import type { PlannedDebtConfidence } from '@/src/core/shared/firestore/types';
@@ -230,6 +230,51 @@ export async function turnIntoInvestment(
       await removeInvestment(u, id);
     },
   };
+}
+
+/** What Edit income changes on an income kept outside baskets (issue 25). */
+export interface IncomeLineEdit {
+  name: string;
+  amount: number;
+  /** One time (on `expectedOn`) or every month (on its day). */
+  often: 'once' | 'month';
+  expectedOn: Date | null;
+  walletId: string;
+}
+
+/** Edits an income kept outside baskets. Months with their own amount keep it. */
+export async function editIncomeLine(uid: string, id: string, edit: IncomeLineEdit): Promise<void> {
+  const line = await getIncomeLine(uid, id);
+  if (!line) throw new Error('This income was not found.');
+  await saveIncomeLine(
+    uid,
+    id,
+    {
+      name: edit.name,
+      kind: line.kind,
+      mode: line.mode,
+      amount: line.mode === 'trickle' ? line.amount : edit.amount,
+      trickleEvery: line.trickleEvery,
+      trickleAmount: line.mode === 'trickle' ? edit.amount : line.trickleAmount,
+      cadence: edit.often === 'once' ? 'Once' : 'Monthly',
+      expectedOn: edit.expectedOn,
+      walletId: edit.walletId,
+      currency: line.currency,
+      linkedExpenseId: line.linkedExpenseId,
+    },
+    line.legacyBucketId,
+  );
+}
+
+/**
+ * Archives an income that money was recorded against (issue 25): it stops
+ * after the last month money came in (never later than this month), so it
+ * leaves the months ahead and moves to Stopped, and what came in stays.
+ */
+export async function archiveIncome(uid: string, income: { id: string; bucketId: string | null; amount: number }, lastIn: Date | null, now: Date): Promise<Undo> {
+  const current = monthKeyOf(now);
+  const last = lastIn ? monthKeyOf(lastIn) : addMonths(current, -1);
+  return stopIncome(uid, income, last > current ? current : last);
 }
 
 /**
