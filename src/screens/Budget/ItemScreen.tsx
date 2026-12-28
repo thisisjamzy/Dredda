@@ -4,7 +4,7 @@ import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeftRight, Check, Clock, Lock, LockOpen, MessageSquare, MoreHorizontal, Pencil, Undo2 } from 'lucide-react';
+import { ArrowLeftRight, Check, Combine, Clock, Lock, LockOpen, MessageSquare, MoreHorizontal, Pencil, Undo2 } from 'lucide-react';
 import { addMonths, monthKeyOf, type ItemMonth } from '@/src/core/shared/budget/monthBudget';
 import { basketCadenceOf } from '@/src/core/shared/budget/cadence';
 import {
@@ -29,7 +29,7 @@ import {
   suggestLinks,
 } from '@/src/entities/Money';
 import { BasketItemDialog } from '@/src/features/BasketItem';
-import { ChangeMonthDialog, CloseBasketDialog, CoverDialog, MoveLeftDialog, useDone, WhyDialog } from '@/src/features/BudgetPlan';
+import { ChangeMonthDialog, CloseBasketDialog, CoverDialog, JoinItemsDialog, MoveLeftDialog, useDone, WhyDialog } from '@/src/features/BudgetPlan';
 import { LinkHint, LinkPaymentsDialog, useLinkPayments } from '@/src/features/LinkPayments';
 import { dayMonthYear } from '@/src/shared/lib/dates';
 import { AnchoredMenu, Button, ButtonLink, IconButton, PressButton } from '@/src/shared/ui';
@@ -43,7 +43,7 @@ const FLOW: Record<ItemMonth['type'], BasketFlow> = { Expense: 'expense', Income
 const DONE_WORD: Record<ItemMonth['type'], string> = { Expense: 'Spent', Income: 'Received', Savings: 'Saved', Transfer: 'Moved' };
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
-type Form = 'cover' | 'why' | 'left' | 'change' | 'close' | 'edit' | null;
+type Form = 'cover' | 'why' | 'left' | 'change' | 'close' | 'edit' | 'join' | null;
 
 /** One basket item in one month (design page Budget, section 5). */
 export function ItemScreen({ basketId, itemId }: { basketId: string; itemId: string }) {
@@ -84,6 +84,7 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
   const type = item?.type ?? ((basket.type ?? 'Expense') as ItemMonth['type']);
   const flow = FLOW[type];
   const skipped = !item && (source.excludedMonths ?? []).includes(month);
+  const others = useMemo(() => (data.items[basket.id] ?? []).filter((i) => i.id !== source.id).map((i) => ({ id: i.id, name: i.name })), [data.items, basket.id, source.id]);
 
   // This month's entries; before anything is recorded, the ones from the months before it.
   const { rows, earlier, usual } = useMemo(() => {
@@ -171,6 +172,7 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
               {group && !group.closed && month <= current && <MenuRow icon={Lock} title={`Close ${basket.name} for ${word}`} note="With how it went" onClick={() => closeMenu('close')} />}
               {group?.closed && <MenuRow icon={LockOpen} title={`Open ${basket.name} again`} note={`It was closed for ${word}`} onClick={undo(`${basket.name} is open again`, (uid) => reopenBasketMonth(uid, basket.id, month))} />}
               <MenuRow icon={Pencil} title="Edit item" note={regular ? 'Every month' : 'Name, amount, date and wallet'} onClick={() => closeMenu('edit')} />
+              {others.length > 0 && <MenuRow icon={Combine} title="Join with another item" note="When two items are the same payment" onClick={() => closeMenu('join')} />}
             </AnchoredMenu>
           </div>
         }
@@ -336,6 +338,7 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
           onDone={done}
         />
       )}
+      {form === 'join' && <JoinItemsDialog onClose={() => setForm(null)} basket={{ id: basket.id, name: basket.name }} keep={{ id: source.id, name: source.name }} others={others} onDone={done} />}
       {form === 'cover' && ref && <CoverDialog onClose={() => setForm(null)} item={ref} sources={coverSources(budget, totals.leftToPlan, basket.id)} onDone={done} />}
       {form === 'why' && ref && <WhyDialog onClose={() => setForm(null)} item={ref} saved={view?.note ?? null} onDone={done} />}
       {form === 'left' && ref && item && <MoveLeftDialog onClose={() => setForm(null)} item={ref} targets={leftTargets(item, budget, data.baskets, walletName)} onDone={done} />}
