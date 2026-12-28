@@ -90,7 +90,17 @@ export function useEntryOptions(day: string) {
         investments: investmentChoices(invest.investments, invest.now),
         ...incomesOf(cur.budget, [...cur.transactionsById.values()], (n, walletId) => toDisplay(ctx, n, accounts.find((a) => a.id === walletId)?.currency ?? ctx.base)),
         incomeWindows: Object.fromEntries(cur.buckets.filter((b) => b.incomeWindow).map((b) => [b.id, b.incomeWindow!])),
-        debts: owed.map((d) => ({ id: d.id, name: d.name, lender: d.lender ?? '', balance: toDisplay(ctx, d.currentBalance, d.currency), side: d.direction ?? ('owe' as const) })),
+        debts: owed.map((d) => ({
+          id: d.id,
+          name: d.name,
+          lender: d.lender ?? '',
+          balance: toDisplay(ctx, d.currentBalance, d.currency),
+          side: d.direction ?? ('owe' as const),
+          planned: (d.paymentPlan.scheduled ?? [])
+            .filter((x) => !x.repaymentId)
+            .map((x) => ({ id: x.id, date: x.date.toDate(), amount: x.amountMode === 'everything' ? null : toDisplay(ctx, x.amount ?? 0, d.currency) }))
+            .sort((a, b) => a.date.getTime() - b.date.getTime()),
+        })),
       },
       debtFor: (id) => {
         const d = debts.find((x) => x.id === id);

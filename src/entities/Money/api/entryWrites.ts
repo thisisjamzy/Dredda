@@ -126,7 +126,10 @@ export async function saveEntry(uid: string, d: EntryDraft, look: EntryLookups, 
   }
 
   if (!debt) throw new Error('Choose the debt.');
-  await payDebt(uid, debt.id, { amount, date: when.date, note: description, walletId: d.fromId, scheduledId: null, planned: false }, ctx);
+  // The planned repayment it pays (Record a repayment, issue 10): the one chosen, the soonest when none was, or none.
+  const planned = look.debts.find((x) => x.id === debt.id)?.planned ?? [];
+  const scheduledId = d.repaymentFor === '' ? null : (d.repaymentFor ?? planned[0]?.id ?? null);
+  await payDebt(uid, debt.id, { amount, date: when.date, note: description, walletId: d.fromId, scheduledId, planned: Boolean(scheduledId) }, ctx);
 }
 
 const asDate = (v: unknown): Date | null => (v && typeof (v as { toDate?: unknown }).toDate === 'function' ? (v as { toDate(): Date }).toDate() : v instanceof Date ? v : null);

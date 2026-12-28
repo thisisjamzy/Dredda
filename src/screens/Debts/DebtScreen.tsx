@@ -26,7 +26,7 @@ import {
   useDone,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
-import { CloseDebtDialog, DebtDialog, DeleteDebtDialog, MoveDueDialog, PaymentPlanDialog, PlanRepaymentDialog, RepayDialog } from '@/src/features/Debts';
+import { CloseDebtDialog, DebtDialog, DeleteDebtDialog, MoveDueDialog, PaymentPlanDialog, PlanRepaymentDialog } from '@/src/features/Debts';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { DebtCard } from '@/src/widgets/DebtsOverview';
 import { LoanSpending } from './LoanSpending';
@@ -78,8 +78,11 @@ export function DebtScreen({ id }: { id: string }) {
     );
 
   const owed = v.side === 'owed';
+  // Record a repayment opens New entry (issue 10): the same fields, links and preview as any entry.
+  const repayHref = `/new?type=debt&debt=${encodeURIComponent(v.id)}${v.next ? `&amount=${Math.round(v.next.amount)}` : ''}${v.next?.walletId ?? source.planWalletId ?? source.walletId ? `&from=${encodeURIComponent((v.next?.walletId ?? source.planWalletId ?? source.walletId)!)}` : ''}`;
   const open = (f: Form) => {
     setMenu(false);
+    if (f === 'repay') return router.push(repayHref);
     setForm(f);
   };
   const close = () => setForm(null);
@@ -353,7 +356,6 @@ export function DebtScreen({ id }: { id: string }) {
       </div>
 
       {form === 'edit' && <DebtDialog onClose={close} now={now} wallets={wallets} debt={source} onDone={done} onDelete={() => setForm('delete')} />}
-      {form === 'repay' && <RepayDialog onClose={close} now={now} debt={v} wallets={wallets} onDone={done} />}
       {form === 'plan-one' && <PlanRepaymentDialog onClose={close} now={now} debt={v} wallets={wallets} onDone={done} />}
       {form === 'plan' && <PaymentPlanDialog onClose={close} now={now} debt={v} wallets={wallets} onDone={done} />}
       {moving && <MoveDueDialog onClose={() => setMoving(null)} now={now} debt={v} due={moving} onDone={done} />}

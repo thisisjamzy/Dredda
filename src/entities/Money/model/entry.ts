@@ -106,6 +106,8 @@ export interface EntryDebt {
   lender: string;
   balance: number;
   side: DebtSide;
+  /** Its repayments planned and not paid yet, soonest first (null amount: everything left). */
+  planned?: { id: string; date: Date; amount: number | null }[];
 }
 
 /** An open investment an income can be a return from. */
@@ -162,6 +164,8 @@ export interface EntryDraft {
   charge: string;
   goalId: string | null;
   debtId: string | null;
+  /** Debt repayments: the planned repayment it pays ('' for none planned, undefined for the soonest). */
+  repaymentFor?: string;
   /** Income that is a loan: saving also adds the debt. */
   borrowed: boolean;
   /** Income: a return from this investment, against the expected day (yyyy-MM-dd) or none. */

@@ -328,7 +328,7 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
         <>
           <ul role="menu" className={styles.choices}>
             {look.debts.map((x) => (
-              <Choice key={x.id} label={x.name} note={`${x.lender ? `${x.lender}, ` : ''}${fcfa(x.balance)} ${x.side === 'owed' ? 'still owed to you' : 'left'}`} chosen={d.debtId === x.id} onPick={() => pick({ ...d, debtId: x.id }, 'from')} />
+              <Choice key={x.id} label={x.name} note={`${x.lender ? `${x.lender}, ` : ''}${fcfa(x.balance)} ${x.side === 'owed' ? 'still owed to you' : 'left'}`} chosen={d.debtId === x.id} onPick={() => pick({ ...d, debtId: x.id, repaymentFor: undefined }, 'from')} />
             ))}
           </ul>
           {look.debts.length === 0 && <p className={styles.choiceNote}>You have no open debts.</p>}
@@ -336,6 +336,25 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
       ),
     });
     add({ id: 'kind', key: 'what-happened', label: 'What happened', value: owed ? 'They paid some back' : 'You paid some back', fixed: true });
+    // Which planned repayment it pays (issue 10), so it counts on its Debt repayments line.
+    const planned = debt?.planned ?? [];
+    if (planned.length) {
+      const chosen = d.repaymentFor === '' ? null : (planned.find((p) => p.id === d.repaymentFor) ?? planned[0]);
+      const word = (p: { date: Date; amount: number | null }) => `${p.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${p.amount === null ? 'everything left' : `${fcfa(p.amount)}`}`;
+      add({
+        id: 'planned',
+        label: 'Was it planned?',
+        value: chosen ? `The repayment of ${word(chosen)}` : 'Not one that was planned',
+        body: (
+          <ul role="menu" className={styles.choices}>
+            {planned.map((p) => (
+              <Choice key={p.id} label={`The repayment of ${word(p)}`} note="It counts on its Debt repayments line" chosen={chosen?.id === p.id} onPick={() => pick({ ...d, repaymentFor: p.id, ...(d.amount ? {} : p.amount !== null ? { amount: String(Math.round(p.amount)) } : {}) })} />
+            ))}
+            <Choice label="Not one that was planned" note="An extra repayment" chosen={!chosen} onPick={() => pick({ ...d, repaymentFor: '' })} />
+          </ul>
+        ),
+      });
+    }
     add({ id: 'from', label: owed ? 'Into wallet' : 'From wallet', value: walletName(d.fromId), body: walletList('fromId', usable, null) });
   }
 
