@@ -6,7 +6,7 @@ import { ArrowLeft, CalendarClock, CalendarDays, Check, ChevronLeft, List, Lock,
 import { addMonths, monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { filterCount } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, basketActionHref, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, everyItem, handOverBasketDelete, movable, skippedIn, incomeHref, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow, type SkippedItem } from '@/src/entities/Money';
+import { amount, basketActionHref, DEBT_BASKET_ID, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, everyItem, handOverBasketDelete, movable, skippedIn, incomeHref, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow, type SkippedItem } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
@@ -15,6 +15,7 @@ import { BringBackDialog, CloseBasketDialog, MoveDatesDialog, useDone, type Move
 import { EditBasketDialog } from '@/src/features/EditBasket';
 import { ShareDialog } from '@/src/features/ShareEntries';
 import { usePreview } from '@/src/shared/lib/usePreview';
+import { DebtMonth } from '@/src/widgets/DebtMonth';
 import { BasketCard, BasketItems, BasketStats, EveryItem, SkippedItems } from '@/src/widgets/BasketDetail';
 import { AnchoredMenu, IconButton, PressButton, PressLink, Toast } from '@/src/shared/ui';
 import styles from './Basket.module.css';
@@ -37,6 +38,8 @@ export function BasketScreen({ id }: { id: string }) {
   useEffect(() => {
     if (!data.loading && only) router.replace(incomeHref(only, month));
   }, [data.loading, only, month, router]);
+  // The managed Debt repayments basket has its own page (issue 26).
+  if (id === DEBT_BASKET_ID) return <DebtMonth month={month} />;
   if (data.loading || only) return <div className={`container ${styles.page}`} aria-label="Loading the basket" />;
   if (!plan)
     return (

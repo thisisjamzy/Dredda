@@ -46,6 +46,7 @@ export * from './api/budgetWrites';
 export { AmountBox } from './ui/AmountBox';
 export type { BudgetCard as BudgetCardView } from './model/budget';
 export * from './model/debts';
+export * from './model/debtMonth';
 export { useDebts, useDebtWallets, type DebtsData } from './api/useDebts';
 export * from './api/debtWrites';
 export { Actions, Sums, type Done } from './ui/FormParts';

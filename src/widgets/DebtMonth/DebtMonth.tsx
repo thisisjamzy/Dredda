@@ -1,0 +1,85 @@
+'use client';
+
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useMemo } from 'react';
+import { addMonths } from '@/src/core/shared/budget/monthBudget';
+import { amount, debtMonth, FLAG_WORD, monthWord, useBudget, useDebts } from '@/src/entities/Money';
+import { PressLink } from '@/src/shared/ui';
+import { PageHead } from '@/src/widgets/PageHeader';
+import styles from './DebtMonth.module.css';
+
+const day = (d: Date | null) => (d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date');
+
+/**
+ * The Debt repayments basket (issue 26, James, 27 December 2026): the
+ * debts budgeted in a month, each with its repayments, what was paid, and
+ * what looks wrong, with the debt to open to change its plan.
+ */
+export function DebtMonth({ month: asked }: { month: string | null }) {
+  const data = useBudget(asked);
+  const debts = useDebts();
+  const { month, now } = data;
+  const view = useMemo(() => debtMonth(data.budget.items, debts.debts, now), [data.budget.items, debts.debts, now]);
+  const href = (m: string) => `/baskets/debt-repayments?month=${m}`;
+  if (data.loading || debts.loading) return <div className={`container ${styles.page}`} aria-label="Loading the debt repayments" />;
+  return (
+    <div className={`container ${styles.page}`}>
+      <PageHead title="Debt repayments" sub="What each debt takes this month. Change a repayment on its debt." back={`/budget?month=${month}`} backLabel="Back to Budget" />
+      <div className={styles.months}>
+        <PressLink href={href(addMonths(month, -1))} className={styles.step} aria-label="Month before">
+          <ChevronLeft size={20} aria-hidden />
+        </PressLink>
+        <span className={styles.monthName}>{monthWord(month)}</span>
+        <PressLink href={href(addMonths(month, 1))} className={styles.step} aria-label="Month after">
+          <ChevronRight size={20} aria-hidden />
+        </PressLink>
+      </div>
+      <section className={styles.total} aria-label="The month's total">
+        <span className={styles.muted}>Planned in {monthWord(month)}</span>
+        <span className={styles.figure}>{amount(view.planned)}</span>
+        <span className={styles.muted}>
+          {amount(view.paid)} paid, {amount(Math.max(0, view.planned - view.paid))} still to pay
+        </span>
+        {view.doubtful > 0.5 && <span className={styles.warn}>{amount(view.doubtful)} of it looks wrong: see the debts marked below.</span>}
+      </section>
+      {view.groups.length === 0 ? (
+        <p className={styles.muted}>No debt repayment is planned in {monthWord(month)}.</p>
+      ) : (
+        <ul className={styles.groups}>
+          {view.groups.map((g) => (
+            <li key={g.debtId ?? g.name} className={styles.group}>
+              <div className={styles.row}>
+                <span className={styles.name}>{g.name}</span>
+                <span>{amount(g.planned)}</span>
+              </div>
+              {g.left !== null && <span className={styles.muted}>{amount(g.left)} left to pay on it today</span>}
+              <ul className={styles.lines}>
+                {g.lines.map((l) => (
+                  <li key={l.itemId} className={styles.row}>
+                    <span className={styles.muted}>
+                      {day(l.due)}
+                      {data.walletName(l.walletId) ? `, from ${data.walletName(l.walletId)}` : ''}
+                    </span>
+                    <span className={styles.muted}>{l.paid >= l.planned - 0.5 && l.planned > 0 ? 'Paid' : l.paid > 0.5 ? `${amount(l.paid)} of ${amount(l.planned)}` : amount(l.planned)}</span>
+                  </li>
+                ))}
+              </ul>
+              {g.flags.map((f) => (
+                <p key={f} className={styles.flag}>
+                  {FLAG_WORD[f]}
+                </p>
+              ))}
+              {g.debtId ? (
+                <PressLink href={`/debts/${encodeURIComponent(g.debtId)}`} className={styles.open}>
+                  Open the debt to change its repayments
+                </PressLink>
+              ) : (
+                <p className={styles.flag}>Its debt was deleted, but this line is still planned.</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
