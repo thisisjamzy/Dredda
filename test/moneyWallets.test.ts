@@ -144,3 +144,14 @@ test('payments with no set day still count, with no date to show', () => {
   assert.equal(cover.by, null);
   assert.equal(cover.missing, 4000);
 });
+
+test('a wallet can have a colour of its own', async () => {
+  const { customColourOf, isLightColour, toneOf } = await import('../src/entities/Money/model/wallets');
+  assert.equal(customColourOf('#1a2b3c'), '#1A2B3C');
+  assert.equal(customColourOf('red'), null);
+  assert.equal(customColourOf('#12345'), null);
+  assert.equal(toneOf('Mobile Money', '#1A2B3C'), toneOf('Mobile Money'));
+  assert.equal(isLightColour('#FFFFFF'), true);
+  assert.equal(isLightColour('#E9041E'), false);
+  assert.equal(isLightColour('#000000'), false);
+});

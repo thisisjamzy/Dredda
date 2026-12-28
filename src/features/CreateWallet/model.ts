@@ -13,6 +13,8 @@ export interface Draft {
   use: string | null;
   blocked: boolean;
   tone: WalletTone;
+  /** A colour of their own, over the tone. */
+  colour: string | null;
   /** The person picked a colour, so a new type no longer replaces it. */
   toneEdited: boolean;
 }
@@ -26,6 +28,7 @@ export const emptyDraft = (): Draft => ({
   use: 'Everyday spending',
   blocked: false,
   tone: toneOf('Current Account'),
+  colour: null,
   toneEdited: false,
 });
 

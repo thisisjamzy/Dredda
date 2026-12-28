@@ -47,6 +47,8 @@ export interface WalletView {
   blocked: boolean;
   frozen: boolean;
   tone: WalletTone;
+  /** A colour of their own, over the tone. */
+  colour?: string | null;
   startingBalance: number;
   createdAt: Date | null;
 }
@@ -55,6 +57,21 @@ export const isSavingsType = (type: string) => type === 'Savings Account';
 
 /** Money that counts as savings: a savings wallet or a blocked one. */
 export const countsAsSavings = (w: Pick<WalletView, 'type' | 'blocked'>) => w.blocked || isSavingsType(w.type);
+
+/** A colour of their own (James, 28 December 2026): a hex kept as `cardTone`, or null. */
+export function customColourOf(chosen?: string | null): string | null {
+  return chosen && /^#[0-9a-f]{6}$/i.test(chosen) ? chosen.toUpperCase() : null;
+}
+
+/** Light enough that the card needs dark text. */
+export function isLightColour(hex: string): boolean {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const x = c / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45;
+}
 
 /** The card's colour: the one chosen, else the type's. */
 export function toneOf(type: string, chosen?: string | null): WalletTone {

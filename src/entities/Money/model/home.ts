@@ -17,6 +17,8 @@ export interface HomeWallet {
   type: string;
   /** The colour chosen for the card; else the type's. */
   tone?: WalletTone;
+  /** A colour of their own, over the tone. */
+  colour?: string | null;
   /** Display currency. */
   balance: number;
   locked: number;

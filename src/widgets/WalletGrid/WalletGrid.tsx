@@ -38,7 +38,7 @@ export function WalletGrid({ wallets, tools, chips, onNew, empty, fresh }: Props
           {wallets.map((w, i) => (
             <motion.li key={w.id} initial={{ opacity: 0, y: w.id === fresh ? 16 : 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * staggerStep }}>
               <PressLink href={`/wallets/${w.id}`} className={styles.link} liftOnHover aria-label={`${w.name}, open the wallet`}>
-                <WalletCard id={w.id} name={w.name} type={w.type} balance={w.balance} tone={w.tone} pattern={patternOf(w)} />
+                <WalletCard id={w.id} name={w.name} type={w.type} balance={w.balance} tone={w.tone} colour={w.colour} pattern={patternOf(w)} />
               </PressLink>
             </motion.li>
           ))}

@@ -26,6 +26,8 @@ export interface NewWallet {
   startingBalance: number;
   use: string | null;
   tone: WalletTone;
+  /** A colour of their own, kept over the tone. */
+  colour?: string | null;
   blocked: boolean;
   currency: string;
 }
@@ -45,7 +47,7 @@ export async function createWallet(uid: string, input: NewWallet): Promise<strin
     notSpendable: input.blocked,
     frozen: false,
     use: input.use,
-    cardTone: input.tone,
+    cardTone: input.colour ?? input.tone,
   });
   return id;
 }
@@ -56,6 +58,7 @@ export interface WalletChanges {
   type: string;
   use: string | null;
   tone: WalletTone;
+  colour?: string | null;
   blocked: boolean;
 }
 
@@ -68,7 +71,7 @@ export async function editWallet(uid: string, walletId: string, changes: WalletC
     notSpendable: changes.blocked,
     ...(changes.blocked ? {} : { frozen: false }),
   });
-  await updateDoc(accountRef(uid, walletId), { ...patch, use: changes.use, cardTone: changes.tone });
+  await updateDoc(accountRef(uid, walletId), { ...patch, use: changes.use, cardTone: changes.colour ?? changes.tone });
 }
 
 /** Block (count as savings) or unblock. Unblocking also lifts Dreda's freeze. */
