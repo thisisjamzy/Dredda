@@ -4,7 +4,7 @@ import type { CadenceBasket } from '@/src/core/shared/budget/cadence';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowDownLeft, CircleArrowOutUpRight, Download, HandCoins, Link2, MoreHorizontal, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
+import { Archive, ArrowDownLeft, CircleArrowOutUpRight, Download, HandCoins, Link2, MoreHorizontal, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
 import { isDebtKey } from '@/src/core/shared/budget/funding';
 import { addMonths, monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
@@ -37,6 +37,7 @@ import {
   type BudgetCard as Card,
   type IncomeData,
   deleteIncome,
+  archiveIncome,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { BasketItemDialog } from '@/src/features/BasketItem';
@@ -46,6 +47,7 @@ import { ShareDialog } from '@/src/features/ShareEntries';
 import { BudgetCard, MonthPicker } from '@/src/widgets/BudgetMonth';
 import { IncomeBars, IncomeRing, MoneyIn, Spending } from '@/src/widgets/IncomeOverview';
 import { MenuRow, PageHead } from '@/src/widgets/PageHeader';
+import { EditIncomeLineDialog } from '@/src/features/EditIncomeLine';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { AnchoredMenu, Button, ConfirmDialog, IconButton, PressButton, PressLink } from '@/src/shared/ui';
 import { ForecastPage } from './ForecastPage';
@@ -71,7 +73,7 @@ export function SourceScreen({ lineId }: { lineId: string }) {
   return <Source key={lineId} lineId={lineId} data={data} />;
 }
 
-type Form = 'plan' | 'edit' | 'invest' | 'share' | 'stop' | 'delete' | null;
+type Form = 'plan' | 'edit' | 'editLine' | 'invest' | 'share' | 'stop' | 'delete' | 'archive' | null;
 
 function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const router = useRouter();
@@ -100,7 +102,8 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const bucket = data.buckets.find((b) => b.id === bucketId) ?? null;
   const own = budget.items.find((i) => i.itemId === lineId && i.type === 'Income') ?? null;
   const name = view?.name ?? loan?.name ?? investment?.name ?? saved?.name ?? 'Income';
-  const known = Boolean(view || loan || investment || saved || data.lineIds.includes(lineId));
+  const ownLine = data.lineIds.includes(lineId);
+  const known = Boolean(view || loan || investment || saved || ownLine);
   if (!known)
     return (
       <div className={`container ${styles.page}`}>
@@ -171,6 +174,7 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const amountWord = investment || regular ? `${amount(expected)} in ${word}${when ? `, ${when}` : ''}` : `${amount(Math.max(expected, received))}`;
   const nextStart = days[0] ? nextDay(days[0], frequency, now) : new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const stopKey = { id: lineId, bucketId, amount: own?.unitAmount ?? expected };
+  const lastIn = receipts[0]?.date ?? null;
 
   return (
     <div className={`container ${styles.page}`}>
@@ -205,17 +209,23 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
                   />
                 )}
                 {canRecord && <MenuRow icon={Plus} title="Record money in" note="It is in a wallet now" href={recordHref} />}
-                {saved && bucket && <MenuRow icon={Pencil} title="Edit income" note="Amount, day and wallet" onClick={() => openForm('edit')} />}
+                {saved && bucket && <MenuRow icon={Pencil} title="Edit income" note="Amount, how often, day and wallet" onClick={() => openForm('edit')} />}
+                {!saved && !loan && !investment && ownLine && <MenuRow icon={Pencil} title="Edit income" note="Amount, how often, day and wallet" onClick={() => openForm('editLine')} />}
                 {saved && bucket && <MenuRow icon={ShoppingBasket} title="Open its basket" note={bucket.name} href={`/baskets/${encodeURIComponent(bucket.id)}?basket=1`} />}
                 {!loan && !investment && regular && <MenuRow icon={CircleArrowOutUpRight} title="Turn into an investment" note="Add what you put in" onClick={() => openForm('invest')} />}
                 {loan && <MenuRow icon={HandCoins} title="Open the debt" note="What is left to pay back" href={`/debts/${encodeURIComponent(loan.id)}`} />}
                 {view && <MenuRow icon={Download} title="Export as PDF" note={`${word}, to send or print`} onClick={() => openForm('share')} />}
-                {!loan && !investment && ((saved && bucket) || data.lineIds.includes(lineId)) && (
+                {!loan && !investment && ((saved && bucket) || ownLine) && (
                   <>
                     <hr className={styles.rule} />
                     {regular && <MenuRow icon={Trash2} title="Stop this income" note="What came in stays" onClick={() => openForm('stop')} />}
                     {/* Delete (James, 27 December 2026): for income set up by mistake. */}
-                    <MenuRow icon={Trash2} title="Delete this income" note="Only when nothing was recorded against it" onClick={() => openForm('delete')} />
+                    {/* Archive once money was recorded against it, Delete before (James, 27 December 2026), as for baskets. */}
+                    {receipts.length > 0 ? (
+                      <MenuRow icon={Archive} title="Archive this income" note="What came in stays" onClick={() => openForm('archive')} />
+                    ) : (
+                      <MenuRow icon={Trash2} title="Delete this income" note="Nothing was recorded against it" onClick={() => openForm('delete')} />
+                    )}
                   </>
                 )}
               </AnchoredMenu>
@@ -348,6 +358,7 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
           onDone={(m) => done(m)}
         />
       )}
+      {form === 'editLine' && <EditIncomeLineDialog id={lineId} wallets={wallets} onClose={close} onDone={done} />}
       {form === 'invest' && (
         <InvestDialog
           onClose={close}
@@ -382,6 +393,23 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
           const { ok, value } = await run((uid) => stopIncome(uid, stopKey, current));
           done(ok ? `${name} stops after ${monthWord(current)}` : 'That did not work. Try again.', value ?? undefined);
           close();
+        }}
+      />
+      <ConfirmDialog
+        open={form === 'archive'}
+        onClose={close}
+        title={`Archive ${name}?`}
+        icon={Archive}
+        lead={`Money came in from it${lastIn ? `, last on ${shortDay(lastIn)}` : ''}, so it is archived, not deleted: everything that came in stays, it leaves the months after ${monthWord(lastIn ? (monthKeyOf(lastIn) > current ? current : monthKeyOf(lastIn)) : current)}, and it moves to Stopped.`}
+        cancelLabel="Keep it"
+        confirmLabel="Archive it"
+        busy={busy}
+        onConfirm={async () => {
+          const { ok, value } = await run((uid) => archiveIncome(uid, stopKey, lastIn, now));
+          close();
+          if (!ok) return done('That did not work. Try again.');
+          done(`${name} archived`, value ?? undefined);
+          router.push('/income');
         }}
       />
       <ConfirmDialog

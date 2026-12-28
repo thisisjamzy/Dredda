@@ -1,0 +1,17 @@
+.body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: var(--text-body-sm);
+}
