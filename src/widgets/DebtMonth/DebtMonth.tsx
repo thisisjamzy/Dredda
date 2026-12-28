@@ -1,9 +1,10 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { addMonths } from '@/src/core/shared/budget/monthBudget';
-import { amount, debtMonth, FLAG_WORD, monthWord, useBudget, useDebts } from '@/src/entities/Money';
+import { amount, debtMonth, FLAG_WORD, monthWord, useBudget, useDebts, useDone, type DebtMonthLine } from '@/src/entities/Money';
+import { RepaymentDialog } from './RepaymentDialog';
 import { PressLink } from '@/src/shared/ui';
 import { PageHead } from '@/src/widgets/PageHeader';
 import styles from './DebtMonth.module.css';
@@ -20,11 +21,13 @@ export function DebtMonth({ month: asked }: { month: string | null }) {
   const debts = useDebts();
   const { month, now } = data;
   const view = useMemo(() => debtMonth(data.budget.items, debts.debts, now), [data.budget.items, debts.debts, now]);
+  const [open, setOpen] = useState<{ debt: { id: string; name: string }; line: DebtMonthLine & { scheduledId: string } } | null>(null);
+  const { done, toast } = useDone();
   const href = (m: string) => `/baskets/debt-repayments?month=${m}`;
   if (data.loading || debts.loading) return <div className={`container ${styles.page}`} aria-label="Loading the debt repayments" />;
   return (
     <div className={`container ${styles.page}`}>
-      <PageHead title="Debt repayments" sub="What each debt takes this month. Change a repayment on its debt." back={`/budget?month=${month}`} backLabel="Back to Budget" />
+      <PageHead title="Debt repayments" sub="What each debt takes this month. Tap a repayment to change it." back={`/budget?month=${month}`} backLabel="Back to Budget" />
       <div className={styles.months}>
         <PressLink href={href(addMonths(month, -1))} className={styles.step} aria-label="Month before">
           <ChevronLeft size={20} aria-hidden />
@@ -54,15 +57,29 @@ export function DebtMonth({ month: asked }: { month: string | null }) {
               </div>
               {g.left !== null && <span className={styles.muted}>{amount(g.left)} left to pay on it today</span>}
               <ul className={styles.lines}>
-                {g.lines.map((l) => (
-                  <li key={l.itemId} className={styles.row}>
-                    <span className={styles.muted}>
-                      {day(l.due)}
-                      {data.walletName(l.walletId) ? `, from ${data.walletName(l.walletId)}` : ''}
-                    </span>
-                    <span className={styles.muted}>{l.paid >= l.planned - 0.5 && l.planned > 0 ? 'Paid' : l.paid > 0.5 ? `${amount(l.paid)} of ${amount(l.planned)}` : amount(l.planned)}</span>
-                  </li>
-                ))}
+                {g.lines.map((l) => {
+                  const words = (
+                    <>
+                      <span className={styles.muted}>
+                        {day(l.due)}
+                        {data.walletName(l.walletId) ? `, from ${data.walletName(l.walletId)}` : ''}
+                      </span>
+                      <span className={styles.muted}>{l.paid >= l.planned - 0.5 && l.planned > 0 ? 'Paid' : l.paid > 0.5 ? `${amount(l.paid)} of ${amount(l.planned)}` : amount(l.planned)}</span>
+                    </>
+                  );
+                  const { scheduledId } = l;
+                  return (
+                    <li key={l.itemId}>
+                      {g.debtId && scheduledId && l.paid < 0.5 ? (
+                        <button type="button" className={styles.lineButton} onClick={() => setOpen({ debt: { id: g.debtId!, name: g.name }, line: { ...l, scheduledId } })} aria-label={`Change ${g.name}, ${day(l.due)}`}>
+                          {words}
+                        </button>
+                      ) : (
+                        <div className={styles.row}>{words}</div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
               {g.flags.map((f) => (
                 <p key={f} className={styles.flag}>
@@ -80,6 +97,8 @@ export function DebtMonth({ month: asked }: { month: string | null }) {
           ))}
         </ul>
       )}
+      {open && <RepaymentDialog debt={open.debt} line={open.line} onClose={() => setOpen(null)} onDone={done} />}
+      {toast}
     </div>
   );
 }

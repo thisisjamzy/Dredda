@@ -102,3 +102,23 @@
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
 }
+
+.dialog {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lineButton {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
