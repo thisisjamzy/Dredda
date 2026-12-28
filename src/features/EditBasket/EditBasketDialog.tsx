@@ -28,7 +28,7 @@ import {
   type BasketItemSource,
 } from '@/src/entities/Money';
 import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
-import { Button, Checkbox, ChoiceChips, DateField, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
+import { Button, Checkbox, ChoiceChips, Dialog, PressButton, Select, TextField } from '@/src/shared/ui';
 import { IncomeWindowFields, SavingsFields } from '@/src/features/CreateBasket';
 import styles from './EditBasket.module.css';
 
@@ -187,7 +187,8 @@ export function EditBasketDialog({ open, onClose, now, plan, source, bucket, ite
           onChange={(v) => set({ walletId: v || null })}
         />
         {draft.often === 'once' && draft.kind !== 'savings' ? (
-          <DateField label={draft.kind === 'income' ? 'Expected on' : 'Needed by'} value={draft.neededBy} onChange={(neededBy) => set({ neededBy })} clearable placeholder="No date" />
+          // No date to set: a one-time basket ends with its last item (James, 28 December 2026).
+          <p className={styles.note}>{plan.deadline ? `It ends with its last item, on ${plan.deadline.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. Change the items' dates to change it.` : 'It ends with its last item. Give its items dates to see when.'}</p>
         ) : (
           <div className={styles.pair}>
             <Select label="Starts" showLabel value={draft.startMonth} options={[...(draft.startMonth ? [] : [{ value: '', label: 'When its items start' }]), ...months]} onChange={(startMonth) => set({ startMonth })} />

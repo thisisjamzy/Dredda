@@ -201,11 +201,8 @@ export function CreateBasketDialog({ open, onClose, now, wallets, categories, sa
               <ChoiceChips label="How often?" value={draft.often} options={OFTEN_CHOICES} onChange={(often) => set({ often })} />
               {draft.often !== 'once' && <ChoiceChips label="Fixed or variable?" value={draft.amountsKind} options={AMOUNTS_KIND_CHOICES} onChange={(amountsKind) => set({ amountsKind })} />}
               <div className={styles.pair}>
-                {draft.often === 'once' ? (
-                  <DateField label="Needed by" value={draft.neededBy} onChange={(neededBy) => set({ neededBy })} clearable placeholder="No date" />
-                ) : (
-                  <Select label="Starts" showLabel value={draft.startMonth} options={months} onChange={(startMonth) => set({ startMonth })} />
-                )}
+                {/* A one-time basket has no date of its own: it ends with its last item (James, 28 December 2026). */}
+                {draft.often !== 'once' && <Select label="Starts" showLabel value={draft.startMonth} options={months} onChange={(startMonth) => set({ startMonth })} />}
                 {/* How long it repeats (James, 27 December 2026). */}
                 {draft.often !== 'once' && <Select label="Ends" showLabel value={draft.endMonth ?? ''} options={[{ value: '', label: 'No end date' }, ...months.filter((m) => m.value >= draft.startMonth)]} onChange={(v) => set({ endMonth: v || null })} />}
                 <Select label="Pay from" showLabel value={draft.walletId ?? ''} options={[{ value: '', label: 'Choose later' }, ...spendWallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />

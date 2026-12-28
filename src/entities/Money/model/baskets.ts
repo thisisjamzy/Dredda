@@ -238,7 +238,8 @@ export function buildBasketPlans({ buckets, itemsByBucket, payments, months, toD
         cadence,
         shape,
         incomeMode: flow === 'income' ? (mostCommon(items.map((i) => i.incomeMode)) as IncomeMode | null) ?? 'lump_sum' : null,
-        deadline: b.deadline?.toDate() ?? null,
+        // A one-time basket's date is its latest item's (James, 28 December 2026): never set by hand.
+        deadline: flow !== 'savings' && shape === 'once' ? lastItemDate(items) : (b.deadline?.toDate() ?? null),
         target: b.targetAmount ?? null,
         walletId: (flow === 'income' ? mostCommon(items.map((i) => i.toAccountId ?? i.accountId)) : mostCommon(items.map((i) => i.accountId))) ?? fromDefault,
         toWalletId: flow === 'savings' ? mostCommon(items.map((i) => i.toAccountId)) : null,
@@ -760,3 +761,13 @@ export function everyItem(plan: BasketPlan, items: BasketItemSource[], months: s
 }
 
 export const MARK_WORD: Record<MonthMark, string> = { paid: 'Paid', part: 'Part paid', planned: 'Planned', skipped: 'Skipped', none: 'Not in' };
+
+/** The latest due date among a basket's items: a one-time basket's own date (James, 28 December 2026). */
+export function lastItemDate(items: { dueDate?: { toDate(): Date } | null; scheduleOverrides?: Record<string, unknown> | null }[]): Date | null {
+  let last: Date | null = null;
+  for (const i of items) {
+    const dates = [i.dueDate?.toDate() ?? null, ...Object.values(i.scheduleOverrides ?? {}).map((x) => (x && typeof (x as { toDate?: unknown }).toDate === 'function' ? (x as { toDate(): Date }).toDate() : null))];
+    for (const d of dates) if (d && (!last || d > last)) last = d;
+  }
+  return last;
+}

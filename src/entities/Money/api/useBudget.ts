@@ -19,7 +19,7 @@ import { quietDates, type BudgetBasketInfo, type BudgetTx, type ItemDates } from
 import { withMoves, type BudgetMove, type OverspendNote } from '../model/budgetMoves';
 import type { MonthEntries } from '../model/incomePage';
 import type { IncomeForecastLine } from '../model/incomeHub';
-import type { BasketItemSource } from '../model/baskets';
+import { lastItemDate, type BasketItemSource } from '../model/baskets';
 import type { HomeWallet } from '../model/home';
 import type { Resolution, WalletTransfer } from '../model/monthMoves';
 import { SAMPLE_BUDGET_BASKETS, SAMPLE_BUDGET_TXS, SAMPLE_CATEGORY_NAMES, SAMPLE_MOVES, SAMPLE_NOTES, SAMPLE_TRANSFERS, sampleMonthBudget, sampleMonthEntries } from './sampleBudget';
@@ -174,7 +174,7 @@ export function useBudget(monthOrNull: string | null): BudgetData {
       items: cur.itemsByBucket as Record<string, BasketItemSource[]>,
       buckets: cur.buckets,
       wallets,
-      baskets: cur.buckets.map((b) => ({ id: b.id, regular: basketCadenceOf(b) !== 'Once', deadline: b.deadline?.toDate() ?? null })),
+      baskets: cur.buckets.map((b) => ({ id: b.id, regular: basketCadenceOf(b) !== 'Once', deadline: basketCadenceOf(b) === 'Once' && b.type !== 'Savings' ? lastItemDate(cur.itemsByBucket[b.id] ?? []) : (b.deadline?.toDate() ?? null) })),
       txs,
       entries,
       forecasts: cur.incomeLines.flatMap((l) =>

@@ -37,3 +37,11 @@ test('the plan ahead lists open debts you owe, soonest repayment first', async (
   assert.deepEqual(firsts, [...firsts].sort((a, b) => a - b));
   assert.ok(list.every((d) => d.next.length <= 4));
 });
+
+test("a one-time basket's date is its latest item's", async () => {
+  const { lastItemDate } = await import('../src/entities/Money/model/baskets');
+  const ts = (d: Date) => ({ toDate: () => d });
+  assert.equal(lastItemDate([]), null);
+  const last = lastItemDate([{ dueDate: ts(new Date(2027, 0, 5)) }, { dueDate: null }, { dueDate: ts(new Date(2026, 11, 1)), scheduleOverrides: { '2026-12': ts(new Date(2027, 1, 2)) } }]);
+  assert.equal(last?.getTime(), new Date(2027, 1, 2).getTime());
+});
