@@ -48,7 +48,7 @@ export function JoinItemsDialog({ onClose, basket, keep, others, onDone }: Props
   return (
     <Dialog open onClose={onClose} title="Join with another item" phone="page">
       <div className={styles.body}>
-        <p className={styles.lead}>For two items in {basket.name} that are really the same payment. The other item's payments come to {keep.name}, and the other item is deleted.</p>
+        <p className={styles.lead}>For two items in {basket.name} that are really the same payment. Payments on the other item come to {keep.name}, then the other item is deleted.</p>
         <Select
           label="Join which item into this one?"
           showLabel
