@@ -24,10 +24,11 @@ interface Form {
   type: string;
   use: string | null;
   tone: WalletTone;
+  colour: string | null;
   blocked: boolean;
 }
 
-const formOf = (w: WalletView): Form => ({ name: w.name, shortName: w.shortName, type: w.type, use: w.use, tone: w.tone, blocked: w.blocked });
+const formOf = (w: WalletView): Form => ({ name: w.name, shortName: w.shortName, type: w.type, use: w.use, tone: w.tone, colour: w.colour ?? null, blocked: w.blocked });
 
 /** Edit a wallet's name, type, use, colour and block. The figures Dredda
  *  works out (what is in it, the starting amount) are shown, never edited. */
@@ -110,8 +111,8 @@ function EditForm({ open, onClose, wallet, wallets, onSaved, onDelete }: Props) 
           )}
         </div>
         <aside className={styles.preview} aria-label="How the card will look">
-          <WalletCard id={wallet.id} name={form.name.trim()} type={form.type} balance={wallet.balance} tone={form.tone} pattern={patternOf({ type: form.type, blocked: form.blocked })} size="lg" />
-          <ToneChoice value={form.tone} onChange={(tone) => setForm({ ...form, tone })} />
+          <WalletCard id={wallet.id} name={form.name.trim()} type={form.type} balance={wallet.balance} tone={form.tone} colour={form.colour} pattern={patternOf({ type: form.type, blocked: form.blocked })} size="lg" />
+          <ToneChoice value={form.tone} colour={form.colour} onChange={(tone, colour) => setForm({ ...form, tone, colour })} />
         </aside>
       </div>
       <div className={styles.actions}>

@@ -159,7 +159,7 @@ export function WalletScreen({ id }: { id: string }) {
 
         <div className={styles.cardArea}>
           <div className={styles.card}>
-            <WalletCard id={wallet.id} name={wallet.name} type={wallet.type} balance={wallet.balance} tone={wallet.tone} pattern={patternOf(wallet)} size="lg" />
+            <WalletCard id={wallet.id} name={wallet.name} type={wallet.type} balance={wallet.balance} tone={wallet.tone} colour={wallet.colour} pattern={patternOf(wallet)} size="lg" />
           </div>
           {showParts && <div className={styles.partsSmall}>{partsOf('small')}</div>}
           {wallet.type === 'Savings Account' ? (

@@ -13,7 +13,7 @@ import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { moneyToMove, paymentsLeft, type HomeItem, type HomeWallet } from '../model/home';
-import { abbreviate, orderCards, splitOf, toneOf, type WalletView } from '../model/wallets';
+import { abbreviate, customColourOf, orderCards, splitOf, toneOf, type WalletView } from '../model/wallets';
 import { SAMPLE_ITEMS } from './sampleHome';
 import { SAMPLE_WALLET_VIEWS } from './sampleWallets';
 import { toHomeItem } from './useHome';
@@ -33,6 +33,7 @@ export function walletViewOf(a: DreddaAccount, ctx: CurrencyContext): WalletView
     blocked: Boolean(a.notSpendable || a.frozen),
     frozen: Boolean(a.frozen),
     tone: toneOf(a.type, a.cardTone),
+    colour: customColourOf(a.cardTone),
     startingBalance: toDisplay(ctx, a.startingBalance ?? 0, a.currency),
     createdAt: a.createdAt?.toDate?.() ?? null,
   };
@@ -42,6 +43,8 @@ const asHomeWallet = (w: WalletView): HomeWallet => ({
   id: w.id,
   name: w.name,
   type: w.type,
+  tone: w.tone,
+  colour: w.colour,
   balance: w.balance,
   locked: w.locked,
   frozen: w.frozen,

@@ -58,6 +58,7 @@ export function CreateWalletDialog({ open, onClose, wallets, onSeeAll }: Props) 
         startingBalance: amount,
         use: draft.use,
         tone: draft.tone,
+        colour: draft.colour,
         blocked: draft.blocked,
         currency: baseCurrency || 'XAF',
       }),
@@ -72,6 +73,7 @@ export function CreateWalletDialog({ open, onClose, wallets, onSeeAll }: Props) 
       type={draft.type}
       balance={amount}
       tone={draft.tone}
+      colour={draft.colour}
       pattern={draft.blocked || draft.type === 'Savings Account' ? 'growth' : 'coin'}
       number={PREVIEW_NUMBER}
       size="lg"
@@ -210,7 +212,7 @@ export function CreateWalletDialog({ open, onClose, wallets, onSeeAll }: Props) 
         </div>
         <aside className={styles.preview} aria-label="How the card will look">
           {card}
-          <ToneChoice value={draft.tone} onChange={(tone) => setDraft({ ...draft, tone, toneEdited: true })} />
+          <ToneChoice value={draft.tone} colour={draft.colour} onChange={(tone, colour) => setDraft({ ...draft, tone, colour, toneEdited: true })} />
         </aside>
       </div>
 
