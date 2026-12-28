@@ -40,7 +40,8 @@ export function useBucketLineItemsByBucket(buckets: { id: string }[]) {
       onSnapshot(bucketLineItemsRef(uid, bucket.id), (snap) => {
         setItemsByBucket((current) => ({
           ...current,
-          [bucket.id]: snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FirestoreBucketLineItem, 'id'>) })),
+          // A deleted item is never shown or counted anywhere (James, 28 December 2026).
+          [bucket.id]: snap.docs.filter((d) => d.data().visibility !== 'deleted').map((d) => ({ id: d.id, ...(d.data() as Omit<FirestoreBucketLineItem, 'id'>) })),
         }));
         pending = Math.max(0, pending - 1);
         if (pending === 0) {

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { itemInputOf, itemProblems, ItemFields, keptOfItem, moveItemDates, recurrenceOf, removeBasketItem, saveBasketItem, setItemUntil, toDate, useWalletWriter, type BasketFlow, type BasketItemSource, type ItemDraft } from '@/src/entities/Money';
+import { itemInputOf, itemProblems, ItemFields, keptOfItem, moveItemDates, recurrenceOf, deleteItem, saveBasketItem, setItemUntil, toDate, useWalletWriter, type BasketFlow, type BasketItemSource, type ItemDraft } from '@/src/entities/Money';
 import { basketCadenceOf, type CadenceBasket } from '@/src/core/shared/budget/cadence';
 import type { BasketCadence } from '@/src/core/shared/firestore/types';
 
@@ -80,9 +80,10 @@ export function BasketItemDialog({ open, onClose, basket, item: start, saved, ca
 
   const remove = async () => {
     if (!start.id) return;
-    const { ok } = await run((uid) => removeBasketItem(uid, basket.id, start.id!));
+    // Delete always works (James, 28 December 2026): for good when nothing was recorded, else hidden everywhere.
+    const { ok, value } = await run((uid) => deleteItem(uid, basket.id, start.id!));
     if (ok) {
-      onDone(`${start.name} deleted`);
+      onDone(value === 'hidden' ? `${start.name} deleted. What was paid stays, as not planned` : `${start.name} deleted`);
       close();
     }
   };

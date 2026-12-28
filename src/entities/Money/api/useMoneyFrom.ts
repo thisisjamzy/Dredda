@@ -26,7 +26,8 @@ export function useMoneyFrom(source: InvestmentSource | undefined, investments: 
   const uid = preview === false ? user?.uid : undefined;
   const { data: buckets, loading: bucketsLoading } = useFirestoreCollection<FirestoreBucket>(useMemo(() => (uid ? query(bucketsRef(uid)) : null), [uid]));
   const { itemsByBucket, loading: itemsLoading } = useBucketLineItemsByBucket(uid ? buckets : NO_BASKETS);
-  const { data: lines, loading: linesLoading } = useFirestoreCollection<FirestoreIncomeLine>(useMemo(() => (uid ? query(incomeLinesRef(uid)) : null), [uid]));
+  const { data: allLines, loading: linesLoading } = useFirestoreCollection<FirestoreIncomeLine>(useMemo(() => (uid ? query(incomeLinesRef(uid)) : null), [uid]));
+  const lines = useMemo(() => allLines.filter((l) => l.visibility !== 'deleted'), [allLines]);
   const { data: debts, loading: debtsLoading } = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid)) : null), [uid]));
 
   return useMemo(() => {

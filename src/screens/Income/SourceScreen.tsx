@@ -36,8 +36,9 @@ import {
   Words,
   type BudgetCard as Card,
   type IncomeData,
-  deleteIncome,
-  archiveIncome,
+  deleteItem,
+  archiveItem,
+  showItem,
 } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { BasketItemDialog } from '@/src/features/BasketItem';
@@ -175,6 +176,7 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
   const nextStart = days[0] ? nextDay(days[0], frequency, now) : new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const stopKey = { id: lineId, bucketId, amount: own?.unitAmount ?? expected };
   const lastIn = receipts[0]?.date ?? null;
+  const archiveAfter = lastIn && monthKeyOf(lastIn) < current ? monthKeyOf(lastIn) : current;
 
   return (
     <div className={`container ${styles.page}`}>
@@ -219,13 +221,9 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
                   <>
                     <hr className={styles.rule} />
                     {regular && <MenuRow icon={Trash2} title="Stop this income" note="What came in stays" onClick={() => openForm('stop')} />}
-                    {/* Delete (James, 27 December 2026): for income set up by mistake. */}
-                    {/* Archive once money was recorded against it, Delete before (James, 27 December 2026), as for baskets. */}
-                    {receipts.length > 0 ? (
-                      <MenuRow icon={Archive} title="Archive this income" note="What came in stays" onClick={() => openForm('archive')} />
-                    ) : (
-                      <MenuRow icon={Trash2} title="Delete this income" note="Nothing was recorded against it" onClick={() => openForm('delete')} />
-                    )}
+                    {/* Archive keeps it among archived income; Delete always works (James, 28 December 2026). */}
+                    {receipts.length > 0 && <MenuRow icon={Archive} title="Archive this income" note="What came in stays, under Stopped" onClick={() => openForm('archive')} />}
+                    <MenuRow icon={Trash2} title="Delete this income" note={receipts.length > 0 ? 'Gone from every list; the money stays' : 'Removed for good'} onClick={() => openForm('delete')} />
                   </>
                 )}
               </AnchoredMenu>
@@ -400,12 +398,12 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
         onClose={close}
         title={`Archive ${name}?`}
         icon={Archive}
-        lead={`Money came in from it${lastIn ? `, last on ${shortDay(lastIn)}` : ''}, so it is archived, not deleted: everything that came in stays, it leaves the months after ${monthWord(lastIn ? (monthKeyOf(lastIn) > current ? current : monthKeyOf(lastIn)) : current)}, and it moves to Stopped.`}
+        lead={`Money came in from it${lastIn ? `, last on ${shortDay(lastIn)}` : ''}, so it is archived, not deleted: everything that came in stays, it leaves the months after ${monthWord(archiveAfter)}, and it shows under Stopped.`}
         cancelLabel="Keep it"
         confirmLabel="Archive it"
         busy={busy}
         onConfirm={async () => {
-          const { ok, value } = await run((uid) => archiveIncome(uid, stopKey, lastIn, now));
+          const { ok, value } = await run((uid) => archiveItem(uid, bucketId, lineId, archiveAfter));
           close();
           if (!ok) return done('That did not work. Try again.');
           done(`${name} archived`, value ?? undefined);
@@ -417,15 +415,19 @@ function Source({ lineId, data }: { lineId: string; data: IncomeData }) {
         onClose={close}
         title={`Delete ${name}?`}
         icon={Trash2}
-        lead="It is taken out of every month. Money already recorded against it must be removed or moved first; to keep what came in, stop it instead."
+        lead={
+          receipts.length > 0
+            ? `Money came in from it, so it is kept only behind the scenes: it no longer shows anywhere, not even under Stopped, and no month counts it. What came in stays in your wallets, as income not planned. To keep it in view, archive it instead.`
+            : 'Nothing was recorded against it, so it is removed for good, from every month.'
+        }
         cancelLabel="Keep it"
         confirmLabel="Delete it"
         busy={busy}
         onConfirm={async () => {
-          const { ok } = await run((uid) => deleteIncome(uid, { id: lineId, bucketId }));
+          const { ok, value } = await run((uid) => deleteItem(uid, bucketId, lineId));
           close();
-          if (!ok) return done('It could not be deleted. If money was recorded against it, stop it instead, or remove those entries first.');
-          done(`${name} deleted`);
+          if (!ok) return done('It could not be deleted. Try again.');
+          done(`${name} deleted`, value === 'hidden' ? (u) => showItem(u, bucketId, lineId) : undefined);
           router.push('/income');
         }}
       />
