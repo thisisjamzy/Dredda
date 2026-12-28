@@ -5,7 +5,7 @@
 // payments become the investment's returns, what it pays for moves to the
 // investment, and the income goes.
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { monthKeyOf, type ItemMonth } from '@/src/core/shared/budget/monthBudget';
 import { Actions, amount, expectedDays, formStyles, joinIncomeIntoInvestment, matchReturns, shortDay, useWalletWriter, type Done, type IncomeReceipt, type InvestmentSource } from '@/src/entities/Money';
 import { Dialog, Select } from '@/src/shared/ui';
@@ -32,14 +32,10 @@ export function JoinInvestmentDialog({ onClose, now, income, receipts, investmen
   const total = receipts.reduce((s, r) => s + r.amount, 0);
 
   // Each payment on the investment's due day it answers, leaving out days its own returns already answer.
-  const matched = useMemo(() => {
-    if (!inv?.plan) return null;
-    const taken = new Set(inv.entries.filter((e) => e.part === 'return' && e.due).map((e) => e.due!));
-    const days = expectedDays(inv.plan.first, inv.plan.every, now).filter((d) => !taken.has(d.key));
-    return matchReturns(days, receipts, inv.plan.every, inv.plan.mode === 'fixed' ? inv.plan.value : 0);
-  }, [inv, receipts, now]);
+  const taken = new Set(inv ? inv.entries.filter((e) => e.part === 'return' && e.due).map((e) => e.due!) : []);
+  const matched = inv?.plan ? matchReturns(expectedDays(inv.plan.first, inv.plan.every, now).filter((d) => !taken.has(d.key)), receipts, inv.plan.every, inv.plan.mode === 'fixed' ? inv.plan.value : 0) : null;
   // Payments on the same day and for the same amount as a return the investment already has: likely the same money twice.
-  const twins = useMemo(() => (inv ? receipts.filter((r) => inv.entries.some((e) => e.part === 'return' && e.date.toDateString() === r.date.toDateString() && Math.abs(e.amount - r.amount) < 0.5)) : []), [inv, receipts]);
+  const twins = inv ? receipts.filter((r) => inv.entries.some((e) => e.part === 'return' && e.date.toDateString() === r.date.toDateString() && Math.abs(e.amount - r.amount) < 0.5)) : [];
 
   const save = async () => {
     if (!inv) return;
