@@ -30,6 +30,8 @@ type Props = {
 export function ItemFields({ item, onChange, categories, wallets, basketName, tried, walletLabel = 'Pay from', categoryType = 'Expense', basketOften = null }: Props) {
   const problems = itemProblems(item);
   const set = (patch: Partial<ItemDraft>) => onChange({ ...item, ...patch });
+  // A one-time basket has nothing to follow: following it means one time.
+  const often: ItemOften = !basketOften && item.often === 'basket' ? 'once' : (item.often ?? 'basket');
   return (
     <div className={styles.fields}>
       <label className={styles.amountBox}>
@@ -47,16 +49,17 @@ export function ItemFields({ item, onChange, categories, wallets, basketName, tr
         <DateField label={categoryType === 'Income' ? 'Expected on' : 'Due'} value={item.due} onChange={(due) => set({ due })} clearable placeholder="No date" align="end" />
       </div>
       {/* How often this item repeats, and until when (James, 27 December 2026). */}
-      {basketOften && item.often !== undefined && (
+      {/* Shown for every item, a one-time basket's too (issue 25): "Like the basket" only where the basket repeats. */}
+      {item.often !== undefined && (
         <div className={styles.pair}>
           <Select
             label="How often"
             showLabel
-            value={item.often}
-            options={ITEM_OFTEN_CHOICES.map((o) => (o.value === 'basket' ? { value: o.value, label: `Like the basket (${basketOften.toLowerCase()})` } : o))}
+            value={often}
+            options={basketOften ? ITEM_OFTEN_CHOICES.map((o) => (o.value === 'basket' ? { value: o.value, label: `Like the basket (${basketOften.toLowerCase()})` } : o)) : ITEM_OFTEN_CHOICES.filter((o) => o.value !== 'basket')}
             onChange={(v) => set({ often: v as ItemOften, ...(v === 'once' ? { until: '' } : {}) })}
           />
-          {item.often !== 'once' && <Select label="Until" showLabel value={item.until ?? ''} options={untilChoices(item.until ?? '')} onChange={(v) => set({ until: v })} />}
+          {often !== 'once' && <Select label="Until" showLabel value={item.until ?? ''} options={untilChoices(item.until ?? '')} onChange={(v) => set({ until: v })} />}
         </div>
       )}
       <Select label={walletLabel} showLabel value={item.walletId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />

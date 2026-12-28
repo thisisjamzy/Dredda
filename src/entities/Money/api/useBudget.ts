@@ -180,7 +180,7 @@ export function useBudget(monthOrNull: string | null): BudgetData {
       forecasts: cur.incomeLines.flatMap((l) =>
         l.forecast && l.expectedOn && !l.archived ? [{ id: l.id, name: l.name, amount: toDisplay(ctx, l.amount, l.currency ?? ctx.base), date: l.expectedOn.toDate(), walletId: l.walletId || null, confidence: l.forecast.confidence, state: l.forecast.state }] : [],
       ),
-      lineIds: cur.incomeLines.map((l) => l.id),
+      lineIds: cur.incomeLines.filter((l) => !l.archived).map((l) => l.id),
       dates: quietDates(month, cur.buckets, cur.itemsByBucket),
       categories: categories.map((c) => ({ id: c.id, name: c.name, type: c.transactionType })),
       walletName: (id) => (id ? (walletNames.get(id) ?? 'A wallet') : ''),
