@@ -80,3 +80,27 @@ export function debtMonth(items: ItemMonth[], debts: DebtSource[], now: Date): D
   groups.sort((a, b) => b.planned - a.planned);
   return { groups, planned: groups.reduce((s, g) => s + g.planned, 0), paid: groups.reduce((s, g) => s + g.paid, 0), doubtful };
 }
+
+/** One debt's plan from today: its next repayments and the day the plan clears it. */
+export interface DebtAhead {
+  id: string;
+  name: string;
+  left: number;
+  next: { date: Date; amount: number }[];
+  /** Repayments after the ones listed. */
+  more: number;
+  clearsOn: Date | null;
+}
+
+/**
+ * The debt action plan (James, 28 December 2026): every open debt you owe,
+ * soonest repayment first, with its next `count` repayments and when it is
+ * cleared. Debts with no plan come last.
+ */
+export function debtsAhead(debts: DebtSource[], now: Date, count = 4): DebtAhead[] {
+  return debts
+    .map((d) => debtView(d, now))
+    .filter((v) => v.open && v.side === 'owe')
+    .map((v) => ({ id: v.id, name: v.name, left: v.left, next: v.due.slice(0, count).map((x) => ({ date: x.date, amount: x.amount })), more: Math.max(0, v.due.length - count), clearsOn: v.clearsOn }))
+    .sort((a, b) => (a.next[0]?.date.getTime() ?? Infinity) - (b.next[0]?.date.getTime() ?? Infinity));
+}

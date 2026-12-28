@@ -39,7 +39,7 @@ export function BasketScreen({ id }: { id: string }) {
     if (!data.loading && only) router.replace(incomeHref(only, month));
   }, [data.loading, only, month, router]);
   // The managed Debt repayments basket has its own page (issue 26).
-  if (id === DEBT_BASKET_ID) return <DebtMonth month={month} />;
+  if (id === DEBT_BASKET_ID) return <DebtMonth month={month} from={params.get('from')} />;
   if (data.loading || only) return <div className={`container ${styles.page}`} aria-label="Loading the basket" />;
   if (!plan)
     return (
