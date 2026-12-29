@@ -9,6 +9,7 @@
 import { useMemo } from 'react';
 import { query, Timestamp, where } from 'firebase/firestore';
 import { incomeSubtypeOfTransaction } from '@/src/core/shared/budget/flow';
+import { withDebtPlan } from '@/src/core/shared/firestore/debtPlanItems';
 import { withIncomeLines } from '@/src/core/shared/budget/incomeLineItems';
 import { withOtherIncome } from '@/src/core/shared/budget/otherIncome';
 import { monthReturns } from '@/src/core/shared/hooks/useMonthBudget';
@@ -17,8 +18,8 @@ import { toDisplay } from '@/src/core/shared/firestore/currency';
 import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { incomeLineView } from '@/src/core/shared/firestore/incomeLines';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
-import { allocationsRef, bucketsRef, incomeLinesRef, investmentsRef, reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
-import { countsInFigures, type FirestoreAllocation, type FirestoreBucket, type FirestoreIncomeLine, type FirestoreInvestment, type FirestoreReconciliation, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
+import { allocationsRef, bucketsRef, debtsRef, incomeLinesRef, investmentsRef, reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
+import { countsInFigures, type FirestoreAllocation, type FirestoreBucket, type FirestoreDebt, type FirestoreIncomeLine, type FirestoreInvestment, type FirestoreReconciliation, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { plansIn } from '@/src/core/viewmodels/incomeLines';
@@ -60,7 +61,8 @@ export function useFinance(from: Date): FinanceData {
   const investments = useFirestoreCollection<FirestoreInvestment>(useMemo(() => (uid ? query(investmentsRef(uid)) : null), [uid]));
   const anyInvestment = investments.data.length > 0;
   const invested = useFirestoreCollection<FirestoreTransaction>(useMemo(() => (uid && anyInvestment ? query(transactionsRef(uid), where('linkedInvestmentId', '>', '')) : null), [uid, anyInvestment]));
-  const { itemsByBucket, loading: itemsLoading } = useBucketLineItemsByBucket(buckets.data);
+  const { itemsByBucket: storedItems, loading: itemsLoading } = useBucketLineItemsByBucket(buckets.data);
+  const debts = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid)) : null), [uid]));
   const { data: accounts, loading: accountsLoading } = useAccounts();
   const { data: categories, loading: categoriesLoading } = useCategories();
   const { ctx, loading: ctxLoading } = useCurrencyContext();
@@ -72,9 +74,13 @@ export function useFinance(from: Date): FinanceData {
     const inWallet = (n: number, walletId: string) => display(n, currencyOf.get(walletId) ?? ctx.base);
     const categoryName = new Map(categories.map((c) => [c.id, c.name]));
     const basketName = new Map(buckets.data.map((b) => [b.id, b.name]));
-    const legacy = buildLegacyLinks(itemsByBucket);
     // An entry counts for the month it was for: salary paid on 24 December can be January's (forMonth).
-    const dated = txs.data.filter(countsInFigures).map((t) => ({ ...t, month: t.forMonth || monthKeyOf(t.date.toDate()) }));
+    // Debt repayments are read from the debts' plans (issue 32), as on Budget.
+    const plan = withDebtPlan({ buckets: buckets.data, itemsByBucket: storedItems, debts: debts.data, transactions: txs.data.filter(countsInFigures), now: new Date() });
+    const itemsByBucket = plan.itemsByBucket;
+    const bucketDocs = plan.buckets;
+    const legacy = buildLegacyLinks(itemsByBucket);
+    const dated = plan.transactions.map((t) => ({ ...t, month: t.forMonth || monthKeyOf(t.date.toDate()) }));
     const moved = transfers.data.map((t) => ({ ...t, month: monthKeyOf(t.date.toDate()) }));
 
     const rows = dated
@@ -109,7 +115,7 @@ export function useFinance(from: Date): FinanceData {
     ];
 
     const built = new Map<string, MonthBudget>();
-    const savedItemIds = new Set(buckets.data.filter((b) => !b.archived).flatMap((b) => (itemsByBucket[b.id] ?? []).map((i) => i.id)));
+    const savedItemIds = new Set(bucketDocs.filter((b) => !b.archived).flatMap((b) => (itemsByBucket[b.id] ?? []).map((i) => i.id)));
     const budgetOf = (month: string): MonthBudget => {
       const hit = built.get(month);
       if (hit) return hit;
@@ -118,7 +124,7 @@ export function useFinance(from: Date): FinanceData {
       const own = withIncomeLines(
         buildMonthBudget({
           month,
-          buckets: buckets.data,
+          buckets: bucketDocs,
           itemsByBucket,
           transactions: here,
           transfers: moved.filter((t) => t.month === month || t.bucketItem?.month === month),
@@ -171,5 +177,5 @@ export function useFinance(from: Date): FinanceData {
         transfers: moved.filter((t) => t.month === month).map((t) => ({ ...t, amount: inWallet(t.amount, t.fromAccountId) })),
       }),
     };
-  }, [preview, authLoading, txs, transfers, checks, allocations, buckets, lines, investments, invested, itemsByBucket, itemsLoading, accounts, accountsLoading, categories, categoriesLoading, ctx, ctxLoading]);
+  }, [preview, authLoading, txs, transfers, checks, allocations, buckets, lines, investments, invested, storedItems, debts.data, itemsLoading, accounts, accountsLoading, categories, categoriesLoading, ctx, ctxLoading]);
 }

@@ -15,6 +15,7 @@ import { query, where, limit, Timestamp } from 'firebase/firestore';
 import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { allocationsRef, bucketsRef, debtsRef, incomeLinesRef, investmentsRef, overspendJustificationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import { incomeLineView } from '@/src/core/shared/firestore/incomeLines';
+import { withDebtPlan } from '@/src/core/shared/firestore/debtPlanItems';
 import { plansIn } from '@/src/core/viewmodels/incomeLines';
 import { withIncomeLines } from '@/src/core/shared/budget/incomeLineItems';
 import { withoutWaiting, withOtherIncome, type MonthReturns } from '@/src/core/shared/budget/otherIncome';
@@ -118,9 +119,14 @@ export function useMonthBudget(monthOrNull: string | null) {
   const { data: categoryDocs, loading: categoriesLoading } = useCategories();
   const { ctx, loading: ctxLoading } = useCurrencyContext();
 
+  // Debt repayments are planned on their debts only (issue 32): the basket's lines are read from the debts' plans.
+  const planned = useMemo(
+    () => withDebtPlan({ buckets, itemsByBucket: itemsByBucket as Record<string, (FirestoreBucketLineItem & { id: string })[]>, debts, transactions: datedTransactions, now: new Date() }),
+    [buckets, itemsByBucket, debts, datedTransactions]
+  );
   const budget = useMemo(
-    () => monthBudgetFrom({ month, buckets, itemsByBucket, transactions: datedTransactions, transfers: datedTransfers, linkedEver, allocations, justifications, accounts, categories: categoryDocs, incomeLines: incomeLineDocs, investments, invested, ctx }),
-    [month, buckets, itemsByBucket, datedTransactions, datedTransfers, linkedEver, allocations, justifications, accounts, categoryDocs, ctx, incomeLineDocs, investments, invested]
+    () => monthBudgetFrom({ month, buckets: planned.buckets, itemsByBucket: planned.itemsByBucket, transactions: planned.transactions, transfers: datedTransfers, linkedEver, allocations, justifications, accounts, categories: categoryDocs, incomeLines: incomeLineDocs, investments, invested, ctx }),
+    [month, planned, datedTransfers, linkedEver, allocations, justifications, accounts, categoryDocs, ctx, incomeLineDocs, investments, invested]
   );
 
   // Per flow type: expected, received, spent, saved, moved, available.
@@ -145,8 +151,8 @@ export function useMonthBudget(monthOrNull: string | null) {
     transactionsById,
     excludedTransactions,
     transfersById,
-    buckets,
-    itemsByBucket: itemsByBucket,
+    buckets: planned.buckets,
+    itemsByBucket: planned.itemsByBucket,
     /** Every income line, for pickers that offer lines with nothing this month. */
     incomeLines: incomeLineDocs,
     allocations,

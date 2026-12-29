@@ -34,6 +34,8 @@ export * from './model/basketForm';
 export * from './api/basketWrites';
 export * from './api/joinWrites';
 export * from './api/itemVisibility';
+export { useDebtPlanCheck } from './api/useDebtPlanCheck';
+export type { PlanCheck, PlanCheckRow } from '@/src/core/shared/firestore/debtPlanItems';
 export { ItemFields } from './ui/ItemFields';
 export * from './model/budget';
 export { useBudget, type BudgetData } from './api/useBudget';
