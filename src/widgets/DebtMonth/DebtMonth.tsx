@@ -3,9 +3,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { addMonths } from '@/src/core/shared/budget/monthBudget';
-import { amount, debtMonth, debtsAhead, FLAG_WORD, monthWord, useBudget, useDebts, useDone, type DebtMonthLine } from '@/src/entities/Money';
+import { amount, clearDebtLines, debtMonth, debtsAhead, useWalletWriter, FLAG_WORD, monthWord, useBudget, useDebts, useDone, type DebtMonthLine } from '@/src/entities/Money';
 import { RepaymentDialog } from './RepaymentDialog';
-import { PressLink } from '@/src/shared/ui';
+import { Button, PressLink } from '@/src/shared/ui';
 import { PageHead } from '@/src/widgets/PageHeader';
 import styles from './DebtMonth.module.css';
 
@@ -24,6 +24,17 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
   const ahead = useMemo(() => debtsAhead(debts.debts, now), [debts.debts, now]);
   const [open, setOpen] = useState<{ debt: { id: string; name: string }; line: DebtMonthLine & { scheduledId: string } } | null>(null);
   const { done, toast } = useDone();
+  const { run, busy } = useWalletWriter();
+  // Leftover lines out of the plan: one debt's, or every one's (James, 29 December 2026).
+  const clear = async (list: { debtId: string | null; itemIds: string[] }[]) => {
+    const { ok, value } = await run(async (uid) => {
+      let n = 0;
+      for (const x of list) n += await clearDebtLines(uid, x.debtId, x.itemIds);
+      return n;
+    });
+    done(ok ? `${value ?? 0} leftover ${value === 1 ? 'line' : 'lines'} taken out of the plan` : 'That did not work. Try again.');
+  };
+  const leftoverCount = view.leftovers.reduce((s, x) => s + x.itemIds.length, 0);
   const href = (m: string) => `/baskets/debt-repayments?month=${m}${from ? `&from=${from}` : ''}`;
   if (data.loading || debts.loading) return <div className={`container ${styles.page}`} aria-label="Loading the debt repayments" />;
   return (
@@ -45,6 +56,11 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
           {amount(view.paid)} paid, {amount(Math.max(0, view.planned - view.paid))} still to pay
         </span>
         {view.doubtful > 0.5 && <span className={styles.warn}>{amount(view.doubtful)} of it looks wrong: see the debts marked below.</span>}
+        {leftoverCount > 0 && (
+          <Button variant="outline" block={false} loading={busy} onClick={() => clear(view.leftovers)}>
+            Take out {leftoverCount} leftover {leftoverCount === 1 ? 'line' : 'lines'}
+          </Button>
+        )}
       </section>
       {view.groups.length === 0 ? (
         <p className={styles.muted}>No debt repayment is planned in {monthWord(month)}.</p>
@@ -87,6 +103,11 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
                   {FLAG_WORD[f]}
                 </p>
               ))}
+              {g.leftovers.length > 0 && (
+                <Button variant="outline" block={false} loading={busy} onClick={() => clear([{ debtId: g.debtId, itemIds: g.leftovers }])}>
+                  {g.left !== null && g.left <= 0.5 ? 'Take these out of the plan' : `Take out ${g.leftovers.length === 1 ? 'the line' : 'the lines'} it no longer plans`}
+                </Button>
+              )}
               {g.debtId ? (
                 <PressLink href={`/debts/${encodeURIComponent(g.debtId)}`} className={styles.open}>
                   Open the debt to change its repayments

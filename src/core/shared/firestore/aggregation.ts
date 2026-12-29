@@ -2352,7 +2352,7 @@ async function recordRepaymentWrite(
 
   // "Everything left" on the debt's other scheduled repayments follows the
   // new balance (dynamic import: debtSchedule.ts imports this file).
-  if (!input.scheduledId) await (await import('./debtSchedule')).syncScheduledLines(uid, debt.id).catch(() => undefined);
+  await (await import('./debtSchedule')).syncScheduledLines(uid, debt.id).catch(() => undefined);
   return { repaymentId, transactionId: linkedTransactionId };
 }
 

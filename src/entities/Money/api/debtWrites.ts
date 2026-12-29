@@ -3,7 +3,7 @@
 // closing it and deleting it. Each gives back what Undo needs.
 
 import { getDoc } from 'firebase/firestore';
-import { createDebt, deleteRepayment, recordRepayment, type CreateDebtInput, type DebtInterestInput } from '@/src/core/shared/firestore/aggregation';
+import { createDebt, deleteBucketLineItemPermanently, deleteRepayment, recalcBucketTotals, recordRepayment, type CreateDebtInput, type DebtInterestInput } from '@/src/core/shared/firestore/aggregation';
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import {
@@ -15,7 +15,8 @@ import {
   updateDebtInterest,
   updateDebtPlan,
 } from '@/src/core/shared/firestore/debtWrites';
-import { deleteScheduledRepayment, planLikeOf, recordScheduledLine, REPAYMENTS_BASKET_ID, saveScheduledRepayment } from '@/src/core/shared/firestore/debtSchedule';
+import { deleteScheduledRepayment, planLikeOf, recordScheduledLine, REPAYMENTS_BASKET_ID, saveScheduledRepayment, syncScheduledLines } from '@/src/core/shared/firestore/debtSchedule';
+import { recordsOn } from './itemVisibility';
 import { createPlannedDebt, deletePlannedDebt, linkPlannedItems, markPlannedDebtNotHappened, recordPlannedDebtIncome, unlinkPlannedItem } from '@/src/core/shared/firestore/plannedDebt';
 import { debtFundingKey } from '@/src/core/shared/budget/funding';
 import type { LoanPick } from '../model/loanPurpose';
@@ -302,3 +303,29 @@ export const loanCameIn = recordPlannedDebtIncome;
 export const loanNotComing = (uid: string, id: string) => markPlannedDebtNotHappened(uid, id);
 /** Removes it, unlinking the items it paid for in its month. */
 export const removeExpectedLoan = (uid: string, id: string, ctx: CurrencyContext, funded: LoanPick[] = []) => deletePlannedDebt(uid, id, funded, ctx);
+
+/**
+ * Takes leftover lines out of the Debt repayments basket (James, 29
+ * December 2026): a paid-off or closed debt's planned repayments, and lines
+ * its debt no longer plans. The debt's own plan is tidied first; then each
+ * line in `itemIds` that nothing was recorded against is removed for good.
+ * A line with a payment stays, as the record of what was paid. Returns how
+ * many lines went.
+ */
+export async function clearDebtLines(uid: string, debtId: string | null, itemIds: string[]): Promise<number> {
+  if (debtId) await syncScheduledLines(uid, debtId).catch(() => undefined);
+  let gone = 0;
+  for (const id of itemIds) {
+    const snap = await getDoc(bucketLineItemRef(uid, REPAYMENTS_BASKET_ID, id));
+    if (!snap.exists()) {
+      gone += 1;
+      continue;
+    }
+    const d = snap.data();
+    if (d.payments?.length || d.completed || (await recordsOn(uid, id)) > 0) continue;
+    await deleteBucketLineItemPermanently(uid, REPAYMENTS_BASKET_ID, id);
+    gone += 1;
+  }
+  await recalcBucketTotals(uid, REPAYMENTS_BASKET_ID).catch(() => undefined);
+  return gone;
+}

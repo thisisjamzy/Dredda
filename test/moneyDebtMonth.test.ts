@@ -45,3 +45,12 @@ test("a one-time basket's date is its latest item's", async () => {
   const last = lastItemDate([{ dueDate: ts(new Date(2027, 0, 5)) }, { dueDate: null }, { dueDate: ts(new Date(2026, 11, 1)), scheduleOverrides: { '2026-12': ts(new Date(2027, 1, 2)) } }]);
   assert.equal(last?.getTime(), new Date(2027, 1, 2).getTime());
 });
+
+test('leftover lines: a closed debt, a deleted debt and lines of 0 are offered to take out', () => {
+  const closed: DebtSource = { ...SAMPLE_DEBTS[1], id: 'chef', name: 'Chef', status: 'cancelled', settled: { amount: 1, date: now } };
+  const m = debtMonth([line('debt_chef_a', 0, 23), line('debt_chef_b', 1_200_000, 23), line('debt_lost_y', 300, 30), line('debt_chef_paid', 500, 2, 500)], [closed], now);
+  const chef = m.groups.find((g) => g.debtId === 'chef')!;
+  assert.deepEqual(chef.lines.map((l) => l.itemId).sort(), ['debt_chef_b', 'debt_chef_paid']);
+  assert.deepEqual(chef.leftovers.sort(), ['debt_chef_a', 'debt_chef_b']);
+  assert.deepEqual(m.leftovers.find((x) => x.debtId === null)?.itemIds, ['debt_lost_y']);
+});
