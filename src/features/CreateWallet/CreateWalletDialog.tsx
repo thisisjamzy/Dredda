@@ -18,13 +18,14 @@ type Props = {
 };
 
 const STEPS = ['Details', 'Money', 'Check'] as const;
-const PREVIEW_NUMBER = '0000 0000 0000 0000';
 
 /** New wallet in three steps (details, money, check), with the card drawn
  *  as it fills in, then "ready". A page of its own on phones. */
 export function CreateWalletDialog({ open, onClose, wallets, onSeeAll }: Props) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  // The new wallet's id from the start: the card shows its real wallet number, never all zeros (James, 29 December 2026).
+  const [newId, setNewId] = useState(() => crypto.randomUUID());
   const [tried, setTried] = useState(false);
   const [created, setCreated] = useState<{ id: string | null; name: string; amount: number } | null>(null);
   const { run, busy, error, clearError, baseCurrency } = useWalletWriter();
@@ -34,6 +35,7 @@ export function CreateWalletDialog({ open, onClose, wallets, onSeeAll }: Props) 
   const reset = () => {
     setStep(0);
     setDraft(emptyDraft());
+    setNewId(crypto.randomUUID());
     setTried(false);
     setCreated(null);
     clearError();
@@ -52,6 +54,7 @@ export function CreateWalletDialog({ open, onClose, wallets, onSeeAll }: Props) 
   const save = async () => {
     const { ok, value } = await run((uid) =>
       createWallet(uid, {
+        id: newId,
         name: draft.name,
         shortName: draft.shortName,
         type: draft.type,
@@ -68,14 +71,13 @@ export function CreateWalletDialog({ open, onClose, wallets, onSeeAll }: Props) 
 
   const card = (
     <WalletCard
-      id="new"
+      id={newId}
       name={draft.name.trim()}
       type={draft.type}
       balance={amount}
       tone={draft.tone}
       colour={draft.colour}
       pattern={draft.blocked || draft.type === 'Savings Account' ? 'growth' : 'coin'}
-      number={PREVIEW_NUMBER}
       size="lg"
     />
   );
