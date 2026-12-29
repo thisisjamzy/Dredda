@@ -45,7 +45,7 @@ test('one investment: returns, payback and on time', () => {
 
 test('previews before saving', () => {
   const t = view('taxi');
-  assert.equal(answers(t)?.key, '2026-12-14');
+  assert.equal(answers(t, '2026-12-15')?.key, '2026-12-14');
   assert.deepEqual(returnPreview(t, 12000), { returned: 168000, percent: 37, left: 282000 });
   assert.deepEqual(putInPreview(view('poultry'), 50000), { putIn: 400000, left: 250000 });
   assert.equal(plain(closeWords(view('stall'), 0)), '60 000 put in, 75 000 back in all. That is a profit of 15 000.');
@@ -95,7 +95,7 @@ test('a wallet: free money goes first, then returns, and savings stay', () => {
 });
 
 test('an income can be a return from an investment', async () => {
-  const { emptyEntry, entryProblem, summaryOf, withBasket, withInvestment, fillLinkedInvestment, entryFromLink } = await import('../src/entities/Money/model/entry');
+  const { emptyEntry, entryProblem, summaryOf, withBasket, withDay, withInvestment, fillLinkedInvestment, entryFromLink } = await import('../src/entities/Money/model/entry');
   const { investmentChoices } = await import('../src/entities/Money/model/investments');
   const investments = investmentChoices(SAMPLE_INVESTMENTS, now);
   assert.deepEqual(investments.map((i) => i.id), ['poultry', 'taxi', 'bond']);
@@ -108,4 +108,46 @@ test('an income can be a return from an investment', async () => {
   assert.equal(withBasket(d, 'shop').investmentId, null);
   const linked = entryFromLink(new URLSearchParams('type=income&investment=taxi'), now);
   assert.equal(fillLinkedInvestment(linked, look)?.investmentDue, '2026-12-14');
+  // Another date is another return; one a link names stays, whatever the date.
+  assert.equal(withDay(d, '2026-12-07', taxi).day, '2026-12-07');
+  const bikes = investmentChoices([weekdays([], [])], new Date(2026, 11, 29, 9))[0];
+  const b = withInvestment({ ...emptyEntry(now, 'income'), day: '2026-12-29' }, bikes);
+  assert.equal(b.investmentDue, '2026-12-29');
+  assert.equal(withDay(b, '2026-12-24', bikes).investmentDue, '2026-12-24');
+  const named = fillLinkedInvestment(entryFromLink(new URLSearchParams('type=income&investment=bikes&due=2026-12-21'), new Date(2026, 11, 29, 9)), { ...look, investments: [bikes] })!;
+  assert.deepEqual([named.day, named.investmentDue], ['2026-12-29', '2026-12-21']);
+  assert.equal(withDay(named, '2026-12-28', bikes).investmentDue, '2026-12-21');
+  // Said to be an extra one: it stays one.
+  assert.equal(withDay({ ...b, investmentDue: null }, '2026-12-24', bikes).investmentDue, null);
+});
+
+/** 5 050 every weekday since Mon 21 Sep 2026, seen on Tue 29 Dec. */
+const weekdays = (got: string[], missed: string[]): InvestmentSource => ({
+  id: 'bikes', name: 'Bikes', runBy: '', notes: '', startDate: at(2026, 9, 21), endDate: null, capitalBackOn: null, opening: { putIn: 550000, returned: 0, walletId: null },
+  plan: { mode: 'fixed', value: 5050, every: 'weekday', first: at(2026, 9, 21), from: at(2026, 9, 21), walletId: 'om' }, missed, closed: null,
+  entries: got.map((due) => ({ id: due, part: 'return' as const, amount: 5050, date: new Date(`${due}T00:00`), walletId: 'om', note: '', due })),
+});
+
+test('a weekday return is due on its own day, never on an older unpaid one', () => {
+  const seen = new Date(2026, 11, 29, 7, 23);
+  const of = (day: string, got: string[] = [], missed: string[] = []) => answers(investmentView(weekdays(got, missed), seen), day)?.key;
+  for (const day of ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-29']) assert.equal(of(day), day);
+  // On a weekend, Friday's; with Friday's in, Monday's.
+  assert.equal(of('2026-12-26'), '2026-12-25');
+  assert.equal(of('2026-12-27', ['2026-12-25']), '2026-12-28');
+  // Today's is in: yesterday's if it is open, else tomorrow's, never September's.
+  assert.equal(of('2026-12-29', ['2026-12-29']), '2026-12-28');
+  assert.equal(of('2026-12-29', ['2026-12-28', '2026-12-29']), '2026-12-30');
+  // Marked as missed, then it came.
+  assert.equal(of('2026-12-24', [], ['2026-12-24']), '2026-12-24');
+  // Before the first one, it is an extra.
+  assert.equal(of('2026-09-01'), undefined);
+  // The older day stays owed once a later one is recorded.
+  assert.equal(investmentView(weekdays(['2026-12-29'], []), seen).overdue[0].key, '2026-09-21');
+});
+
+test('a weekly return paid late in its week is still that week\'s', () => {
+  const taxi = { ...source('taxi') };
+  const v = investmentView(taxi, new Date(2026, 11, 18, 9));
+  assert.equal(answers(v, '2026-12-18')?.key, '2026-12-14');
 });
