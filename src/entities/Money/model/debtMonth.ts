@@ -31,6 +31,12 @@ export interface DebtMonthGroup {
   /** What is left to pay on the debt today. */
   left: number | null;
   flags: DebtFlag[];
+  /**
+   * Unpaid lines nothing plans any more (James, 29 December 2026): every
+   * unpaid line of a debt paid off, closed or deleted, and lines its debt no
+   * longer lists. Lines of 0 are here too, and never shown.
+   */
+  leftovers: string[];
 }
 
 export interface DebtMonth {
@@ -39,6 +45,8 @@ export interface DebtMonth {
   paid: number;
   /** How much of the month's total the flags question. */
   doubtful: number;
+  /** Every debt's leftover lines, to take out in one go. */
+  leftovers: { debtId: string | null; itemIds: string[] }[];
 }
 
 export const FLAG_WORD: Record<DebtFlag, string> = {
@@ -58,15 +66,21 @@ export function debtMonth(items: ItemMonth[], debts: DebtSource[], now: Date): D
     let g = byDebt.get(key);
     if (!g) {
       const view = debt ? debtView(debt, now) : null;
-      g = { debtId: debt?.id ?? null, name: debt?.name ?? i.name, lines: [], planned: 0, paid: 0, left: view ? view.left : null, flags: [] };
+      g = { debtId: debt?.id ?? null, name: debt?.name ?? i.name, lines: [], planned: 0, paid: 0, left: view ? view.left : null, flags: [], leftovers: [] };
       byDebt.set(key, g);
     }
     const scheduled = debt?.scheduled.find((s) => `debt_${debt.id}_${s.id}` === i.itemId && !s.recorded) ?? null;
+    const unpaid = i.actual < 0.5;
+    const ended = g.left !== null && g.left <= 0.5;
+    if (unpaid && (!debt || ended || !scheduled || i.planned < 0.5)) g.leftovers.push(i.itemId);
+    if (unpaid && i.planned < 0.5) continue;
     g.lines.push({ itemId: i.itemId, name: i.name, due: i.due, planned: i.planned, paid: i.actual, walletId: i.accountId, scheduledId: scheduled?.id ?? null });
     g.planned += i.planned;
     g.paid += i.actual;
   }
-  const groups = [...byDebt.values()];
+  const all = [...byDebt.values()];
+  const leftovers = all.filter((g) => g.leftovers.length).map((g) => ({ debtId: g.debtId, itemIds: g.leftovers }));
+  const groups = all.filter((g) => g.lines.length);
   let doubtful = 0;
   for (const g of groups) {
     g.lines.sort((a, b) => (a.due?.getTime() ?? 0) - (b.due?.getTime() ?? 0));
@@ -78,7 +92,7 @@ export function debtMonth(items: ItemMonth[], debts: DebtSource[], now: Date): D
     else if (g.flags.includes('more_than_left') && g.left !== null) doubtful += toPay - g.left;
   }
   groups.sort((a, b) => b.planned - a.planned);
-  return { groups, planned: groups.reduce((s, g) => s + g.planned, 0), paid: groups.reduce((s, g) => s + g.paid, 0), doubtful };
+  return { groups, planned: groups.reduce((s, g) => s + g.planned, 0), paid: groups.reduce((s, g) => s + g.paid, 0), doubtful, leftovers };
 }
 
 /** One debt's plan from today: its next repayments and the day the plan clears it. */

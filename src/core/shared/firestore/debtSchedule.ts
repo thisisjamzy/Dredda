@@ -129,6 +129,9 @@ function writeLines(
   // "Everything left" includes the interest added by its date.
   const schedule = repaymentSchedule(debt.currentBalance, planLikeOf(debt), scheduledLikeOf(scheduled), 600, interestTermsOf(debt) ? stateFromStored(debt, new Date()) : null);
   const out: FirestoreScheduledRepayment[] = [];
+  // A debt paid off or closed plans nothing more (James, 29 December 2026: Chef, paid off,
+  // kept 1 200 000 planned in January). Its unpaid repayments and their lines go.
+  const closed = (debt.status ?? 'active') !== 'active' || debt.currentBalance <= 0.5;
   for (const s of scheduled) {
     const wantsLine = hasBudgetLine(debt, s.paidFrom);
     const id = s.itemId ?? lineIdOf(debtId, s.id);
@@ -136,6 +139,13 @@ function writeLines(
     const paid = Boolean(snap?.exists() && (snap.data()?.payments?.length || snap.data()?.completed));
     if (s.repaymentId || paid) {
       out.push(s);
+      continue;
+    }
+    if (closed) {
+      if (snap?.exists()) {
+        tx.delete(bucketLineItemRef(uid, REPAYMENTS_BASKET_ID, id));
+        markRefDeleted(tx, uid, snap.data()?.ref);
+      }
       continue;
     }
     if (!wantsLine) {
