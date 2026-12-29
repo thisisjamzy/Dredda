@@ -22,6 +22,8 @@ import type { WalletTone } from '../model/home';
 export interface NewWallet {
   name: string;
   shortName: string;
+  /** Given by the form, so the card's wallet number is the one it keeps. */
+  id?: string;
   type: string;
   startingBalance: number;
   use: string | null;
@@ -33,7 +35,8 @@ export interface NewWallet {
 }
 
 export async function createWallet(uid: string, input: NewWallet): Promise<string> {
-  const id = crypto.randomUUID();
+  // The id the form already showed the wallet number for, else a new one.
+  const id = input.id ?? crypto.randomUUID();
   const name = input.name.trim();
   await setDocWithRef(uid, 'wallet', accountRef(uid, id), {
     name,
