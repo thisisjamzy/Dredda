@@ -6,6 +6,7 @@
 
 import { addMonths, monthKeyOf, type ItemMonth, type MonthBudget } from '@/src/core/shared/budget/monthBudget';
 import type { FieldDef, ListQuery } from '@/src/core/shared/listQuery/engine';
+import { dayKeyOf } from './basketForm';
 import { monthWord } from './baskets';
 import { debtView, type DebtSource } from './debts';
 import { investmentView, type InvestmentSource } from './investments';
@@ -355,5 +356,5 @@ export function returnLateWords(r: MonthReturn, now: Date): string {
   return `Late by ${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
-/** Record a return: New entry fills in the oldest one still open. */
-export const returnLink = (r: MonthReturn) => (r.capital ? `/investments/${encodeURIComponent(r.investmentId)}` : `/new?type=income&investment=${encodeURIComponent(r.investmentId)}`);
+/** Record a return: New entry fills in this one, on its own due day. */
+export const returnLink = (r: MonthReturn) => (r.capital ? `/investments/${encodeURIComponent(r.investmentId)}` : `/new?type=income&investment=${encodeURIComponent(r.investmentId)}&due=${dayKeyOf(r.date)}`);

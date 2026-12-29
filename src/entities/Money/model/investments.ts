@@ -457,8 +457,46 @@ export function moneyFrom(s: InvestmentSource, planOf: (item: { bucketId: string
 
 // ---- What a form says before saving ----
 
-/** Which expected return the money answers: the oldest one still open, or none. */
-export const answers = (v: InvestmentView): ExpectedReturn | null => v.due.find((e) => !e.capital) ?? null;
+/** The longest a return can wait for the next one, in days. */
+const PERIOD: Record<Every, number> = { day: 1, weekday: 3, week: 7, month: 31, year: 366 };
+const daysApart = (a: Date, b: Date) => Math.abs(Math.round((startOf(a).getTime() - startOf(b).getTime()) / 86_400_000));
+
+/**
+ * Which expected return money that came in on `day` (yyyy-MM-dd) answers. A
+ * return is due on its own day (James, 29 December 2026): the one due that
+ * day, else the last one due before it when it is still open (a Monday return
+ * paid on Tuesday), else the closest one still open within one period. An old
+ * unpaid day is never filled by a later return; it is recorded from that day.
+ */
+export function answers(v: InvestmentView, day: string): ExpectedReturn | null {
+  const { source: s } = v;
+  const p = v.open ? s.plan : null;
+  if (!p) return null;
+  const on = new Date(`${day}T00:00`);
+  const until = later(s.endDate, s.capitalBackOn);
+  let own: Date | null = null;
+  let before: Date | null = null;
+  for (let n = 0; n < MOST; n++) {
+    const date = dayOfReturn(p.first, p.every, n);
+    if (date > on || (until && date > until)) break;
+    if (dayKeyOf(date) === day) own = date;
+    else before = date;
+  }
+  const waiting = v.due.filter((e) => !e.capital);
+  if (own) {
+    const open = waiting.find((e) => e.key === day);
+    if (open) return open;
+    // Marked as missed, or from before returns were tracked, and the money came after all: still that day's return.
+    const paid = s.entries.some((e) => e.part === 'return' && (e.due === day || s.covers?.some((c) => c.entryId === e.id && c.days.includes(day))));
+    if (!paid) {
+      const base = r2((s.opening?.putIn ?? 0) + total(s.entries.filter((e) => isIn(e) && startOf(e.date) <= own)));
+      return { key: day, date: own, amount: planAmount(p, base), walletId: p.walletId, overdue: false, capital: false };
+    }
+  }
+  const last = before && waiting.find((e) => e.key === dayKeyOf(before));
+  if (last) return last;
+  return waiting.filter((e) => daysApart(e.date, on) <= PERIOD[p.every]).sort((a, b) => daysApart(a.date, on) - daysApart(b.date, on))[0] ?? null;
+}
 
 /** After a return of `n`. */
 export function returnPreview(v: InvestmentView, n: number): { returned: number; percent: number; left: number } {
@@ -549,12 +587,12 @@ export function deleteWords(s: InvestmentSource): string {
 
 // ---- New entry ----
 
-/** Open investments, each with the return it is waiting for. */
+/** Open investments, each with the return that money on a day would answer. */
 export function investmentChoices(list: InvestmentSource[], now: Date): EntryInvestment[] {
   return list
     .filter((i) => !i.closed)
     .map((i) => {
-      const due = answers(investmentView(i, now));
-      return { id: i.id, name: i.name, due: due && { key: due.key, date: due.date, amount: due.amount }, walletId: i.plan?.walletId ?? null };
+      const view = investmentView(i, now);
+      return { id: i.id, name: i.name, dueOn: (day) => answers(view, day), walletId: i.plan?.walletId ?? null };
     });
 }

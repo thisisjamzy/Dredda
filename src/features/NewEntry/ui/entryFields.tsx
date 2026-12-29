@@ -27,6 +27,7 @@ import {
   typedAmount,
   whenLabel,
   withBasket,
+  withDay,
   withInvestment,
   withItem,
   withPlanned,
@@ -148,6 +149,9 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
   const borrowed = d.type === 'income' && d.borrowed;
   const investments = d.type === 'income' && !types ? (look.investments ?? []) : [];
   const investment = investmentOf(d, look);
+  // The return due on the entry's day, and the one it is for (a link can name an older one).
+  const dueThatDay = investment?.dueOn(d.day) ?? null;
+  const answered = investment && d.investmentDue ? investment.dueOn(d.investmentDue) : null;
 
 
   const fields: EntryField[] = [];
@@ -193,9 +197,10 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
             {baskets.map((b) => (
               <Choice key={b.id} label={b.name} note={b.left > 0 ? `${fcfa(b.left)} left` : 'Nothing left this month'} chosen={!d.notPlanned && d.bucketId === b.id} onPick={() => pick(withBasket(d, b.id), 'item')} />
             ))}
-            {investments.map((i) => (
-              <Choice key={i.id} label={i.name} note={i.due ? `A return, ${fcfa(i.due.amount)} expected ${shortDay(i.due.date)}` : 'A return from this investment'} chosen={d.investmentId === i.id} onPick={() => pick(withInvestment(d, i))} />
-            ))}
+            {investments.map((i) => {
+              const due = i.dueOn(d.day);
+              return <Choice key={i.id} label={i.name} note={due ? `A return, ${fcfa(due.amount)} expected ${shortDay(due.date)}` : 'A return from this investment'} chosen={d.investmentId === i.id} onPick={() => pick(withInvestment(d, i))} />;
+            })}
           </ul>
           {baskets.length === 0 && <p className={styles.choiceNote}>{d.type === 'expense' ? 'No baskets this month. Make one on the Baskets page, or choose Not planned.' : 'No income baskets this month. Make one on the Baskets page, or choose Unexpected.'}</p>}
         </>
@@ -205,10 +210,12 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
       add({
         id: 'return',
         label: 'Return',
-        value: d.investmentDue && investment.due ? `Due ${shortDay(investment.due.date)}` : 'An extra one',
+        value: answered ? `Due ${shortDay(answered.date)}` : 'An extra one',
         body: (
           <ul role="menu" className={styles.choices}>
-            {investment.due && <Choice label={`Due ${shortDay(investment.due.date)}`} note={`${fcfa(investment.due.amount)} expected`} chosen={d.investmentDue === investment.due.key} onPick={() => pick({ ...d, investmentDue: investment.due!.key })} />}
+            {[...(answered && answered.key !== dueThatDay?.key ? [answered] : []), ...(dueThatDay ? [dueThatDay] : [])].map((due) => (
+              <Choice key={due.key} label={`Due ${shortDay(due.date)}`} note={`${fcfa(due.amount)} expected`} chosen={d.investmentDue === due.key} onPick={() => pick({ ...d, investmentDue: due.key })} />
+            ))}
             <Choice label="An extra one" note="Not one of the returns expected" chosen={!d.investmentDue} onPick={() => pick({ ...d, investmentDue: null })} />
           </ul>
         ),
@@ -358,7 +365,7 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
     add({ id: 'from', label: owed ? 'Into wallet' : 'From wallet', value: walletName(d.fromId), body: walletList('fromId', usable, null) });
   }
 
-  const calendar = <RangeCalendar single from={dayToDate(d.day)} to={dayToDate(d.day)} max={now} onPick={(day) => pick({ ...d, day: dayOfDate(day) })} />;
+  const calendar = <RangeCalendar single from={dayToDate(d.day)} to={dayToDate(d.day)} max={now} onPick={(day) => pick(withDay(d, dayOfDate(day), investment))} />;
   const timeField = (
     // The phone's own time picker (a wheel on iPhone, a clock on Android) and
     // hours and minutes to type on a computer. A typed field with a number

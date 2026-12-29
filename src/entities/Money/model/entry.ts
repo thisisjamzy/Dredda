@@ -114,8 +114,8 @@ export interface EntryDebt {
 export interface EntryInvestment {
   id: string;
   name: string;
-  /** The oldest return still expected, which the income answers. */
-  due: { key: string; date: Date; amount: number } | null;
+  /** The expected return that money on a day (yyyy-MM-dd) answers. */
+  dueOn: (day: string) => { key: string; date: Date; amount: number } | null;
   walletId: string | null;
 }
 
@@ -274,8 +274,18 @@ export function withItem(d: EntryDraft, item: EntryItem): EntryDraft {
 }
 
 /** A return from an investment: its own category, and the amount expected when none is typed. */
-export function withInvestment(d: EntryDraft, inv: EntryInvestment): EntryDraft {
-  return { ...d, bucketId: null, itemId: null, notPlanned: false, borrowed: false, categoryId: null, investmentId: inv.id, investmentDue: inv.due?.key ?? null, toId: d.toId ?? inv.walletId, amount: d.amount || (inv.due ? String(Math.round(inv.due.amount)) : '') };
+export function withInvestment(d: EntryDraft, inv: EntryInvestment, day = d.day): EntryDraft {
+  const due = inv.dueOn(day);
+  return { ...d, bucketId: null, itemId: null, notPlanned: false, borrowed: false, categoryId: null, investmentId: inv.id, investmentDue: due?.key ?? null, toId: d.toId ?? inv.walletId, amount: d.amount || (due ? String(Math.round(due.amount)) : '') };
+}
+
+/** Another date: a return answers the one due on the new day, unless another was chosen (or a link named one). */
+export function withDay(d: EntryDraft, day: string, inv: EntryInvestment | null): EntryDraft {
+  const was = inv?.dueOn(d.day) ?? null;
+  if (!inv || d.investmentDue !== (was?.key ?? null)) return { ...d, day };
+  const due = inv.dueOn(day);
+  const untouched = was !== null && d.amount === String(Math.round(was.amount));
+  return { ...d, day, investmentDue: due?.key ?? null, amount: due && (untouched || !d.amount) ? String(Math.round(due.amount)) : d.amount };
 }
 
 /** The income a not planned expense is paid from: the one chosen, or the likeliest from its wallet. */
@@ -407,6 +417,7 @@ export function entryFromLink(params: { get: (k: string) => string | null }, now
     itemId: params.get('item') ?? d.itemId,
     // A return from an investment: the rest is filled in once its choices load (fillLinkedInvestment).
     investmentId: type === 'income' ? params.get('investment') : null,
+    investmentDue: type === 'income' && params.get('investment') && /^\d{4}-\d{2}-\d{2}$/.test(params.get('due') ?? '') ? params.get('due') : null,
   };
 }
 
@@ -420,9 +431,10 @@ export function fillLinkedItem(d: EntryDraft, items: EntryItem[]): EntryDraft | 
 
 /** A draft from an investment's link, once it is known. */
 export function fillLinkedInvestment(d: EntryDraft, look: EntryLookups): EntryDraft | null {
-  if (!d.investmentId || d.investmentDue || d.toId) return null;
+  if (!d.investmentId || d.toId) return null;
   const inv = look.investments?.find((i) => i.id === d.investmentId);
-  return inv ? withInvestment({ ...d, investmentId: null }, inv) : null;
+  // The link names the return it is for (an overdue one, say); without one it goes by the date.
+  return inv ? withInvestment({ ...d, investmentId: null }, inv, d.investmentDue ?? d.day) : null;
 }
 
 // ---- Editing a saved entry ----

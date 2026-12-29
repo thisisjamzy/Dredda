@@ -8,16 +8,19 @@ type Props = {
   onClose: () => void;
   now: Date;
   investment: InvestmentView;
-  /** The expected return it answers; the oldest one still open when absent. */
+  /** The expected return it was opened for; the one due on the chosen date when absent. */
   due?: ExpectedReturn | null;
   wallets: { id: string; name: string; frozen: boolean }[];
   onDone: Done;
 };
 
 /** Record a return: filled in with the one expected, showing what it does. */
-export function ReturnDialog({ onClose, now, investment: v, due = answers(v), wallets, onDone }: Props) {
-  const [text, setText] = useState(due ? String(due.amount) : '');
+export function ReturnDialog({ onClose, now, investment: v, due: named, wallets, onDone }: Props) {
   const [day, setDay] = useState(dayKeyOf(now));
+  const due = named ?? answers(v, day);
+  // The amount expected, until another one is typed.
+  const [typed, setText] = useState<string | null>(null);
+  const text = typed ?? (due ? String(due.amount) : '');
   const [walletId, setWalletId] = useState<string | null>(due?.walletId ?? v.source.plan?.walletId ?? null);
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
@@ -40,7 +43,7 @@ export function ReturnDialog({ onClose, now, investment: v, due = answers(v), wa
     <Dialog open onClose={onClose} title="Record a return" phone="page">
       <div className={styles.body}>
         <p className={styles.lead}>{[v.name, v.runBy].filter(Boolean).join(', ')}</p>
-        <AmountBox value={text} onChange={setText} note={due ? `The return due on ${shortDay(due.date)}. Change it if a different amount came in.` : undefined} />
+        <AmountBox value={text} onChange={setText} note={due ? `The return due on ${shortDay(due.date)}. Change it if a different amount came in.` : 'No return was due around this day, so it counts as an extra one.'} />
         <div className={styles.pair}>
           <DateField label="Date" value={day} onChange={setDay} />
           <WalletField label="Paid into" value={walletId} onChange={setWalletId} wallets={wallets.filter((w) => !w.frozen)} />

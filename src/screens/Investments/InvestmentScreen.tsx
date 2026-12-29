@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarClock, CalendarX, Check, ChevronDown, Download, MoreHorizontal, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import {
+  answers,
   Amount,
   amount,
   dayKeyOf,
@@ -72,7 +73,7 @@ export function InvestmentScreen({ id }: { id: string }) {
   const [linking, setLinking] = useState<InvestmentEntry | null>(null);
   const [menu, setMenu] = useState(false);
   const [form, setForm] = useState<Form>(null);
-  /** The expected return being recorded; null for the oldest one open. */
+  /** The expected return being recorded; null for the one due on the date chosen. */
   const [answering, setAnswering] = useState<ExpectedReturn | null>(null);
   const [due, setDue] = useState<string | null>(null);
   const [more, setMore] = useState(false);
@@ -566,7 +567,9 @@ export function InvestmentScreen({ id }: { id: string }) {
             v.open
               ? () => {
                   setDay(null);
-                  open(dayOpen.side === 'put' ? 'more' : 'return');
+                  if (dayOpen.side === 'put') open('more');
+                  // The day's own return, never an older unpaid one.
+                  else open('return', answers(v, dayOpen.key));
                 }
               : null
           }
