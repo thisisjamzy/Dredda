@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { addMonths } from '@/src/core/shared/budget/monthBudget';
-import { amount, clearDebtLines, debtMonth, debtsAhead, useWalletWriter, FLAG_WORD, monthWord, useBudget, useDebts, useDone, type DebtMonthLine } from '@/src/entities/Money';
+import { amount, clearDebtLines, debtMonth, debtsAhead, useDebtPlanCheck, useWalletWriter, FLAG_WORD, monthWord, useBudget, useDebts, useDone, type DebtMonthLine } from '@/src/entities/Money';
 import { RepaymentDialog } from './RepaymentDialog';
 import { Button, PressLink } from '@/src/shared/ui';
 import { PageHead } from '@/src/widgets/PageHeader';
@@ -34,7 +34,8 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
     });
     done(ok ? `${value ?? 0} leftover ${value === 1 ? 'line' : 'lines'} taken out of the plan` : 'That did not work. Try again.');
   };
-  const leftoverCount = view.leftovers.reduce((s, x) => s + x.itemIds.length, 0);
+  const { check } = useDebtPlanCheck();
+  const oldCopies = [...check.stale, ...check.changed];
   const href = (m: string) => `/baskets/debt-repayments?month=${m}${from ? `&from=${from}` : ''}`;
   if (data.loading || debts.loading) return <div className={`container ${styles.page}`} aria-label="Loading the debt repayments" />;
   return (
@@ -56,11 +57,6 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
           {amount(view.paid)} paid, {amount(Math.max(0, view.planned - view.paid))} still to pay
         </span>
         {view.doubtful > 0.5 && <span className={styles.warn}>{amount(view.doubtful)} of it looks wrong: see the debts marked below.</span>}
-        {leftoverCount > 0 && (
-          <Button variant="outline" block={false} loading={busy} onClick={() => clear(view.leftovers)}>
-            Take out {leftoverCount} leftover {leftoverCount === 1 ? 'line' : 'lines'}
-          </Button>
-        )}
       </section>
       {view.groups.length === 0 ? (
         <p className={styles.muted}>No debt repayment is planned in {monthWord(month)}.</p>
@@ -103,11 +99,6 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
                   {FLAG_WORD[f]}
                 </p>
               ))}
-              {g.leftovers.length > 0 && (
-                <Button variant="outline" block={false} loading={busy} onClick={() => clear([{ debtId: g.debtId, itemIds: g.leftovers }])}>
-                  {g.left !== null && g.left <= 0.5 ? 'Take these out of the plan' : `Take out ${g.leftovers.length === 1 ? 'the line' : 'the lines'} it no longer plans`}
-                </Button>
-              )}
               {g.debtId ? (
                 <PressLink href={`/debts/${encodeURIComponent(g.debtId)}`} className={styles.open}>
                   Open the debt to change its repayments
@@ -118,6 +109,63 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
             </li>
           ))}
         </ul>
+      )}
+      {/* One place for the plan (issue 32): what reading each debt's plan changed, and the old copies to remove. */}
+      {(oldCopies.length > 0 || check.added.length > 0) && (
+        <section className={styles.ahead} aria-labelledby="debt-one-plan">
+          <h2 id="debt-one-plan" className={styles.h2}>
+            Read from each debt&apos;s plan
+          </h2>
+          <p className={styles.muted}>Debt repayments are now planned on the debt only, and the budget reads them from there. The old copies kept in this basket no longer count. This is what changed:</p>
+          {check.stale.length > 0 && (
+            <div className={styles.group}>
+              <span className={styles.name}>No longer planned ({check.stale.length})</span>
+              <ul className={styles.lines}>
+                {check.stale.map((r) => (
+                  <li key={r.id} className={styles.row}>
+                    <span className={styles.muted}>{r.name}</span>
+                    <span className={styles.muted}>{amount(r.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {check.changed.length > 0 && (
+            <div className={styles.group}>
+              <span className={styles.name}>Changed to match the debt ({check.changed.length})</span>
+              <ul className={styles.lines}>
+                {check.changed.map((r) => (
+                  <li key={r.id} className={styles.row}>
+                    <span className={styles.muted}>{r.name}</span>
+                    <span className={styles.muted}>
+                      {amount(r.amount)} to {amount(r.now?.amount ?? 0)}
+                      {r.now?.date && r.date && r.now.date.toDateString() !== r.date.toDateString() ? `, ${day(r.now.date)}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {check.added.length > 0 && (
+            <div className={styles.group}>
+              <span className={styles.name}>Counted now, missing before ({check.added.length})</span>
+              <ul className={styles.lines}>
+                {check.added.slice(0, 12).map((r) => (
+                  <li key={r.id} className={styles.row}>
+                    <span className={styles.muted}>{r.name}</span>
+                    <span className={styles.muted}>{amount(r.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+              {check.added.length > 12 && <span className={styles.muted}>And {check.added.length - 12} more later.</span>}
+            </div>
+          )}
+          {oldCopies.length > 0 && (
+            <Button variant="outline" block={false} loading={busy} onClick={() => clear([{ debtId: null, itemIds: oldCopies.map((r) => r.id) }])}>
+              Remove the {oldCopies.length} old {oldCopies.length === 1 ? 'copy' : 'copies'}
+            </Button>
+          )}
+        </section>
       )}
       {/* The plan ahead (James, 28 December 2026): every debt, its next repayments and when it is cleared. */}
       <section className={styles.ahead} aria-labelledby="debt-plan">

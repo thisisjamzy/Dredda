@@ -32,7 +32,7 @@ import { markRefDeleted, stampRef, runRefTransaction } from '@/src/core/shared/r
 export const REPAYMENTS_BASKET_ID = 'debt-repayments';
 export const REPAYMENTS_CATEGORY_ID = 'debt-repayments';
 
-const PRIORITY: Record<DebtPriority, Priority> = { low: 'Low', medium: 'Medium', high: 'High' };
+export const PRIORITY: Record<DebtPriority, Priority> = { low: 'Low', medium: 'Medium', high: 'High' };
 const short = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 export const lineIdOf = (debtId: string, scheduledId: string) => `debt_${debtId}_${scheduledId}`;
@@ -62,14 +62,14 @@ export function hasBudgetLine(debt: Pick<DebtDoc, 'debtType' | 'direction'>, pai
   return debt.debtType === 'cash' || Boolean(paidFrom);
 }
 
-function automationOf(s: Pick<FirestoreScheduledRepayment, 'automation' | 'paidFrom'>): ItemAutomation {
+export function automationOf(s: Pick<FirestoreScheduledRepayment, 'automation' | 'paidFrom'>): ItemAutomation {
   const p = s.paidFrom;
   if (p?.kind === 'anyIncome') return { mode: s.automation, trigger: 'any_income', amountMode: 'fixed' };
   if (p?.kind === 'incomeLine') return { mode: s.automation, trigger: 'income', incomeItemId: p.itemId, amountMode: 'fixed' };
   return { mode: s.automation, trigger: 'due', amountMode: 'fixed' };
 }
 
-function accountOf(debt: Pick<DebtDoc, 'accountId'>, p: DebtPaidFrom | null): string | null {
+export function accountOf(debt: Pick<DebtDoc, 'accountId'>, p: DebtPaidFrom | null): string | null {
   if (p?.kind === 'account') return p.accountId;
   if (p?.kind === 'savings') return p.accountId;
   return debt.accountId ?? null;
@@ -302,11 +302,16 @@ async function recordScheduledLineWrite(
   payment: { amount: number; accountId: string | null; date: Date; notes?: string; /** False for part of it: the repayment stays planned until the rest is paid. */ settles?: boolean },
   ctx: CurrencyContext
 ): Promise<{ repaymentId: string; transactionId: string | null }> {
-  const item = (await getDoc(bucketLineItemRef(uid, line.bucketId, line.itemId))).data();
+  const stored = (await getDoc(bucketLineItemRef(uid, line.bucketId, line.itemId))).data();
+  // A line read from the debt's plan has no stored copy (issue 32): its id says the debt and the repayment.
+  const parsed = /^debt_([^_]+)_(.+)$/.exec(line.itemId);
+  const fromId = parsed ? { debtId: parsed[1], scheduledRepaymentId: /^r\d{8}$|^paid_/.test(parsed[2]) ? null : parsed[2], description: '' } : null;
+  const item = stored?.debtId ? stored : fromId;
   if (!item?.debtId) throw new Error('This line is not a debt repayment.');
   const debtSnap = await getDoc(debtRef(uid, item.debtId));
   const debt = debtSnap.data() as DebtDoc | undefined;
   if (!debt) throw new Error('The debt for this repayment no longer exists.');
+  const linkLine = stored ? line : null;
   const { repaymentId, transactionId } = await recordRepayment(
     uid,
     { ...debt, id: item.debtId },
@@ -317,12 +322,12 @@ async function recordScheduledLineWrite(
       method: payment.settles === false ? 'manual' : 'planned',
       accountId: payment.accountId,
       categoryId: REPAYMENTS_CATEGORY_ID,
-      bucketItem: line,
+      bucketItem: linkLine,
       scheduledId: payment.settles === false ? null : (item.scheduledRepaymentId ?? null),
     },
     ctx
   );
-  if (transactionId) await syncLinkedItemPayment(uid, line, transactionId, 'expense', { amount: payment.amount, date: payment.date });
+  if (transactionId && linkLine) await syncLinkedItemPayment(uid, linkLine, transactionId, 'expense', { amount: payment.amount, date: payment.date });
   await syncScheduledLines(uid, item.debtId);
   return { repaymentId, transactionId };
 }

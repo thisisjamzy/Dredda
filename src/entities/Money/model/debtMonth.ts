@@ -72,7 +72,9 @@ export function debtMonth(items: ItemMonth[], debts: DebtSource[], now: Date): D
     const scheduled = debt?.scheduled.find((s) => `debt_${debt.id}_${s.id}` === i.itemId && !s.recorded) ?? null;
     const unpaid = i.actual < 0.5;
     const ended = g.left !== null && g.left <= 0.5;
-    if (unpaid && (!debt || ended || !scheduled || i.planned < 0.5)) g.leftovers.push(i.itemId);
+    // Lines read from the plan (the repeating plan's, "_r<day>"; a recorded repayment's, "_paid_") are not leftovers.
+    const fromPlan = /_r\d{8}$|_paid_/.test(i.itemId);
+    if (unpaid && (!debt || ended || (!scheduled && !fromPlan) || i.planned < 0.5)) g.leftovers.push(i.itemId);
     if (unpaid && i.planned < 0.5) continue;
     g.lines.push({ itemId: i.itemId, name: i.name, due: i.due, planned: i.planned, paid: i.actual, walletId: i.accountId, scheduledId: scheduled?.id ?? null });
     g.planned += i.planned;
