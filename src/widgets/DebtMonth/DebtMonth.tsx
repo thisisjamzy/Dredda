@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { addMonths } from '@/src/core/shared/budget/monthBudget';
-import { amount, clearDebtLines, debtMonth, debtsAhead, useDebtPlanCheck, useWalletWriter, FLAG_WORD, monthWord, useBudget, useDebts, useDone, type DebtMonthLine } from '@/src/entities/Money';
+import { amount, ownersOf, clearDebtLines, debtMonth, debtsAhead, useDebtPlanCheck, useWalletWriter, FLAG_WORD, monthWord, useBudget, useDebts, useDone, type DebtMonthLine } from '@/src/entities/Money';
 import { RepaymentDialog } from './RepaymentDialog';
 import { Button, PressLink } from '@/src/shared/ui';
 import { PageHead } from '@/src/widgets/PageHeader';
@@ -20,7 +20,7 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
   const data = useBudget(asked);
   const debts = useDebts();
   const { month, now } = data;
-  const view = useMemo(() => debtMonth(data.budget.items, debts.debts, now), [data.budget.items, debts.debts, now]);
+  const view = useMemo(() => debtMonth(data.budget.items, debts.debts, now, ownersOf(data.items)), [data.budget.items, debts.debts, now, data.items]);
   const ahead = useMemo(() => debtsAhead(debts.debts, now), [debts.debts, now]);
   const [open, setOpen] = useState<{ debt: { id: string; name: string }; line: DebtMonthLine & { scheduledId: string } } | null>(null);
   const { done, toast } = useDone();
