@@ -16,6 +16,7 @@ import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { allocationsRef, bucketsRef, debtsRef, incomeLinesRef, investmentsRef, overspendJustificationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import { incomeLineView } from '@/src/core/shared/firestore/incomeLines';
 import { withDebtPlan } from '@/src/core/shared/firestore/debtPlanItems';
+import { dueMonths, monthEntries } from '@/src/core/shared/budget/paidEarly';
 import { plansIn } from '@/src/core/viewmodels/incomeLines';
 import { withIncomeLines } from '@/src/core/shared/budget/incomeLineItems';
 import { withoutWaiting, withOtherIncome, type MonthReturns } from '@/src/core/shared/budget/otherIncome';
@@ -120,9 +121,14 @@ export function useMonthBudget(monthOrNull: string | null) {
   const { ctx, loading: ctxLoading } = useCurrencyContext();
 
   // Debt repayments are planned on their debts only (issue 32): the basket's lines are read from the debts' plans.
+  // A payment linked to a one-time item counts in the month the item is due, whenever it was made (paidEarly.ts).
+  const monthTransactions = useMemo(() => {
+    const due = dueMonths(itemsByBucket as Record<string, (FirestoreBucketLineItem & { id: string })[]>, buckets);
+    return monthEntries(month, datedTransactions, linkedEver.filter(countsInFigures), due);
+  }, [month, itemsByBucket, buckets, datedTransactions, linkedEver]);
   const planned = useMemo(
-    () => withDebtPlan({ buckets, itemsByBucket: itemsByBucket as Record<string, (FirestoreBucketLineItem & { id: string })[]>, debts, transactions: datedTransactions, now: new Date() }),
-    [buckets, itemsByBucket, debts, datedTransactions]
+    () => withDebtPlan({ buckets, itemsByBucket: itemsByBucket as Record<string, (FirestoreBucketLineItem & { id: string })[]>, debts, transactions: monthTransactions, now: new Date() }),
+    [buckets, itemsByBucket, debts, monthTransactions]
   );
   const budget = useMemo(
     () => monthBudgetFrom({ month, buckets: planned.buckets, itemsByBucket: planned.itemsByBucket, transactions: planned.transactions, transfers: datedTransfers, linkedEver, allocations, justifications, accounts, categories: categoryDocs, incomeLines: incomeLineDocs, investments, invested, ctx }),

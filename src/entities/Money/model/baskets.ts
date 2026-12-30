@@ -5,6 +5,7 @@
 // month of their date, as Dreda counts them. Pure: tested in
 // test/moneyBaskets.test.ts.
 
+import { oneTimeMonth } from '@/src/core/shared/budget/paidEarly';
 import { addMonths, itemOccurrenceDetail, monthKeyOf, type BudgetItemLike } from '@/src/core/shared/budget/monthBudget';
 import { basketCadenceOf, type CadenceBasket } from '@/src/core/shared/budget/cadence';
 import type { BasketCadence, IncomeMode } from '@/src/core/shared/firestore/types';
@@ -183,7 +184,9 @@ export function buildBasketPlans({ buckets, itemsByBucket, payments, months, toD
         const list: PlanRow[] = [];
         for (const item of items) {
           const detail = itemOccurrenceDetail(item, month, b);
-          const recorded = (byItem.get(item.id) ?? []).filter((p) => monthKeyOf(p.date) === month);
+          // A one-time item's payments all count in its own month, whenever made (paidEarly.ts, James, 30 December 2026).
+          const itemMonth = oneTimeMonth(item, b);
+          const recorded = (byItem.get(item.id) ?? []).filter((p) => (itemMonth ?? monthKeyOf(p.date)) === month);
           const paidSum = r2(recorded.reduce((s, p) => s + p.amount, 0));
           if (!detail && paidSum <= 0) continue;
           const currency = item.currency ?? b.currency;
