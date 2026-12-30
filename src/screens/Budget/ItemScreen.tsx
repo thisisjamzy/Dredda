@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeftRight, Check, Combine, Clock, Lock, LockOpen, MessageSquare, MoreHorizontal, Pencil, Undo2 } from 'lucide-react';
 import { addMonths, monthKeyOf, type ItemMonth } from '@/src/core/shared/budget/monthBudget';
 import { basketCadenceOf } from '@/src/core/shared/budget/cadence';
+import { oneTimeMonth } from '@/src/core/shared/budget/paidEarly';
 import {
   amount,
   budgetItemView,
@@ -91,13 +92,15 @@ function Item({ data, source, basket }: { data: BudgetData; source: BudgetData['
     const ids = new Set(item?.transactionIds ?? []);
     const mine = data.txs.filter((t) => t.itemId === source.id || ids.has(t.id));
     const moved = data.transfers.filter((t) => t.itemId === source.id).map((t) => ({ id: t.id, date: t.date, month, name: source.name, amount: t.amount, walletId: t.fromId }));
-    const here = [...mine.filter((t) => t.month === month), ...moved].sort((a, b) => b.date.getTime() - a.date.getTime());
+    // A one-time item's payments are all its own, whenever they were made (James, 30 December 2026).
+    const oneTime = oneTimeMonth(source as never, basket as never) !== null;
+    const here = [...(oneTime ? mine : mine.filter((t) => t.month === month)), ...moved].sort((a, b) => b.date.getTime() - a.date.getTime());
     const before = mine.filter((t) => t.month < month && t.month >= addMonths(month, -5)).sort((a, b) => b.date.getTime() - a.date.getTime());
     const byMonth = new Map<string, number>();
     for (const t of before) byMonth.set(t.month, (byMonth.get(t.month) ?? 0) + t.amount);
     const average = byMonth.size ? [...byMonth.values()].reduce((s, n) => s + n, 0) / byMonth.size : null;
     return { rows: here.length ? here : before.slice(0, 5), earlier: here.length === 0 && before.length > 0, usual: average };
-  }, [data.txs, data.transfers, item, source, month]);
+  }, [data.txs, data.transfers, item, source, basket, month]);
 
   const closeMenu = (next: Form) => {
     setMenu(false);

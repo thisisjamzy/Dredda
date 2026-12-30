@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 import { query, Timestamp, where } from 'firebase/firestore';
 import { incomeSubtypeOfTransaction } from '@/src/core/shared/budget/flow';
 import { withDebtPlan } from '@/src/core/shared/firestore/debtPlanItems';
+import { dueMonths, monthEntries } from '@/src/core/shared/budget/paidEarly';
 import { withIncomeLines } from '@/src/core/shared/budget/incomeLineItems';
 import { withOtherIncome } from '@/src/core/shared/budget/otherIncome';
 import { monthReturns } from '@/src/core/shared/hooks/useMonthBudget';
@@ -19,7 +20,7 @@ import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { incomeLineView } from '@/src/core/shared/firestore/incomeLines';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
 import { allocationsRef, bucketsRef, debtsRef, incomeLinesRef, investmentsRef, reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
-import { countsInFigures, type FirestoreAllocation, type FirestoreBucket, type FirestoreDebt, type FirestoreIncomeLine, type FirestoreInvestment, type FirestoreReconciliation, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
+import { countsInFigures, type FirestoreAllocation, type FirestoreBucket, type FirestoreBucketLineItem, type FirestoreDebt, type FirestoreIncomeLine, type FirestoreInvestment, type FirestoreReconciliation, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { plansIn } from '@/src/core/viewmodels/incomeLines';
@@ -115,12 +116,14 @@ export function useFinance(from: Date): FinanceData {
     ];
 
     const built = new Map<string, MonthBudget>();
+    const dueOf = dueMonths(itemsByBucket as Record<string, (FirestoreBucketLineItem & { id: string })[]>, bucketDocs);
     const savedItemIds = new Set(bucketDocs.filter((b) => !b.archived).flatMap((b) => (itemsByBucket[b.id] ?? []).map((i) => i.id)));
     const budgetOf = (month: string): MonthBudget => {
       const hit = built.get(month);
       if (hit) return hit;
       // A payment made early or late belongs to the month it was for, too.
-      const here = dated.filter((t) => t.month === month || t.bucketItem?.month === month);
+      // A payment linked to a one-time item counts in the item's month (paidEarly.ts), as on Budget.
+      const here = monthEntries(month, dated.filter((t) => t.month === month || t.bucketItem?.month === month), dated.filter((t) => t.bucketItem), dueOf);
       const own = withIncomeLines(
         buildMonthBudget({
           month,
