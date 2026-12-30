@@ -2,7 +2,7 @@
 
 import { ChevronRight, HandCoins } from 'lucide-react';
 import { useMemo } from 'react';
-import { amount, debtMonth, debtsAhead, monthWord, useBudget, useDebts } from '@/src/entities/Money';
+import { amount, ownersOf, debtMonth, debtsAhead, monthWord, useBudget, useDebts } from '@/src/entities/Money';
 import { PressLink } from '@/src/shared/ui';
 import styles from './DebtMonth.module.css';
 
@@ -13,7 +13,7 @@ import styles from './DebtMonth.module.css';
 export function DebtPlanCard() {
   const data = useBudget(null);
   const debts = useDebts();
-  const view = useMemo(() => debtMonth(data.budget.items, debts.debts, data.now), [data.budget.items, debts.debts, data.now]);
+  const view = useMemo(() => debtMonth(data.budget.items, debts.debts, data.now, ownersOf(data.items)), [data.budget.items, debts.debts, data.now, data.items]);
   const next = useMemo(() => debtsAhead(debts.debts, data.now).find((d) => d.next.length) ?? null, [debts.debts, data.now]);
   if (data.loading || debts.loading || (view.groups.length === 0 && !next)) return null;
   return (

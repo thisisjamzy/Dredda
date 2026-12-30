@@ -55,13 +55,17 @@ export const FLAG_WORD: Record<DebtFlag, string> = {
   twice: 'More than one repayment this month',
 };
 
-const debtOf = (itemId: string, debts: DebtSource[]) => debts.find((d) => itemId.startsWith(`debt_${d.id}_`)) ?? null;
+// The debt a line belongs to: the debt stored on the line when known (an older line's id may not name it), else its id.
+const debtOf = (itemId: string, debts: DebtSource[], owners?: ReadonlyMap<string, string>) => {
+  const owner = owners?.get(itemId);
+  return debts.find((d) => (owner ? d.id === owner : itemId.startsWith(`debt_${d.id}_`))) ?? null;
+};
 
-export function debtMonth(items: ItemMonth[], debts: DebtSource[], now: Date): DebtMonth {
+export function debtMonth(items: ItemMonth[], debts: DebtSource[], now: Date, owners?: ReadonlyMap<string, string>): DebtMonth {
   const mine = items.filter((i) => i.bucketId === DEBT_BASKET_ID && !i.archived);
   const byDebt = new Map<string, DebtMonthGroup>();
   for (const i of mine) {
-    const debt = debtOf(i.itemId, debts);
+    const debt = debtOf(i.itemId, debts, owners);
     const key = debt?.id ?? `?${i.itemId}`;
     let g = byDebt.get(key);
     if (!g) {
@@ -119,4 +123,12 @@ export function debtsAhead(debts: DebtSource[], now: Date, count = 4): DebtAhead
     .filter((v) => v.open && v.side === 'owe')
     .map((v) => ({ id: v.id, name: v.name, left: v.left, next: v.due.slice(0, count).map((x) => ({ date: x.date, amount: x.amount })), more: Math.max(0, v.due.length - count), clearsOn: v.clearsOn }))
     .sort((a, b) => (a.next[0]?.date.getTime() ?? Infinity) - (b.next[0]?.date.getTime() ?? Infinity));
+}
+
+/** Each Debt repayments line's debt, as stored on the line. */
+export function ownersOf(items: Record<string, { id: string }[]>): Map<string, string> {
+  return new Map((items[DEBT_BASKET_ID] ?? []).flatMap((i) => {
+    const debtId = (i as { debtId?: string | null }).debtId;
+    return debtId ? [[i.id, debtId] as [string, string]] : [];
+  }));
 }
