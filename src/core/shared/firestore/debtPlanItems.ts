@@ -35,6 +35,17 @@ export function plansRepayments(d: FirestoreDebt): boolean {
   return (d.direction ?? 'owe') === 'owe' && (d.status ?? 'active') === 'active' && !d.archivedAt && d.currentBalance > 0.5;
 }
 
+const monthOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/** A kept line ends with its last payment's month (or its own date's, when it has no dated payment). */
+export function endAtLastPayment(i: Item): Item {
+  const dates = (i.payments ?? []).map((p) => p.date?.toDate?.()).filter((d): d is Date => Boolean(d));
+  const last = dates.length ? dates.reduce((a, b) => (b > a ? b : a)) : (i.completedAt?.toDate?.() ?? i.dueDate?.toDate() ?? null);
+  if (!last) return i;
+  const end = monthOf(last);
+  return { ...i, retiredAfter: i.retiredAfter && i.retiredAfter < end ? i.retiredAfter : end };
+}
+
 /** A stored line that holds a payment: kept as history. */
 export const paidLine = (i: Pick<FirestoreBucketLineItem, 'payments' | 'completed' | 'actualAmount'>) => Boolean(i.payments?.length || i.completed || (i.actualAmount ?? 0) > 0.004);
 
@@ -106,7 +117,9 @@ export interface DebtPlanInput {
  */
 export function withDebtPlan(input: DebtPlanInput): { buckets: FirestoreBucket[]; itemsByBucket: Record<string, Item[]>; transactions: FirestoreTransaction[] } {
   const stored = input.itemsByBucket[REPAYMENTS_BASKET_ID] ?? [];
-  const kept = stored.filter(paidLine);
+  // A paid line is history: it stays in the months it was paid, and never repeats into the months
+  // after (James, 30 December 2026: Car Loan, paid off on 20 December, was still planned in January).
+  const kept = stored.filter(paidLine).map(endAtLastPayment);
   const keptIds = new Set(kept.map((i) => i.id));
   const planned = input.debts.flatMap((d) => planLines(d, input.now)).filter((i) => !keptIds.has(i.id));
   // Repayments recorded with no line: a paid line each, and the entry linked to it here only.

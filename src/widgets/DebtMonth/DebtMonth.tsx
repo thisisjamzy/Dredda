@@ -104,7 +104,7 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
                   Open the debt to change its repayments
                 </PressLink>
               ) : (
-                <p className={styles.flag}>Its debt was deleted, but this line is still planned.</p>
+                <p className={g.paid >= g.planned - 0.5 ? styles.muted : styles.flag}>{g.paid >= g.planned - 0.5 ? 'Its debt was deleted. The payment is kept as a record.' : 'Its debt was deleted, but this line is still planned.'}</p>
               )}
             </li>
           ))}

@@ -75,3 +75,10 @@ test('the check lists copies no longer planned, changed ones and repayments that
   assert.deepEqual(c.changed.map((r) => [r.id, r.now?.amount]), [['debt_loan_s9', 250_000]]);
   assert.ok(c.added.length >= 1 && c.added.every((r) => r.id.startsWith('debt_loan_r')));
 });
+
+test('a paid line stops after its last payment: it never repeats into later months', () => {
+  const car = debt('car', { currentBalance: 0 });
+  const paid = stored('debt_car_old', 1_200_000, new Date(2026, 9, 21), { recurrence: { frequency: 'Monthly', interval: 1 } as never, payments: [{ id: 't1', kind: 'expense', amount: 1_200_000, date: ts(2026, 11, 20) }] as never });
+  const out = withDebtPlan({ buckets: [{ id: 'debt-repayments' } as never], itemsByBucket: { 'debt-repayments': [paid] }, debts: [car], transactions: [], now });
+  assert.equal(out.itemsByBucket['debt-repayments'][0].retiredAfter, '2026-12');
+});
