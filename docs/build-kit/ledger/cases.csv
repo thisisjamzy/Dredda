@@ -1,0 +1,91 @@
+id,area,case,what_breaks,how_it_is_handled,test
+C01,Links,One link to a basket is not enough,Paying school fees with a loan belongs to two baskets: School fees and the loan,"Two links on every entry: what it is for, and where the money came from",test
+C02,Links,An entry linked to both an item and its basket,"If the item moves, the two disagree",Link to the item only. The item says which basket,test
+C03,Links,One receipt covers two baskets,One link cannot hold two,"Two entries joined as a group. They show, undo and delete together",test
+C04,Links,"An expense paid part from salary, part from savings",One source cannot hold two,Two entries joined as a group,test
+C05,Links,An income turns out to be a return (issue 30),Today every payment is copied across,"Move the item to the investment. Its ID stays, so every payment follows",test
+C06,Links,An item is deleted but has payments,The link would point at nothing,"It is hidden, not removed, whenever anything links to it",test
+C07,Links,A basket changes type,A debt with savings items makes no sense,Each type allows only certain items. The change is refused if an item does not fit,test
+C08,Entries,A transfer inside one wallet,"It has the same from and to, which looks like a mistake",Refused as a transfer. Allowed only as set aside,test
+C09,Entries,Two currencies,One amount cannot be right for both wallets,The amount received must be given,test
+C10,Entries,A 24 dollar bill paid in francs,"14 700 against 24 never matches, and the rate moves",The entry also keeps how much of the item it paid: 24,test
+C11,Entries,A fee on an ordinary payment,Only transfers can have a fee today,Any entry can,test
+C12,Entries,A refund,Money in would look like income,Must be marked as a refund. It lowers spending,test
+C13,Entries,The same entry sent twice on a bad connection,Counted twice,"The phone makes the ID, so the second is the same entry",test
+C14,Entries,Two phones edit one entry,The last one wins and the other is lost,Each edit names the version it changed. The second is asked to look again,test
+C15,Entries,An entry is edited,"The build kit cancels it and makes a new one, which breaks links to its ID",The ID stays. What it was before goes to history,test
+C16,Entries,No connection,A wallet's balance cannot be checked,"The draft waits on the phone and saves when back online, as a normal entry",no: not solved
+C17,Entries,Travelling,An entry at 23:30 jumps to another day or month,The day is stored as it was where it happened,test
+C18,Income,Salary on 24 December for January,Counts in the wrong month,The entry says which month it counts in,test
+C19,Income,Paid twice a month,Both land on one month and look like one overpayment,Anything more often than monthly is matched by day,test
+C20,Income,Spending from a salary that has not come yet,Used is more than received,"Allowed, and the salary shows as short",test
+C21,Income,A loan or money paid back looks like income,Income is too high,The basket type decides. Only income baskets and returns count,test
+C22,Plans,Bill paid 3 months at once,All three amounts land on one month,One entry can pay several due days,test
+C23,Plans,Payment a day late,It matches no due day,The due day is chosen and saved with the entry. The first version failed this,test
+C24,Plans,One return covers several days,Only one day shows as paid,Both links hold a list of days. The first version failed this,test
+C25,Plans,Bill moved into next month,The payment counts for next month's bill,A due day keeps its first name when moved,test
+C26,Plans,"Bought early for a later month (TV stand, issue 33)",Shows as unplanned,"One-time items take every payment linked to them, whenever made",test
+C27,Plans,Amount changes from June,Past months change too,Each amount keeps the day it starts,test
+C28,Plans,Skipped by mistake (issue 18),It cannot come back,A skip is a record of its own. Remove it and the item is back,test
+C29,Plans,Two phones skip the same month,Two skips,"Both make the same ID, so there is one",test
+C30,Plans,Schedule changed after payments,Old payments match no due day,"They still count for the item, and are listed to check",test
+C31,Plans,Deleted payment (issue 16),The item stays paid,"Paid is never stored, always worked out",test
+C32,Budget lines,Work commute called overdue,Every line is treated as a bill,"Bit by bit lines are never overdue. They say what is left, and how much a day",test
+C33,Budget lines,Money left at the end of the month,It looks unpaid,Shown as good news. It stays in the wallet as free money unless you move it,test
+C34,Budget lines,One expense crosses the limit,All of it is flagged,"Only the part above. With 9 000 of 10 000 spent, 2 500 more is 1 500 over",test
+C35,Budget lines,You keep spending after a line is finished,"The app blocks it, or says nothing","It is recorded and flagged as overspent. The month's review asks: change the budget, or the habit?",test
+C36,Budget lines,Airtime bought once a week,A daily average warns you for nothing,"With no spending days set, it shows what is left and for how many days, with no daily figure",test
+C37,Budget lines,No working days left this month,The daily figure cannot be worked out,It shows only what is left,test
+C38,Budget lines,An emergency line is not used,You are reminded to pay it,It stays quiet,test
+C39,Budget lines,An emergency paid from an emergency line,Emergencies always count as unplanned,"It counts as planned, because you kept money for it, and is still marked as an emergency (decision B2)",test
+C40,Budget lines,Income that comes at random,Shown as late on a day it never had,Never late. It adds up towards the total you hope for,test
+C41,Budget lines,A line changes kind in June,Past months are judged by the new kind,The kind keeps the date it starts,test
+C42,Budget lines,"Today's lines with the wrong kind, or none",They all come across as bills,"Dredda suggests a kind from how you paid before, and you check the list",test
+C43,Savings,A goal kept in the everyday wallet,A transfer to itself,"Set aside: balance the same, free money lower",test
+C44,Savings,A goal spread over two wallets,Which wallet holds it?,Worked out for each wallet from its entries,test
+C45,Savings,Money leaves a savings wallet and no goal is named,Goals hold more than the wallet has,"Free money goes below 0, and Dredda asks which goal it came from",test
+C46,Savings,A goal that claims a share of a wallet,"A share follows the balance, so it cannot be entries",It stays a rule on the basket. Shares of one wallet cannot pass 100%,test
+C47,Debts,A repayment made outside Dredda,"No wallet, so no transaction",An off book entry,test
+C48,Debts,The lender pays the shop,Money never reaches a wallet,An off book entry with both links,test
+C49,Debts,A loan used to repay another loan,Counts as spending,Neither side is spending,test
+C50,Debts,The lender's interest differs from Dredda's,The balance drifts,The real interest can be typed on the repayment,test
+C51,Investments,A daily tontine with gaps (Akwa),Thousands of day records,"Only what differs is stored: a gap is one record from day to day. Gave 168 due, 146 paid, 21 missed, as in the design",test
+C52,Checks,"Money found missing, explained later",It is counted twice,The unexplained entry goes down by what is explained,test
+C53,Checks,"A forgotten transfer: 10 000 missing in one wallet, 10 000 extra in another",An entry could explain only one gap,One transfer can explain both gaps at once,test
+C54,Checks,You add an old expense dated before the last balance check,"The money is taken out twice: once as missing, once as the expense","Dredda asks if it explains the missing money. If it does, the missing amount goes down by the same amount",test
+C55,Checks,A late entry in a closed month,Final figures change,Refused. Record it in the open month with a note,test
+C56,Paying yourself back,Owing yourself treated like any debt,"You seem to owe more than you do, and money put back looks spent","Shown apart from what you owe others. Money put back stays yours, kept aside in a wallet",test
+C57,Paying yourself back,The expense and its payback,40 000 counts as spending twice,"It is spending once, on the day you spent it. Putting money back is never spending",test
+C58,Paying yourself back,The expense is deleted or refunded,You still owe yourself for it,The two are joined. Delete one and the other goes. A refund lowers what you owe,test
+C59,Paying yourself back,Cutting a bill to pay it back,Rent goes unpaid,"Dredda only suggests cuts from money spent bit by bit, never from bills or repayments",test
+C60,Paying yourself back,You cannot put back this month's amount,"Another overdue bill, and guilt","Never late. The plan stretches, or you let the rest go",test
+C61,Paying yourself back,You are asked for every small thing,People stop recording,The reason is one tap and can be skipped. Paying back is only offered above an amount you set. Small ones are offered together at month end,test
+C62,Paying yourself back,The expense was paid with a loan,You owe it twice: to the lender and to yourself,Not offered. The loan already has its repayments,test
+C63,Paying yourself back,The expense was paid from a savings goal,The goal stays short,What you put back goes to that goal,test
+C64,Paying yourself back,"It is later added to a basket, so it is planned",You still pay yourself back for a planned expense,Dredda asks if you still want to,test
+C65,Sharing,Some money is private,Sharing shows everything,Each person keeps their own ledger and can join others. Private money stays in your own,test
+C66,Sharing,You put your own money into the shared ledger,A transfer cannot cross two ledgers,"Two entries joined as a pair: out of yours, into the shared one. A total over your ledgers counts it once",test
+C67,Sharing,Your partner looks at that money,The link shows your private wallet,"They see only ""From Ama"", never the wallet or its balance",test
+C68,Sharing,Both record the same payment,Counted twice,"Same day, amount and wallet within a short time: Dredda asks before saving the second",test
+C69,Sharing,Both spend from one wallet at the same moment,One change to the balance is lost,The balance changes in the same save as the entry. The second save starts again from the new balance,test
+C70,Sharing,One person deletes or changes what the other recorded,Work is lost and nobody knows why,History keeps the old values and who changed them. Anyone who can edit can undo it,test
+C71,Sharing,Someone leaves,Their entries lose their name,"The entries stay, with their name. Their access ends at once",test
+C72,Sharing,The only owner leaves or closes their account,Nobody is in charge of the ledger,They must hand it over or close it first,test
+C73,Sharing,Two people separate,Both need the records,One keeps the ledger and the other takes a full copy (decision B7),test
+C74,Sharing,"One lives in Lagos, the other in Douala",Days and currency differ for each,The ledger has one home currency and time zone. Each person chooses the currency they see,test
+C75,Sharing,An invite is passed on to someone else,A stranger sees your money,"Each invite is for one email, works once and runs out after 7 days",test
+C76,Sharing,A bill is paid by one person,The other is still reminded,"Reminders come from the shared bill, so both clear. Muting is each person's own",test
+C77,Growth,Baskets become too big an object,The 65 fields of today's basket item again,A field that only one type needs goes in that type's group. Nothing worked out is ever stored on a basket,test
+C78,Growth,Years of entries in one debt or goal,Slow to add up,"Closed months keep each basket's figures, so only later entries are added",test
+C79,The move,An income line and an item share one ID,They would overwrite each other,"They are the same income, so they are joined. Differences are shown to you first",test
+C80,The move,A repayment and its transaction,Counted twice,"Joined into one entry. If the amounts differ, it is listed for you",test
+C81,The move,"Entries in pairs, for unaccounted money",Counted twice,"Joined, then every wallet balance is compared",test
+C82,The move,Old payments with no due day saved,They match nothing,"The day is worked out as Dredda does today, then saved",test
+C83,The move,A link that points at nothing,The entry has no home,"Listed for you, never guessed",test
+C84,The move,A line is also an investment of its own,A line can only be in one basket,"A basket can sit inside another, one level deep. The outer one adds up the ones inside",test
+C85,The move,"A basket with no lines, such as a savings basket","Entries link to lines, so there is nothing to link to",Every basket starts with one line of its own,test
+C86,The move,A debt was deleted but its entries stayed,The loan looks like income and the repayments like spending,"The debt is rebuilt as paid off. From now on, a debt with entries is hidden, never removed",test
+C87,The move,A loan came in but was never linked to its debt,It counts as income,"Joined when the name and amount match. If the amounts differ, you are asked",test
+C88,The move,An expense was paid from the hidden Unaccounted wallet,It has no real wallet,"You say which wallet it came from, and that wallet's missing money goes down",test
+C89,The move,Missing money you have accepted,Dredda keeps asking about it,Marked as accepted. It stays in the history and is no longer asked about,test
+C90,The move,An older Dreda file is imported later,It has the old shape,The import goes through the same upgrade,test

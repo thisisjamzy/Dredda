@@ -1,0 +1,542 @@
+today_collection,today_field,what_it_holds,action,new_collection,new_field,how
+accounts,id,"The record's ID. It never changes, so links can rely on it",Stays,wallets,id,
+accounts,ref,"Its short code, also kept in refs",Goes,,,The ID is enough
+accounts,name,"The wallet's own name, such as Everyday",Stays,wallets,name,
+accounts,type,"Kind of wallet: current account, mobile money, cash, savings account, prepaid card, or System",Stays,wallets,type,
+accounts,currency,The one currency the wallet holds,Stays,wallets,currency,
+accounts,startingBalance,What it held when it was added,Moves,entries,amount,An opening entry
+accounts,currentBalance,What it holds now. The app adds or takes away with every entry,Moves,wallets,balance,
+accounts,notes,Free text,Stays,wallets,notes,
+accounts,archived,True once the wallet is deleted by the user,Moves,wallets,visibility,
+accounts,notSpendable,True when the wallet is blocked and counts as savings,Moves,wallets,blocked,
+accounts,frozen,Dreda's older block: no entries in or out. Dredda clears it on unblock,Moves,wallets,blocked,
+accounts,lockedAmount,Part of the balance held back as savings,Moves,entries,forItemId,A set aside entry for a savings basket
+accounts,balanceAdjustments,"Changes to the balance made by balance checks, not by entries",Moves,entries,amount,Adjustment entries
+accounts,unaccountedClears,Unaccounted wallet only: each time its balance was cleared,Moves,entries,amount,Adjustment entries
+accounts,usableForPlan,A savings wallet the forecast may count on. No Dredda screen uses it,Goes,,,Not used
+accounts,shortName,"Short label for charts, such as EVD",Stays,wallets,shortName,
+accounts,isSystemWallet,True only for the Unaccounted wallet,Goes,,,The Unaccounted wallet goes
+accounts,systemType,Which system wallet it is: unjustified,Goes,,,The Unaccounted wallet goes
+accounts,color,Dreda's wallet colour. Dredda uses cardTone,Goes,,,colour does this job
+accounts,feeSchedule,Dreda's first way of keeping transfer fees,Goes,,,Not used
+accounts,feeRates,Dreda's later table of fees by kind of move,Goes,,,Not used. Dredda never works out fees
+accounts,use,What the wallet is for (Dredda's own),Stays,wallets,use,
+accounts,cardTone,"Card colour: one of twelve names, or a hex colour (Dredda's own)",Moves,wallets,colour,
+accounts,createdAt,When it was made,Stays,wallets,createdAt,
+accounts,updatedAt,When it was last changed,Stays,wallets,updatedAt,
+transactions,id,"The record's ID. It never changes, so links can rely on it",Stays,entries,id,
+transactions,ref,"Its short code, also kept in refs",Goes,,,The ID is enough
+transactions,date,The day it counts on,Moves,entries,day,
+transactions,occurredAt,The exact date and time it happened,Moves,entries,at,
+transactions,timeSource,Whether the time was picked or is the save time,Goes,,,at is always set
+transactions,loggedAt,When it was saved,Moves,entries,createdAt,
+transactions,type,"Expense, Income or Savings",Stays,entries,type,
+transactions,direction,Inflow or Outflow,Moves,entries,type,
+transactions,amount,"Always above 0, in the wallet's currency",Stays,entries,amount,
+transactions,signedAmount,The same amount with a plus or minus,Goes,,,Worked out from entries
+transactions,month,yyyy-MM of the date,Stays,entries,month,
+transactions,description,"What it was, or a note",Stays,entries,description,
+transactions,accountId,The wallet,Moves,entries,fromWalletId,"Or toWalletId, for money in"
+transactions,categoryId,The category,Stays,entries,categoryId,
+transactions,bucketItem,The basket and item it pays for,Moves,entries,forItemId,"Or sourceItemId, for income"
+transactions,forMonth,"The month it counts for, when that is not the month of its date",Moves,entries,month,
+transactions,incomeLineId,The income line it came in on,Moves,entries,sourceItemId,
+transactions,fundingLineId,The income or loan that paid for it,Moves,entries,sourceItemId,
+transactions,fundingSource,"How that was chosen: from the item, suggested, or by the user",Moves,entries,sourceHow,
+transactions,incomeSubtype,"Earned, other, or borrowed money",Moves,entries,incomeKind,Borrowed money links to the debt instead
+transactions,emergency,An unplanned expense that was an emergency,Moves,entries,unplannedWhy,emergency
+transactions,linkedDebtId,The debt it belongs to,Moves,entries,forItemId,"Or sourceItemId, for money borrowed or paid back to you"
+transactions,isDebtRepayment,True when it repays a debt,Goes,,,The link says so
+transactions,linkedInvestmentId,The investment it belongs to,Moves,entries,forItemId,"Or sourceItemId, for returns"
+transactions,investmentPart,"put_in, reinvested, return or closing",Goes,,,Which link is used says so
+transactions,investmentDue,For a return: the day it was expected,Moves,entries,sourcePeriods,
+transactions,importId,"The row's ID in the imported file, so it is never added twice",Stays,entries,importId,
+transactions,isHistoricBackfill,Made by an import or a backfill,Goes,,,batchId says so
+transactions,backfillBatchId,The import or backfill it came from,Moves,entries,batchId,
+transactions,isUnjustifiedAdjustment,Explains part of the unaccounted money,Moves,entries,explainsIds,
+transactions,pairedTransferId,The transfer in or out of the Unaccounted wallet made with it,Goes,,,The pair becomes one entry
+transactions,isFrozenSavings,Savings kept in the same wallet,Moves,entries,type,set_aside
+transactions,excluded,Kept in the list but counted nowhere,Moves,entries,status,
+transactions,excludedReason,Why it is not counted,Moves,history,report,
+transactions,excludedAt,When it stopped counting,Moves,history,at,
+transactions,rateToBase,The exchange rate kept when it was saved,Stays,entries,rateToBase,
+transactions,rateSource,"Market rate, or the user's own exchange",Stays,entries,rateSource,
+transactions,exchangeId,The exchange the rate came from,Goes,,,"The exchange is an entry itself, with its rate"
+transactions,createdBy,Who recorded it,Stays,entries,createdBy,
+transactions,createdAt,When it was made,Stays,entries,createdAt,
+transactions,updatedAt,When it was last changed,Stays,entries,updatedAt,
+transfers,id,"The record's ID. It never changes, so links can rely on it",Stays,entries,id,
+transfers,ref,"Its short code, also kept in refs",Goes,,,The ID is enough
+transfers,date,The day it counts on,Moves,entries,day,
+transfers,occurredAt,The exact date and time,Moves,entries,at,
+transfers,timeSource,Whether the time was picked or is the save time,Goes,,,at is always set
+transfers,loggedAt,When it was saved,Moves,entries,createdAt,
+transfers,description,What it was,Stays,entries,description,
+transfers,fromAccountId,The wallet the money left,Moves,entries,fromWalletId,
+transfers,toAccountId,The wallet it went to,Moves,entries,toWalletId,
+transfers,amount,The amount sent,Stays,entries,amount,
+transfers,charges,"What the move cost, taken from the first wallet",Moves,entries,fee,
+transfers,toAmount,"The amount received, when the currencies differ",Stays,entries,toAmount,
+transfers,toCurrency,The currency received,Goes,,,The wallet says so
+transfers,kind,"Such as Wallet to wallet, or Wallet to savings",Goes,,,type and the links say so
+transfers,notes,Free text,Moves,entries,description,
+transfers,forMonth,The month whose items it pays for,Moves,entries,month,
+transfers,bucketItem,The basket item it fulfils,Moves,entries,forItemId,
+transfers,goalId,The savings goal or savings basket it adds to,Moves,entries,forItemId,
+transfers,debtId,The loan the money came from,Moves,entries,sourceItemId,
+transfers,fundingLineId,The income it moves money for,Moves,entries,sourceItemId,
+transfers,fundingSource,How that was chosen,Moves,entries,sourceHow,
+transfers,isHistoricBackfill,Made by an import or a backfill,Goes,,,batchId says so
+transfers,backfillBatchId,The import or backfill it came from,Moves,entries,batchId,
+transfers,rateToBase,The exchange rate kept when it was saved,Stays,entries,rateToBase,
+transfers,rateSource,"Market rate, or the user's own exchange",Stays,entries,rateSource,
+transfers,exchangeId,The exchange it belongs to,Goes,,,The exchange is this entry
+transfers,createdBy,Who recorded it,Stays,entries,createdBy,
+transfers,createdAt,When it was made,Stays,entries,createdAt,
+categories,id,"The record's ID. It never changes, so links can rely on it",Stays,categories,id,
+categories,ref,"Its short code, also kept in refs",Goes,,,The ID is enough
+categories,name,Such as Food or Salary,Stays,categories,name,
+categories,transactionType,"Expense, Income or Savings",Moves,categories,type,
+categories,group,Optional group name,Stays,categories,group,
+categories,notes,What the category covers,Stays,categories,notes,
+categories,archived,True once removed,Moves,categories,visibility,
+categories,needsReview,Set by an old import. No Dredda screen uses it,Goes,,,Not used
+exchanges,id,"The record's ID. It never changes, so links can rely on it",Stays,entries,id,
+exchanges,date,When,Moves,entries,day,
+exchanges,fromAccountId,The wallet that gave,Moves,entries,fromWalletId,
+exchanges,fromAmount,What was given,Moves,entries,amount,
+exchanges,fromCurrency,In which currency,Goes,,,The wallet says so
+exchanges,toAccountId,The wallet that received,Moves,entries,toWalletId,
+exchanges,toAmount,What was received,Stays,entries,toAmount,
+exchanges,toCurrency,In which currency,Goes,,,The wallet says so
+exchanges,rateToBase,What one unit cost in the home currency,Stays,entries,rateToBase,
+exchanges,transferId,The transfer made with it,Goes,,,They become one entry
+exchangeRates,id,"The record's ID. It never changes, so links can rely on it",Stays,rates,id,
+exchangeRates,rateToBase,What one unit is worth in the home currency,Moves,rates,rates,
+exchangeRates,notes,Where the rate came from,Moves,rates,source,
+exchangeRates,updatedAt,When it was last changed,Moves,rates,id,
+rateHistory,id,"The record's ID. It never changes, so links can rely on it",Stays,rates,id,
+rateHistory,rates,Every currency's rate that day,Stays,rates,rates,
+rateHistory,source,market,Stays,rates,source,
+goals,id,"The record's ID. It never changes, so links can rely on it",Stays,baskets,id,
+goals,ref,"Its short code, also kept in refs",Goes,,,The ID is enough
+goals,name,Such as Monthly bills,Stays,baskets,name,
+goals,description,A line about it,Stays,baskets,description,
+goals,type,"Expense, Income, Savings or Transfer",Stays,baskets,type,
+goals,currency,The currency of its amounts,Stays,baskets,currency,
+goals,archived,True once deleted by the user,Moves,baskets,visibility,
+goals,notes,Free text,Stays,baskets,notes,
+goals,totalAmount,Sum of its items,Goes,,,Worked out from entries
+goals,lineItemCount,How many items,Goes,,,Worked out
+goals,completedLineItemCount,How many are finished,Goes,,,Worked out
+goals,amountCompleted,Sum of finished items,Goes,,,Worked out from entries
+goals,cadence,"How often it repeats: Daily, Weekly, Monthly, Quarterly, Yearly, Custom, Once",Moves,baskets,repeat,
+goals,cadenceRule,The rule behind Custom,Moves,baskets,repeat,
+goals,repeats,Older: monthly or once,Moves,baskets,repeat,
+goals,startMonth,The first month it applies,Moves,baskets,startsOn,
+goals,deadline,When it ends or is due,Moves,baskets,endsOn,"Or the target's date, for savings"
+goals,amountsKind,"Fixed or Variable, as the user set it (Dredda's own)",Moves,baskets,fixed,
+goals,kind,"Dreda's Fixed or Variable, set by the form",Goes,,,fixed does this job
+goals,incomeWindow,"The days its income arrives between, such as the 24th to the 5th",Moves,baskets,income,
+goals,savingsPlan,"Money already set aside, and how it grows",Moves,baskets,savings,Set amounts become set aside entries. A share of a wallet stays a rule
+goals,targetAmount,Savings: the amount to reach,Moves,baskets,target,
+goals,goalOfferDismissed,The user said no to turning it into a goal,Goes,,,Not used
+goals,categoryId,Default category for new items,Moves,baskets,defaults,
+goals,defaultPaidFrom,"Default wallet or income for new items, as text such as account:abc",Moves,baskets,defaults,
+goals,defaultLineId,Default income for new items,Moves,baskets,defaults,
+goals,defaultDebtId,Default loan for new items,Moves,baskets,defaults,
+goals,fundingLineId,Older: the income that pays for the basket,Moves,items,paidBy,
+goals,automationDefault,How new items prepare payments,Goes,,,Not used
+goals,managed,debt_repayments when the app keeps the basket itself,Goes,,,Debts hold their own repayments
+goals,investment,Every expense in it goes into an investment,Moves,baskets,type,investment
+goals,closedMonths,"Months closed, with a note on how each went",Moves,changes,kind,closed
+goals,splitFrom,The basket it was split out of,Goes,,,Old trace
+goals,createdAt,When it was made,Stays,baskets,createdAt,
+goals,updatedAt,When it was last changed,Stays,baskets,updatedAt,
+goals/{id}/lineItems,id,"The record's ID. It never changes, so links can rely on it",Stays,items,id,
+goals/{id}/lineItems,ref,"Its short code, also kept in refs",Goes,,,The ID is enough
+goals/{id}/lineItems,goalId,The basket it belongs to,Moves,items,basketId,
+goals/{id}/lineItems,name,Such as Electricity,Stays,items,name,
+goals/{id}/lineItems,description,A line about it,Stays,items,description,
+goals/{id}/lineItems,visibility,"Visible, archived or deleted (28 Dec 2026)",Stays,items,visibility,
+goals/{id}/lineItems,amount,The usual amount,Moves,items,amounts,
+goals/{id}/lineItems,currency,When it differs from the basket's,Stays,items,currency,
+goals/{id}/lineItems,categoryId,The category,Stays,items,categoryId,
+goals/{id}/lineItems,accountId,"The wallet it is paid from, or into",Moves,items,fromWalletId,"Or toWalletId, for income"
+goals/{id}/lineItems,toAccountId,Transfers and savings: the wallet it goes to,Moves,items,toWalletId,
+goals/{id}/lineItems,charges,Transfers: the planned cost,Moves,items,fee,
+goals/{id}/lineItems,itemKind,"payment, allowance or set_aside",Moves,items,behaviour,
+goals/{id}/lineItems,recurrence,"Its own schedule, when it differs from the basket's",Moves,items,repeat,
+goals/{id}/lineItems,dueDate,When it is due,Stays,items,dueDate,
+goals/{id}/lineItems,activeFrom,The first month it applies,Moves,items,repeat,
+goals/{id}/lineItems,retiredAfter,The last month it applies,Moves,items,repeat,Its last day
+goals/{id}/lineItems,expenseKind,Fixed or variable,Moves,baskets,fixed,
+goals/{id}/lineItems,incomeSubtype,"Earned, other or borrowed",Moves,items,incomeKind,
+goals/{id}/lineItems,incomeMode,"Lump sum, or bit by bit",Moves,items,behaviour,
+goals/{id}/lineItems,confidence,Income: Confirmed or Expected,Moves,items,certainty,
+goals/{id}/lineItems,savingsMode,Absolute or flexible,Moves,items,necessity,Absolute becomes Must have
+goals/{id}/lineItems,targetAmount,Set aside: the amount to reach,Moves,baskets,target,A set aside with a target becomes a savings basket
+goals/{id}/lineItems,targetDate,Set aside: by when,Moves,baskets,target,
+goals/{id}/lineItems,excludedMonths,Months it is skipped,Moves,changes,kind,skipped
+goals/{id}/lineItems,monthOverrides,A different amount or day for one month,Moves,changes,amount,
+goals/{id}/lineItems,scheduleOverrides,A payment moved for one month,Moves,changes,due,
+goals/{id}/lineItems,closedFor,"Closed for one month, with what was left",Moves,changes,kind,closed
+goals/{id}/lineItems,changesFrom,"Changes from a month on: amount, day, kind, income",Moves,items,amounts,"Amounts, day and sources each keep the date they start"
+goals/{id}/lineItems,monthJustifications,Why a month went over,Moves,changes,reason,
+goals/{id}/lineItems,funding,"The incomes that pay for it, with amounts",Moves,items,paidBy,
+goals/{id}/lineItems,fundingOverrides,"The same, for one month",Moves,changes,paidBy,
+goals/{id}/lineItems,fundingLineId,Older: one income,Moves,items,paidBy,
+goals/{id}/lineItems,remainderItemId,Income: the item that gets what is left,Goes,,,Not used
+goals/{id}/lineItems,fundedByGoalId,Paid from this savings basket first,Moves,items,paidBy,
+goals/{id}/lineItems,investmentId,The investment its expenses go into,Moves,items,basketId,The item moves into the investment
+goals/{id}/lineItems,plannedDebtId,The loan this income stands for,Moves,items,basketId,The item moves into the debt
+goals/{id}/lineItems,debtId,The debt it repays,Goes,,,Debts hold their own repayments
+goals/{id}/lineItems,scheduledRepaymentId,Which planned repayment,Goes,,,Debts hold their own repayments
+goals/{id}/lineItems,completed,"Finished, no more payments expected",Goes,,,Worked out from entries. Dropped or finished by hand becomes closed
+goals/{id}/lineItems,completedAt,When it was finished,Goes,,,Worked out from entries
+goals/{id}/lineItems,payments,A copy of every payment made,Goes,,,Worked out from entries
+goals/{id}/lineItems,actualAmount,A copy of the total paid,Goes,,,Worked out from entries
+goals/{id}/lineItems,expenseId,A copy of the last payment's ID,Goes,,,Worked out from entries
+goals/{id}/lineItems,transferId,A copy of the last transfer's ID,Goes,,,Worked out from entries
+goals/{id}/lineItems,addedToBudget,Older flag,Goes,,,Old flag
+goals/{id}/lineItems,budgetRuleId,Older link,Goes,,,Old link
+goals/{id}/lineItems,automation,"Off, remind or prepare the payment",Moves,items,remind,Only Remind is kept
+goals/{id}/lineItems,subItems,"A small checklist, such as a shopping list",Moves,items,checklist,
+goals/{id}/lineItems,priority,"Low, Medium, High or Urgent",Stays,items,priority,
+goals/{id}/lineItems,necessity,Must have or nice to have,Stays,items,necessity,
+goals/{id}/lineItems,rank,Manual order,Moves,items,order,
+goals/{id}/lineItems,rollover,Roll what is left into next month,Goes,,,Not used
+goals/{id}/lineItems,availableFrom,When an allowance is released,Goes,,,Hardly used
+goals/{id}/lineItems,notBefore,Not to be paid before,Goes,,,Not used
+goals/{id}/lineItems,neededBy,Needed by this day,Stays,items,neededBy,
+goals/{id}/lineItems,splittable,Can be paid in parts,Goes,,,Not used
+goals/{id}/lineItems,splitGroupId,Joins the parts of one split item,Goes,,,Not used
+goals/{id}/lineItems,penaltyIfLate,Late payment has a penalty,Goes,,,Not used
+goals/{id}/lineItems,postponeHistory,"Each time it was put off, with why",Moves,history,report,
+goals/{id}/lineItems,status,"dropped, when decided against",Moves,items,visibility,Dropped becomes archived
+goals/{id}/lineItems,source,"Where it came from: budget line, plan item, want to buy",Goes,,,Dreda's planner only
+goals/{id}/lineItems,notes,Free text,Stays,items,notes,
+goals/{id}/lineItems,createdAt,When it was made,Stays,items,createdAt,
+goals/{id}/lineItems,updatedAt,When it was last changed,Stays,items,updatedAt,
+incomeLines,id,"The record's ID. It never changes, so links can rely on it",Stays,items,id,
+incomeLines,name,Such as Salary,Stays,items,name,
+incomeLines,kind,"Salary, business, freelance, investment return or other",Moves,items,incomeKind,
+incomeLines,mode,"Lump sum, or bit by bit",Moves,items,behaviour,
+incomeLines,amount,"Per time, or per month for bit by bit",Moves,items,amounts,
+incomeLines,trickleEvery,Bit by bit: every day or week,Moves,items,repeat,
+incomeLines,trickleAmount,Bit by bit: how much each time,Moves,items,amounts,
+incomeLines,cadence,How often it comes,Moves,items,repeat,
+incomeLines,expectedOn,The day it is expected,Moves,items,dueDate,Or the first day it repeats
+incomeLines,walletId,The wallet it lands in,Moves,items,toWalletId,
+incomeLines,currency,When it differs from the home one,Stays,items,currency,
+incomeLines,linkedExpenseId,The expense that bought the investment,Moves,items,basketId,The item moves into the investment
+incomeLines,legacyBucketId,The old basket it came from,Moves,items,basketId,
+incomeLines,archived,True once stopped,Moves,items,visibility,
+incomeLines,changesFrom,A new amount from a month on,Moves,items,amounts,
+incomeLines,monthOverrides,A different amount for one month,Moves,changes,amount,
+incomeLines,forecast,"Money that might come: planned or did not happen, and how sure",Moves,items,certainty,
+incomeLines,visibility,"Visible, archived or deleted",Stays,items,visibility,
+incomeLines,createdAt,When it was made,Stays,items,createdAt,
+incomeLines,updatedAt,When it was last changed,Stays,items,updatedAt,
+savingsGoals,id,"The record's ID. It never changes, so links can rely on it",Stays,baskets,id,
+savingsGoals,name,Such as Roof fund,Stays,baskets,name,
+savingsGoals,target,The amount to reach,Stays,baskets,target,
+savingsGoals,targetDate,By when,Moves,baskets,target,
+savingsGoals,walletId,The wallet that holds it,Moves,items,toWalletId,
+savingsGoals,sources,"What feeds it: incomes, loans or one-off money",Moves,items,paidBy,
+savingsGoals,alreadySaved,What was there when it was made,Moves,entries,amount,A set aside entry
+savingsGoals,legacyBucketId,The savings basket it came from,Goes,,,Joined with that basket
+savingsGoals,archived,True once removed,Moves,baskets,visibility,
+savingsGoals,createdAt,When it was made,Stays,baskets,createdAt,
+savingsGoals,updatedAt,When it was last changed,Stays,baskets,updatedAt,
+budgetMonths,id,"The record's ID. It never changes, so links can rely on it",Stays,months,id,
+budgetMonths,setupAt,When the month was opened,Goes,,,Nothing to set up
+budgetMonths,counts,How many lines it began with,Goes,,,Nothing to set up
+budgetMonths,lineKeys,Which lines,Goes,,,Nothing to set up
+budgetMonths,reviewedAt,When it was reviewed,Stays,months,reviewedAt,
+budgetMonths,bannerDismissedAt,When the banner was closed,Goes,,,Not used
+budgetMonths,incomeSnoozed,Income answered with Not yet,Moves,months,snoozed,
+allocations,id,"The record's ID. It never changes, so links can rely on it",Stays,changes,id,
+allocations,month,The month it was made for,Moves,changes,from,
+allocations,months,Every month it touches,Goes,,,from and toPeriod say so
+allocations,from,"What gives: an item, money not planned, or savings",Moves,changes,itemId,
+allocations,to,What receives,Moves,changes,toItemId,
+allocations,amount,How much of the plan moves,Stays,changes,amount,
+allocations,currency,The currency it was typed in,Goes,,,The item says so
+allocations,reason,"Leftover, cover an overspend, borrow from next month, or return",Stays,changes,reason,
+allocations,transferId,The transfer made with it,Moves,changes,entryId,
+allocations,reverseTransferId,The transfer that undid it,Goes,,,Undone with the change
+allocations,justificationId,The explanation it belongs to,Moves,changes,groupId,
+allocations,note,Free text,Stays,changes,note,
+allocations,revertedAt,When it was undone,Moves,changes,status,
+allocations,createdBy,Who made it,Stays,changes,createdBy,
+allocations,createdAt,When it was made,Stays,changes,createdAt,
+overspendJustifications,id,"The record's ID. It never changes, so links can rely on it",Stays,changes,id,
+overspendJustifications,month,The month,Moves,changes,from,
+overspendJustifications,bucketId,The basket,Moves,changes,basketId,
+overspendJustifications,itemId,"The item, or none for the whole basket",Stays,changes,itemId,
+overspendJustifications,currency,Its currency,Goes,,,The item says so
+overspendJustifications,overspendAmount,How much over,Moves,changes,amount,
+overspendJustifications,coveredByAdjustments,Covered from the plan,Goes,,,Worked out from the group
+overspendJustifications,externalSources,"Covered from elsewhere: savings, a loan, extra income",Moves,changes,answers,
+overspendJustifications,uncoveredAmount,Left open,Moves,changes,answers,
+overspendJustifications,items,"The same, for each item",Moves,changes,itemId,"One change for each item, in one group"
+overspendJustifications,adjustmentIds,The budget moves that covered it,Moves,changes,groupId,
+overspendJustifications,reason,Why it happened,Stays,changes,reason,
+overspendJustifications,awareness,"Known at the time, or found later",Moves,changes,answers,
+overspendJustifications,noticedOn,When it was noticed,Moves,changes,answers,
+overspendJustifications,avoidability,"Avoidable, partly or not",Moves,changes,answers,
+overspendJustifications,note,Free text,Stays,changes,note,
+overspendJustifications,attachments,Files (never used),Goes,,,Not used
+overspendJustifications,status,"settled, partially_settled or reverted",Stays,changes,status,
+overspendJustifications,followsUp,Earlier explanations it completes,Moves,changes,groupId,
+overspendJustifications,createdBy,Who made it,Stays,changes,createdBy,
+overspendJustifications,revertedAt,When it was undone,Moves,changes,status,
+overspendJustifications,createdAt,When it was made,Stays,changes,createdAt,
+overspendJustifications,updatedAt,When it was last changed,Stays,changes,updatedAt,
+moveResolutions,id,"The record's ID. It never changes, so links can rely on it",Stays,history,id,
+moveResolutions,fromWalletId,The wallet money was to leave,Moves,history,report,
+moveResolutions,toWalletId,The wallet it was to reach,Moves,history,report,
+moveResolutions,month,The month,Moves,history,report,
+moveResolutions,how,"Paid from the wallet, in cash, from another wallet, or not needed",Moves,history,report,
+moveResolutions,amount,How much no longer has to move,Moves,history,report,
+moveResolutions,itemIds,The items it covers,Moves,history,report,
+moveResolutions,viaWalletId,The wallet really used,Moves,history,report,
+moveResolutions,at,When it was recorded,Stays,history,at,
+transactionTemplates,id,"The record's ID. It never changes, so links can rely on it",Stays,items,id,
+transactionTemplates,name,The template's label,Stays,items,name,
+transactionTemplates,type,"expense, income, transfer or savings",Moves,items,direction,
+transactionTemplates,categoryId,The category,Stays,items,categoryId,
+transactionTemplates,description,What it was,Stays,items,description,
+transactionTemplates,amount,"The amount, or blank when it varies",Moves,items,amounts,
+transactionTemplates,accountId,The wallet,Moves,items,fromWalletId,
+transactionTemplates,toAccountId,The wallet it goes to,Moves,items,toWalletId,
+transactionTemplates,charges,The usual fee,Moves,items,fee,
+transactionTemplates,savingsMode,Moved or frozen,Moves,items,direction,
+transactionTemplates,basketId,The basket,Goes,,,The item says so
+transactionTemplates,basketItemId,The basket item,Moves,items,id,"When it matches an item, that item becomes the template"
+transactionTemplates,repeat,"None, daily, weekly or monthly",Stays,items,repeat,
+transactionTemplates,repeatDay,Which day,Moves,items,repeat,
+transactionTemplates,remind,Remind on the day,Stays,items,remind,
+transactionTemplates,lastUsedAt,Last used,Goes,,,Worked out
+transactionTemplates,lastSkippedOn,Last skipped,Moves,changes,kind,skipped
+transactionTemplates,archived,True once removed,Moves,items,visibility,
+transactionTemplates,createdAt,When it was made,Stays,items,createdAt,
+transactionTemplates,updatedAt,When it was last changed,Stays,items,updatedAt,
+debts,id,"The record's ID. It never changes, so links can rely on it",Stays,baskets,id,
+debts,ref,"Its short code, also kept in refs",Goes,,,The ID is enough
+debts,name,Such as MoMo Advance,Stays,baskets,name,
+debts,description,A line about it,Stays,baskets,description,
+debts,lender,"Who it is owed to, or who owes it",Moves,baskets,debt,
+debts,direction,"Money you owe, or money owed to you",Moves,baskets,debt,
+debts,debtType,cash (it landed in a wallet) or existing (record only),Goes,,,"The first entry says so: into a wallet, or off book"
+debts,status,"active, forgiven, cancelled, planned or not_happened",Stays,baskets,status,
+debts,accountId,The wallet the money landed in,Moves,items,toWalletId,
+debts,currency,Its currency,Stays,baskets,currency,
+debts,principalAmount,The amount borrowed or lent,Moves,entries,amount,The entry that brought the money in
+debts,startDate,When it began,Moves,baskets,startsOn,
+debts,interest,"Rate, period, method and start date",Moves,baskets,debt,
+debts,interestAccrued,Interest so far,Goes,,,Worked out from entries
+debts,interestPaid,Interest paid so far,Goes,,,Worked out from entries
+debts,principalRepaid,Loan paid off so far,Goes,,,Worked out from entries
+debts,interestAsOf,The day those were worked out,Goes,,,Worked out from entries
+debts,currentBalance,What is left,Goes,,,Worked out from entries. Used to check the move
+debts,totalRepaid,Repaid so far,Goes,,,Worked out from entries. Used to check the move
+debts,paymentPlan,The repeating plan and the dated repayments,Moves,items,repeat,"The repeating plan is one item, each dated repayment another"
+debts,plannedRepayments,Repayments of a loan not yet received,Moves,items,repeat,
+debts,priority,"Low, medium or high",Moves,baskets,debt,
+debts,notes,Free text,Stays,baskets,notes,
+debts,borrowingTransactionId,The entry that brought the money in,Goes,,,The entry links to the item
+debts,lastChangeId,The last change that can be undone,Goes,,,history does this job
+debts,paidOffAt,When it reached 0,Goes,,,Worked out from entries
+debts,settledEvent,How it was forgiven or cancelled,Moves,entries,reason,An off book entry: forgiven
+debts,expectedDate,Planned loan: when,Moves,items,dueDate,
+debts,expectedAmount,Planned loan: how much,Moves,items,amounts,
+debts,expectedWalletId,Planned loan: into which wallet,Moves,items,toWalletId,
+debts,confidence,Planned loan: how sure,Moves,baskets,debt,
+debts,outcome,Planned loan: what really came,Goes,,,The entry that arrived says so
+debts,incomeLineId,Older: the income line made for the loan,Goes,,,The loan's own item
+debts,incomeBucketId,Older: the basket that line is in,Goes,,,The loan's own item
+debts,fundingMovedAt,When the old links were moved,Goes,,,Old trace
+debts,archivedAt,When it was closed or removed,Moves,baskets,visibility,
+debts,createdAt,When it was made,Stays,baskets,createdAt,
+debts,updatedAt,When it was last changed,Stays,baskets,updatedAt,
+debts/{id}/repayments,id,"The record's ID. It never changes, so links can rely on it",Stays,entries,id,
+debts/{id}/repayments,debtId,The debt,Moves,entries,forItemId,
+debts/{id}/repayments,amount,How much was repaid,Stays,entries,amount,
+debts/{id}/repayments,date,When,Moves,entries,day,
+debts/{id}/repayments,method,"By hand, or from the plan",Goes,,,The period says if it was planned
+debts/{id}/repayments,notes,Free text,Moves,entries,description,
+debts/{id}/repayments,transactionId,"The entry that paid it, when a wallet did",Goes,,,They become one entry
+debts/{id}/repayments,toInterest,The part that went to interest,Moves,entries,interest,
+debts/{id}/repayments,toPrincipal,The part that went to the loan,Goes,,,Worked out from entries
+debts/{id}/repayments,planBefore,"The plan before it, for Undo",Moves,history,before,
+debts/{id}/repayments,createdAt,When it was made,Stays,entries,createdAt,
+debts/{id}/activity,id,"The record's ID. It never changes, so links can rely on it",Stays,history,id,
+debts/{id}/activity,at,When it changed,Stays,history,at,
+debts/{id}/activity,kind,What kind of change,Stays,history,kind,
+debts/{id}/activity,title,The change in words,Moves,history,report,
+debts/{id}/activity,changes,Old and new values,Moves,history,before,
+debts/{id}/activity,lines,More detail in words,Moves,history,report,
+debts/{id}/activity,plan,What Undo needs,Moves,history,before,
+debts/{id}/activity,undoneAt,When it was undone,Moves,history,report,
+debts/{id}/activity,undoOf,The change it undoes,Moves,history,recordId,
+investments,id,"The record's ID. It never changes, so links can rely on it",Stays,baskets,id,
+investments,name,Such as Poultry farm,Stays,baskets,name,
+investments,runBy,Who runs it,Moves,baskets,investment,
+investments,notes,Free text,Stays,baskets,notes,
+investments,currency,Its currency,Stays,baskets,currency,
+investments,startDate,When it began,Moves,baskets,startsOn,
+investments,endDate,When it ends,Moves,baskets,endsOn,
+investments,capitalBackOn,When the capital comes back,Moves,baskets,investment,
+investments,opening,"Money put in and returned before Dredda, and the wallet",Moves,entries,reason,Off book entries: before Dredda
+investments,plan,"Expected returns: fixed or a percentage, how often, from when, into which wallet",Moves,items,repeat,An item for returns
+investments,putPlan,"Money put in on a schedule, with amounts that change from a day",Moves,items,repeat,An item for money put in
+investments,missed,Days marked as missed,Moves,changes,kind,missed
+investments,settled,Days answered with no entry of their own,Moves,changes,kind,"before Dredda, or missed"
+investments,periods,"Stretches paid before Dredda, or missed",Moves,changes,kind,"before Dredda, or missed"
+investments,covers,One payment that pays for several days,Moves,entries,forPeriods,
+investments,basketItem,The basket item it was made from,Goes,,,The item moves into the investment
+investments,closed,How and when it ended,Moves,baskets,investment,
+investments,createdAt,When it was made,Stays,baskets,createdAt,
+investments,updatedAt,When it was last changed,Stays,baskets,updatedAt,
+reconciliations,id,"The record's ID. It never changes, so links can rely on it",Stays,checks,id,
+reconciliations,uid,Whose it is,Goes,,,The path says so
+reconciliations,performedAt,When the check was done,Moves,checks,at,
+reconciliations,reportedBalances,What each wallet really held,Moves,checks,wallets,
+reconciliations,ledgerBalancesAtTime,What Dredda said each held,Moves,checks,wallets,
+reconciliations,totalGap,The difference,Goes,,,Worked out
+reconciliations,adjustments,What it changed on each wallet,Moves,entries,checkId,Adjustment entries
+reconciliations,windowFrom,The start of the days checked,Moves,checks,from,
+reconciliations,windowTo,The end of the days checked,Moves,checks,to,
+reconciliations,month,The month it was done in,Goes,,,at says so
+reconciliations,unaccountedBefore,Unaccounted money before,Goes,,,Worked out
+reconciliations,unaccountedAfter,Unaccounted money after,Goes,,,Worked out
+reconciliations,notes,Free text,Stays,checks,notes,
+users/{uid},email,The sign in email,Stays,users/{uid},email,
+users/{uid},name,The person's name,Stays,users/{uid},name,
+users/{uid},archived,True when access is turned off,Moves,users/{uid},active,
+users/{uid},lastLoginAt,Last sign in,Stays,users/{uid},lastLoginAt,
+users/{uid},createdAt,When it was made,Stays,users/{uid},createdAt,
+users/{uid}/private/pin,pinHash,"The PIN, scrambled so it cannot be read",Stays,private/pin,pinHash,
+users/{uid}/private/pin,updatedAt,Last changed,Stays,private/pin,updatedAt,
+settings/app,defaultCurrency,The home currency,Moves,ledgers,homeCurrency,
+settings/app,displayCurrency,The currency amounts show in,Moves,settings/app,shownCurrency,
+settings/app,timezone,The time zone days and months follow,Moves,ledgers,timeZone,
+settings/app,householdName,From Dreda. Not on a Dredda screen,Moves,ledgers,name,The name of the ledger
+settings/profile,avatar,Which avatar,Stays,users/{uid},avatar,
+settings/profile,username,Username,Stays,users/{uid},username,
+settings/profile,phone,Phone number,Stays,users/{uid},phone,
+settings/preferences,hideAmounts,Open with amounts hidden,Stays,settings/app,hideAmounts,
+settings/planDraft,cushion,"The least to keep each month, for Forecast",Moves,ledgers,cushion,
+settings/onboarding,tourDoneAt,Walkthrough finished,Moves,settings/app,firstStart,
+settings/onboarding,tourSkippedAt,Walkthrough skipped,Moves,settings/app,firstStart,
+settings/onboarding,categoriesDoneAt,Categories reviewed,Moves,settings/app,firstStart,
+settings/onboarding,checkInSeenAt,First check-in seen,Moves,settings/app,firstStart,
+settings/notifications,muted,Kinds turned off,Moves,settings/app,notifications,
+settings/notifications,push,Kinds sent to the phone,Moves,settings/app,notifications,
+settings/notifications,email,Kinds sent by email,Moves,settings/app,notifications,
+settings/notifications,summaryTime,When the summary is written,Moves,settings/app,notifications,
+settings/notifications,snoozedLines,Payments put off one by one,Moves,settings/app,notifications,
+settings/moves,ways,"How each pair of wallets moves money: straight, or through cash",Goes,,,Not used. Kept in the backup
+settings/listViews,(one per list),"The saved sort and filters of each list, as text",Stays,settings/listViews,(one per list),
+notifications,type,"What it is about, such as payment_overdue",Stays,notifications,type,
+notifications,module,money or system,Stays,notifications,module,
+notifications,severity,"urgent, warning, info or positive",Stays,notifications,severity,
+notifications,dedupeKey,Stops the same one twice,Stays,notifications,dedupeKey,
+notifications,groupKey,Joins similar ones,Stays,notifications,groupKey,
+notifications,title,The heading,Stays,notifications,title,
+notifications,body,The message,Stays,notifications,body,
+notifications,items,The records it is about,Stays,notifications,items,
+notifications,primaryAction,Its main button,Stays,notifications,primaryAction,
+notifications,secondaryActions,Its other buttons,Stays,notifications,secondaryActions,
+notifications,expiresAt,When a message goes away,Stays,notifications,expiresAt,
+notifications,createdAt,Made,Stays,notifications,createdAt,
+notifications,updatedAt,Changed,Stays,notifications,updatedAt,
+notifications,readAt,Read,Stays,notifications,readAt,
+notifications,resolvedAt,No longer true,Stays,notifications,resolvedAt,
+notifications,snoozedUntil,Put off until,Stays,notifications,snoozedUntil,
+notifications,archivedAt,Put away,Stays,notifications,archivedAt,
+checkins,kind,"start, 3 months, 6 months and so on",Stays,checkIns,kind,
+checkins,version,Which set of questions,Stays,checkIns,version,
+checkins,dueAt,When it is due,Stays,checkIns,dueAt,
+checkins,status,"due, done or skipped",Stays,checkIns,status,
+checkins,answers,The answers,Stays,checkIns,answers,
+checkins,doneAt,When it was answered,Stays,checkIns,doneAt,
+checkins,snoozedUntil,Put off until,Stays,checkIns,snoozedUntil,
+checkins,assignedBy,"team, when the team sent it",Stays,checkIns,assignedBy,
+featureRequests,title,Its name,Stays,featureRequests,title,
+featureRequests,wish,How they wish it worked,Stays,featureRequests,wish,
+featureRequests,today,How they do it today,Stays,featureRequests,today,
+featureRequests,area,Where in Dredda,Stays,featureRequests,area,
+featureRequests,mayContact,May we email them,Stays,featureRequests,mayContact,
+featureRequests,status,"received, planned or built",Stays,featureRequests,status,
+featureRequests,createdAt,When it was sent,Stays,featureRequests,createdAt,
+refs,kind,"What kind of record: wallet, basket, debt and so on",Goes,,,The ID is enough. Short codes are kept only in the backup
+refs,collection,Where the record is kept,Goes,,,The ID is enough. Short codes are kept only in the backup
+refs,docId,The record's ID,Goes,,,The ID is enough. Short codes are kept only in the backup
+refs,path,The full path to it,Goes,,,The ID is enough. Short codes are kept only in the backup
+refs,createdAt,When it was given,Goes,,,The ID is enough. Short codes are kept only in the backup
+refs,deletedAt,When the record was deleted,Goes,,,The ID is enough. Short codes are kept only in the backup
+migrations,id,"The record's ID. It never changes, so links can rely on it",Stays,history,id,
+migrations,version,Its version,Moves,history,report,
+migrations,completedAt,When it finished,Moves,history,at,
+migrations,reviewedAt,When its report was read,Moves,history,report,
+migrations,report,What it changed,Stays,history,report,
+emailCodes (top level),hash,"The code, scrambled",Stays,emailCodes,hash,
+emailCodes (top level),expiresAt,When it stops working,Stays,emailCodes,expiresAt,
+emailCodes (top level),tries,Wrong tries so far,Stays,emailCodes,tries,
+emailCodes (top level),sentAt,When it was sent,Stays,emailCodes,sentAt,
+stats/home,totalBalanceBase,Total of all wallets,Goes,,,Worked out from entries
+stats/home,thisMonthIncome,Income this month,Goes,,,Worked out from entries
+stats/home,thisMonthExpense,Spending this month,Goes,,,Worked out from entries
+stats/home,lastUpdated,Last changed,Goes,,,Worked out from entries
+statsMonthly,totalIncome,Income,Goes,,,Worked out from entries
+statsMonthly,totalExpense,Spending,Goes,,,Worked out from entries
+statsMonthly,transactionCount,How many entries,Goes,,,Worked out from entries
+statsMonthly,perCategorySpend,Spending by category,Goes,,,Worked out from entries
+statsMonthly,perCategoryCount,Entries by category,Goes,,,Worked out from entries
+statsMonthly,lastUpdated,Last changed,Goes,,,Worked out from entries
+auditReports,period,"Month, quarter or year",Goes,,,No screen uses it. Kept in the backup
+auditReports,periodKey,Which one,Goes,,,No screen uses it. Kept in the backup
+auditReports,periodLabel,In words,Goes,,,No screen uses it. Kept in the backup
+auditReports,generatedAt,When it was made,Goes,,,No screen uses it. Kept in the backup
+auditReports,data,Every figure of the report,Goes,,,No screen uses it. Kept in the backup
+paymentQueue,id,"The record's ID. It never changes, so links can rely on it",Goes,,,Worked out. Postponed ones become a change
+paymentQueue,bucketId,The basket,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,itemId,The item,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,month,The month it pays,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,flow,"Expense, Savings or Transfer",Goes,,,Worked out. Postponed ones become a change
+paymentQueue,name,A copy of the item's name,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,bucketName,A copy of the basket's name,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,amount,The amount,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,currency,Its currency,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,accountId,The wallet,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,toAccountId,The wallet it goes to,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,categoryId,The category,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,fee,The fee,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,first,Comes before others,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,dueDate,When it is due,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,priority,A copy of the item's priority,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,trigger,What prepared it,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,status,"ready, confirmed, skipped or postponed",Goes,,,Worked out. Postponed ones become a change
+paymentQueue,recordIds,The entries it made,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,amountEdit,An amount typed before confirming,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,amountEditBase,The item's amount at that time,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,postponedUntil,Hidden until,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,confirmedAt,When it was confirmed,Goes,,,Worked out. Postponed ones become a change
+paymentQueue,createdAt,When it was made,Goes,,,Worked out. Postponed ones become a change
+plannedPayments,id,"The record's ID. It never changes, so links can rely on it",Goes,,,Not used. Kept in the backup
+plannedPayments,categoryId,The category,Goes,,,Not used. Kept in the backup
+plannedPayments,description,What it is,Goes,,,Not used. Kept in the backup
+plannedPayments,amount,How much,Goes,,,Not used. Kept in the backup
+plannedPayments,frequency,How often,Goes,,,Not used. Kept in the backup
+plannedPayments,interval,Every how many,Goes,,,Not used. Kept in the backup
+plannedPayments,anchorDate,The first day,Goes,,,Not used. Kept in the backup
+plannedPayments,endCondition,When it stops,Goes,,,Not used. Kept in the backup
+plannedPayments,endOccurrences,After how many,Goes,,,Not used. Kept in the backup
+plannedPayments,endDate,On which day,Goes,,,Not used. Kept in the backup
+plannedPayments,accountId,The wallet,Goes,,,Not used. Kept in the backup
+plannedPayments,archived,True once removed,Goes,,,Not used. Kept in the backup
+plannedPayments,createdAt,When it was made,Goes,,,Not used. Kept in the backup
+plannedPayments,updatedAt,When it was last changed,Goes,,,Not used. Kept in the backup

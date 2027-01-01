@@ -19,6 +19,12 @@ A module imports only from layers below it. ESLint enforces this (`eslint.config
 | shared | `src/shared/` | App-agnostic: motion tokens, `PressButton`, `PressLink`, `AnchoredMenu`, breakpoints |
 | styles | `src/styles/` | Every visual value: tokens, base, layouts. One entry, `src/styles/index.css` |
 
+## The ledger (`src/core/ledger/`)
+
+Dredda's new money model: wallets, entries, baskets, items and changes inside a ledger (`docs/build-kit/ledger/LEDGER-BUILD-KIT.md`). `index.ts` exports the sums, which are pure: no Firestore, no React. Build a `Book` with `bookOf(records)` once, and pass it to them. Saving and reading come in L2, in `src/core/ledger/store/`.
+
+The rest of `src/core/`, described next, is what it replaces. It stays until every screen reads the ledger (L10). Do not add to it.
+
 ## The money core (`src/core/`)
 
 Dreda's Firestore types, refs, budget, debt, funding, recurrence, notifications, list query and finance maths, copied from `Documents/Projects/Dreda/Kraig/app/src` with the same folder tree under `src/core/`. Keeping the tree means a later port is mechanical: Dreda's `@/src/X` becomes `@/src/core/X`. Details of what was ported and what was cut are in `docs/PORTING.md`.

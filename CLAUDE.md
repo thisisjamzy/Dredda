@@ -11,7 +11,7 @@ Dredda is a personal finance app that is planned to become a fully digital, mobi
 
 ## Rules that always apply
 
-- **Dredda's own data.** Dredda has its own database, separate from Dreda's. People bring their data across by upload (Settings, Import data: a statement CSV, or the zip from Dreda's Move to Dredda), never by sharing a database, so the layout under `users/{uid}/...` may change. Change it in the direction of the money logic brief, one phase at a time, with a migration that records what it changed. Keep Dreda's maths where the brief says keep (month figures, debt interest, coverage), fix it in place, and keep its tests passing until the brief retires that code.
+- **Dredda's own data.** Dredda has its own database, separate from Dreda's. People bring their data across by upload (Settings, Import data: a statement CSV, or the zip from Dreda's Move to Dredda), never by sharing a database, so the layout under `users/{uid}/...` may change. Change it in the direction of the money logic brief, one phase at a time, with a migration that records what it changed. The ledger kit now says how. Keep Dreda's maths where the brief says keep (month figures, debt interest, coverage), fix it in place, and keep its tests passing until the brief retires that code.
 - **Import and export match.** Every kind of record the export writes, the import reads back. When an entry's shape changes, change both and their tests together.
 - **Finance only.** Leave out everything about time, tasks, projects, areas, calendars and scheduling.
 - **Brand.** Black `#000000`, red `#E9041E`, white; Sora SemiBold for headings and amounts, Inter for the rest. Red never means an error. Full tokens are in the handover and the design file's variables.
@@ -34,7 +34,9 @@ The design file, the brand PDF and the photos are kept out of git (see `.gitigno
 
 - **Framework.** Decided 19 December 2026: Next.js 16 as a PWA, like Dreda. How the code is laid out: `docs/ARCHITECTURE.md`. What came from Dreda: `docs/PORTING.md`.
 - The handover's section 8 lists the other open product questions.
-- **Build next.** `docs/build-kit/MONEY-BUILD-KIT.md`: the money ledger, the audit fixes and income tracking, in groups M1 to M7. Hand it over with `docs/build-kit/BUILD-PROMPT.md`, one group at a time. `docs/BUILD-BRIEF.md` (the designs of 20 and 21 December 2026) is built.
+- **Being built: the ledger, Dredda's new database.** `docs/build-kit/ledger/LEDGER-BUILD-KIT.md`, in groups L0 to L10, on the branch `build/ledger`. Hand it over with `docs/build-kit/ledger/PROMPT.md`, one group at a time. It replaces `docs/build-kit/MONEY-BUILD-KIT.md`, which is kept for reference only.
+- **This repository is public.** Real figures, people's names, backups and answers stay in `Audit/private/` (git ignores it), never in code, tests, commits or docs.
+- `docs/BUILD-BRIEF.md` (the designs of 20 and 21 December 2026) is built.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

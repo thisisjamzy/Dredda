@@ -425,3 +425,22 @@ Settings, Export data, **Make a full backup**: every money collection, all time,
 - Statement import: a Type column, ID columns never guessed as anything else, an unknown wallet name is a problem, new categories can be created or left blank, savings transfers, rows on frozen wallets listed and left out.
 - Export stamps times in the Settings time zone.
 - Debts paid from another loan (Dreda's older `paidFrom` kind) show as "Paid from another loan" and keep the loan unless a wallet is chosen.
+
+## The ledger, L0 and L1: getting ready and the sums (1 January 2027)
+
+Dredda's new database (`docs/build-kit/ledger/LEDGER-BUILD-KIT.md`), branch `build/ledger`. Starting point: 757 tests passing at `5bacb2d`. Nothing in the app uses the ledger yet.
+
+- **`src/core/ledger/`**, pure: `types` (every record), `days` (days as text, so none shifts with a time zone), `make` (each record with every field filled), `book` (the records with their lookups), `entries` (what an entry does to wallets, and why one is refused), `periods` (due days, and which one a payment pays), `figures` (balances, goals, debts, investments, sources, months, unexplained money), `lineState` (what a line says: issue 34's rule), `basketFigures` (a month of a basket, with the baskets inside it).
+- **Tests.** `test/ledgerCases.test.ts` has the 41 trial cases by name; `test/ledgerSums.test.ts` the rest. `test/fixtures/ledgerKit.ts` is a small ledger to write cases with.
+
+Decided while building:
+
+- Amounts keep 2 decimals in every currency: some franc wallets hold centimes, and rounding to whole francs would move their balances.
+- An entry in another currency than its line is refused until it says how much of the line it pays (`forAmount`).
+- The lender's own figure for interest wins over the one worked out, and what is owed moves with it.
+- Interest others pay you is income. What they borrowed is not.
+- Starts and write-offs (already owed, before Dredda, kept by the lender, written off, let go) pay no due day: they change what is left, not whether a repayment was made.
+- A payment named for a later month is paid ahead, not a mismatch.
+- A quarterly or yearly line can be paid up to 45 or 180 days from its due day without naming it.
+- An amount with no known exchange rate is left out and listed (`unrated`), never counted as 0 in silence.
+- The case "loan received, spent, repaid" gives 154 000 left, not the trial's 160 000. The trial was handed 10 000 of interest from outside; here only the 4 000 the lender said was paid is known.
