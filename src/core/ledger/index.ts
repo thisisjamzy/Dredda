@@ -1,5 +1,6 @@
 // The ledger's sums. Pure: no Firestore, no React.
 export * from './types';
+export * from './days';
 export * from './make';
 export * from './book';
 export * from './entries';

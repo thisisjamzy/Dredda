@@ -378,3 +378,20 @@ test('a weekly payment answers the day it is nearest to, and a day is answered o
   const r = d.go();
   same(['l04', 'l08', 'l10'].map((id) => r.entry(id)!.forPeriods), [['2026-11-02'], ['2026-11-09'], []]);
 });
+
+test('an income that goes on after its basket was archived is still planned', () => {
+  const line = { name: 'salary', kind: 'salary', mode: 'lump_sum', amount: 410000, cadence: 'Monthly', expectedOn: at('2026-10-25'), walletId: 'cash', currency: 'XAF', createdAt: at('2026-09-01') };
+  const d = start()
+    .basket('Streams', 'Income', { archived: true })
+    .item('Streams/salary', 410000, '2026-10-25', { itemKind: null })
+    .add('incomeLines/salary', { ...line, archived: false })
+    .tx('s', 'in', '2026-11-24', 410000, { item: 'Streams/salary' });
+  const r = d.go();
+  proves(r);
+  const i = r.item('salary')!;
+  same([r.basket(i.basketId)!.visibility, i.incomeKind, r.entry('s')!.sourceItemId], ['visible', 'salary', 'salary']);
+  same(duesOf(bookFrom(r), i, '2027-02-28').dues.map((x) => [x.period, x.paid]), [['2026-10', 0], ['2026-11', 410000], ['2026-12', 0], ['2027-01', 0], ['2027-02', 0]]);
+  // Archived itself, it stops at its last payment.
+  const gone = start().basket('Streams', 'Income', { archived: true }).item('Streams/salary', 410000, '2026-10-25', { itemKind: null }).add('incomeLines/salary', { ...line, archived: true }).tx('s', 'in', '2026-11-24', 410000, { item: 'Streams/salary' }).go();
+  is(duesOf(bookFrom(gone), gone.item('salary')!, '2027-02-28').dues.length, 2);
+});

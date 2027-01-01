@@ -28,3 +28,6 @@ export const dayIn = (m: Month, day: number): Day => {
 };
 /** The engines ported from Dreda take local dates. */
 export const localDate = (d: Day): Date => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, dayOfMonth(d));
+
+/** The day a date falls on here. */
+export const dayFromDate = (d: Date): Day => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

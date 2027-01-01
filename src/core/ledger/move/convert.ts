@@ -218,7 +218,7 @@ export function convert(old: OldRecords, answers: MoveAnswers, ctx: MoveContext)
   };
 
   const lineOf = (f: { lineId?: string | null; debtId?: string | null; amount?: number | null }): PaidBy | null => {
-    const itemId = f.debtId ? (baskets.has(f.debtId) ? side(f.debtId, 'in') : null) : f.lineId?.startsWith('debt:') ? (baskets.has(f.lineId.slice(5)) ? side(f.lineId.slice(5), 'in') : null) : (f.lineId ?? null);
+    const itemId = f.debtId ? (baskets.has(f.debtId) ? side(f.debtId, 'in') : null) : f.lineId?.startsWith('debt:') ? (baskets.has(f.lineId.slice(5)) ? side(f.lineId.slice(5), 'in') : null) : f.lineId?.startsWith('investment:') ? (baskets.has(f.lineId.slice(11)) ? side(f.lineId.slice(11), 'in') : null) : (f.lineId ?? null);
     return itemId ? { itemId, amount: f.amount ?? null } : null;
   };
   const paidBys = (list: { lineId?: string | null; debtId?: string | null; amount?: number | null }[] | null | undefined) => (list ?? []).map(lineOf).filter((x): x is PaidBy => x != null);
@@ -365,19 +365,22 @@ export function convert(old: OldRecords, answers: MoveAnswers, ctx: MoveContext)
   // Income kept outside baskets, and a second copy of some that are in one.
   for (const l of old.incomeLines) {
     const i = items.get(l.id);
-    if (i) {
+    // Its basket is archived, but the income is not: the income list goes on planning it, so it goes on by itself.
+    const alone = !answers.returnsLine?.some((x) => x.lineId === l.id) && !l.archived && l.visibility !== 'deleted' && baskets.get(i?.basketId ?? l.legacyBucketId ?? '')?.visibility === 'archived';
+    if (i && !alone) {
       const stale = old.items.find((x) => x.id === l.id)!;
       if (!l.archived && l.visibility !== 'deleted' && i.visibility === 'visible' && Math.abs(stale.amount - l.amount) > 0.5) questions.push({ kind: 'income_twice', ids: [l.id], words: `"${l.name}" is kept twice, with different amounts: ${money(stale.amount)} in its basket and ${money(l.amount)} in the income list.`, unless: 'The basket is right.', needed: false });
       continue;
     }
+    if (alone) note(`"${l.name}" is in an archived basket, but the income itself is not archived. It goes on, in Other income.`);
     const returns = answers.returnsLine?.find((r) => r.lineId === l.id && baskets.has(r.investmentId));
     const at = l.legacyBucketId ? baskets.get(l.legacyBucketId) : null;
-    const into = returns?.investmentId ?? (at?.type === 'income' ? at.id : OTHER_INCOME);
+    const into = returns?.investmentId ?? (at?.type === 'income' && !alone ? at.id : OTHER_INCOME);
     if (into === OTHER_INCOME && !baskets.has(OTHER_INCOME)) basketAdd(makeBasket({ id: OTHER_INCOME, type: 'income', name: 'Other income', currency: home }, stamp));
     const expected = day(l.expectedOn) ?? `${monthOf(day(l.createdAt) ?? today)}-01`;
     const trickle = l.mode === 'trickle';
     const once = (l.cadence ?? '').toLowerCase() === 'once';
-    const gone = l.archived || l.visibility === 'deleted' || at?.visibility === 'archived';
+    const gone = l.archived || l.visibility === 'deleted';
     const last = gone ? monthsPaid.get(l.id) : null;
     const until = gone ? lastDay(last ?? '0001-01') : null;
     const every = ({ weekly: 'week', daily: 'day', quarterly: 'quarter', yearly: 'year' } as const)[(l.cadence ?? '').toLowerCase() as 'weekly'] ?? 'month';

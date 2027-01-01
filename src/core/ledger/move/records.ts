@@ -1,6 +1,7 @@
 // The old database as the move reads it: every money document, decoded, in
 // its collection. From a backup's rows or from Firestore, the same shape.
 
+import { buildLegacyLinks } from '@/src/core/shared/budget/monthBudget';
 import type {
   FirestoreAccount, FirestoreAllocation, FirestoreBucket, FirestoreBucketLineItem, FirestoreBudgetMonth, FirestoreCategory, FirestoreDebt, FirestoreDebtActivity, FirestoreExchange, FirestoreExchangeRate, FirestoreGoal, FirestoreIncomeLine,
   FirestoreInvestment, FirestoreMigration, FirestoreMoveResolution, FirestoreOverspendJustification, FirestorePaymentQueueEntry, FirestoreRateDay, FirestoreReconciliation, FirestoreRepayment, FirestoreTransaction, FirestoreTransactionTemplate, FirestoreTransfer,
@@ -69,6 +70,14 @@ export function oldRecords(docs: OldDoc[]): OldRecords {
     }
     const parent = d.collection === 'goals/lineItems' ? { goalId: d.parentId } : d.collection.startsWith('debts/') ? { debtId: d.parentId } : {};
     (out[k] as unknown[]).push({ ...d.data, ...parent, id: d.id });
+  }
+  // Before entries kept their line, a line kept its payments. Those links are as good.
+  const byBucket: Record<string, OldRecords['items']> = {};
+  for (const i of out.items) (byBucket[i.goalId] ??= []).push(i);
+  const legacy = buildLegacyLinks(byBucket as never);
+  for (const t of [...out.transactions, ...out.transfers]) {
+    const at = t.bucketItem ? null : legacy.get(t.id);
+    if (at) t.bucketItem = { bucketId: at.bucketId, itemId: at.itemId };
   }
   // A debt owed to you can be saved with no plan at all.
   for (const d of out.debts) d.paymentPlan ??= { type: 'none' };
