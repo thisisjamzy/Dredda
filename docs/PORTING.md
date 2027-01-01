@@ -449,8 +449,12 @@ No page, hook or form reads or writes an old money collection any more. Only the
 
 ### Debts and the budget
 
-- Money paid back or lent is not unplanned spending. It was counted as that before.
-- Money lent is listed with Debt repayments on Budget, as "Lent: ...". The Debt repayments page leaves it out of its total and says how much it was.
+- **Money lent is never spending** (James, 1 January 2027: money that comes back cannot be judged like money that is gone). It is not in Expenses, Unplanned, Analytics or a basket, and nothing asks whether it was planned. When it is paid back it is not income either, except its interest. Budget shows it on a line of its own, "Lent, coming back", so the month still adds up. Its charges are spending.
+- **Where it is said.** New entry and Edit, Expense: "I am lending this, it comes back", or "It comes back" beside An emergency, Necessary and Could have waited. It asks who, and when it comes back, and makes the debt owed to you. An old expense turned into a loan keeps its entry.
+- Lists say what an entry of a debt is: Lent, Paid back to you, Borrowed, Debt repayment. They said Not planned or Unexpected before.
+- `debtPart` and `lentInterest` on an entry (`view/records.ts`) carry this to the pages, and `buildMonthBudget` keeps the two sums apart (`flows.lent`, `flows.lentBack`).
+- The automatic move makes "Loan to", "Lent to" and "Money lent" into debts owed to the person, and lists each one.
+- A repayment of one's own debt is planned spending, as before.
 - Money put into an investment outside any basket still counts as unplanned on Budget.
 - "Left over" has two figures in a past month when savings were taken out: the card counts what came back, the chart does not. That is how it was before the ledger, and it was left.
 

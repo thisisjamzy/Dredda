@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { ArrowRight, PanelRightClose, PanelRightOpen, Trash2, X } from 'lucide-react';
-import { amount as fmt, amountOfEntry, editChanges, editPreviewOf, entryProblem, EntryIcon, Amount, hasEdits, type EditPreview, type EntryDraft, type EntryLookups, type EntryType } from '@/src/entities/Money';
+import { amount as fmt, amountOfEntry, editChanges, editPreviewOf, entryProblem, isLending, EntryIcon, Amount, hasEdits, type EditPreview, type EntryDraft, type EntryLookups, type EntryType } from '@/src/entities/Money';
 import { useIsPhone } from '@/src/shared/lib/useIsPhone';
 import { Button, PressButton, Segmented } from '@/src/shared/ui';
 import { AmountCard } from './AmountCard';
@@ -114,7 +114,7 @@ export function EditEntryForm({ title, subtitle, original, draft, look, now, bus
   const changes = useMemo(() => editChanges(original, draft, look), [original, draft, look]);
   const changed = hasEdits(original, draft, look);
   const problem = entryProblem(draft, look);
-  const askWhat = (draft.type === 'expense' || draft.type === 'income') && draft.notPlanned;
+  const askWhat = (draft.type === 'expense' || draft.type === 'income') && draft.notPlanned && !isLending(draft);
 
   // "Was ..." for each changed cell.
   const was = new Map<FieldId, string>();

@@ -44,7 +44,6 @@ export function DebtMonth({ month: asked, from }: { month: string | null; from?:
         <span className={styles.muted}>
           {amount(view.paid)} paid, {amount(Math.max(0, view.planned - view.paid))} still to pay
         </span>
-        {view.lent > 0.5 && <span className={styles.muted}>You also lent {amount(view.lent)}. The budget counts it with these.</span>}
         {view.doubtful > 0.5 && <span className={styles.warn}>{amount(view.doubtful)} of it looks wrong: see the debts marked below.</span>}
       </section>
       {view.groups.length === 0 ? (

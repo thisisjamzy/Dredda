@@ -81,21 +81,28 @@ function setRegular(d: Draft, debtId: string, plan: DebtPlanDraft | null): void 
   for (const c of d.book.changesOf.get(at.id) ?? []) if (c.kind === 'changed') d.undoChange(c.id);
 }
 
+/** The debt itself, both ways, with its plan. Returns the line its money goes on. */
+export function newLoan(d: Draft, v: { side: DebtDraft['side']; name?: string; lender: string; day: string; notes: string; interest?: DebtDraft['interest']; repayBy: string | null; plan: DebtDraft['plan']; walletId: string | null }): string {
+  const id = crypto.randomUUID();
+  d.addBasket({ id, type: 'debt', name: loanName(v.name ?? '', v.lender, v.side), currency: d.book.ledger.homeCurrency, startsOn: v.day, notes: v.notes.trim() || null, debt: { direction: v.side, toYourself: false, with: v.lender.trim() || null, interest: interestOf(v.interest ?? null), priority: 'Medium', confidence: null } });
+  const line = sideLine(d, id, loanSide(d, id));
+  sideLine(d, id, backSide(d, id));
+  if (v.plan) setRegular(d, id, v.plan);
+  if (v.repayBy) datedLine(d, id, { day: v.repayBy, amount: null, walletId: v.plan?.walletId ?? v.walletId, note: REPAY_BY });
+  return line;
+}
+
 /** A new debt, with its money going into (or out of) a wallet when one is chosen. */
 async function addDebtWrite(_uid: string, v: DebtDraft, ctx: CurrencyContext, credit?: { transactionId: string; description?: string; categoryId?: string | null; bucketItem?: unknown; fee?: number }): Promise<string> {
   const d = new Draft();
-  const id = crypto.randomUUID();
   const at = when(v.date);
-  d.addBasket({ id, type: 'debt', name: loanName(v.name, v.lender, v.side), currency: ctx.base, startsOn: at.day, notes: v.notes.trim() || null, debt: { direction: v.side, toYourself: false, with: v.lender.trim() || null, interest: interestOf(v.interest), priority: 'Medium', confidence: null } });
+  const line = newLoan(d, { side: v.side, name: v.name, lender: v.lender, day: at.day, notes: v.notes, interest: v.interest, repayBy: v.repayBy ? dayFromDate(v.repayBy) : null, plan: v.plan, walletId: v.walletId });
+  const id = d.itemOf(line).basketId;
   const side = loanSide(d, id);
-  const line = sideLine(d, id, side);
   const out = side === 'out';
   const link = { [out ? 'forItemId' : 'sourceItemId']: line };
-  if (v.walletId) d.addEntry({ id: credit?.transactionId, type: side, ...at, amount: v.amount, [out ? 'fromWalletId' : 'toWalletId']: v.walletId, ...link, description: credit?.description || `${out ? 'Lent' : 'Loan received'}: ${d.basketOf(id).name}`, categoryId: credit?.categoryId ?? null, ...inCurrency(d, { walletId: v.walletId, itemId: line, amount: v.amount, day: at.day }) });
+  if (v.walletId) d.addEntry({ id: credit?.transactionId, type: side, ...at, amount: v.amount, [out ? 'fromWalletId' : 'toWalletId']: v.walletId, ...link, description: credit?.description || `${out ? 'Lent' : 'Loan received'}: ${d.basketOf(id).name}`, categoryId: credit?.categoryId ?? null, ...(out && credit?.fee ? { fee: credit.fee } : {}), ...inCurrency(d, { walletId: v.walletId, itemId: line, amount: v.amount, day: at.day }) });
   else d.addEntry({ type: 'off_book', ...at, amount: v.amount, ...link, reason: 'already_owed', description: 'Already owed' });
-  sideLine(d, id, backSide(d, id));
-  if (v.plan) setRegular(d, id, v.plan);
-  if (v.repayBy) datedLine(d, id, { day: dayFromDate(v.repayBy), amount: null, walletId: v.plan?.walletId ?? v.walletId, note: REPAY_BY });
   await d.save();
   return id;
 }

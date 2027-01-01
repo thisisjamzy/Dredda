@@ -32,7 +32,7 @@ export function ledgerFields({ wallets, baskets, items, categories, investments 
       id: 'bucket',
       label: 'Basket',
       type: 'select',
-      get: (r) => r.bucketId ?? (r.kind === 'expense' ? NO_BASKET : null),
+      get: (r) => r.bucketId ?? (r.kind === 'expense' && !r.debt ? NO_BASKET : null),
       options: [...byName(baskets).map((b) => ({ value: b.id, label: b.name })), { value: NO_BASKET, label: 'Not in a basket' }],
     },
     { id: 'item', label: 'Basket item', type: 'select', get: (r) => r.itemId, options: byName(items).map((i) => ({ value: i.id, label: i.name })) },

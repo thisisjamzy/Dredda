@@ -194,7 +194,7 @@ export interface EntryDraft {
   debtId: string | null;
   /** Debt repayments: the planned repayment it pays ('' for none planned, undefined for the soonest). */
   repaymentFor?: string;
-  /** Income that is a loan: saving also adds the debt. */
+  /** Income that is a loan, or money lent from an expense: saving also adds the debt. */
   borrowed: boolean;
   /** Income: a return from this investment, against the expected day (yyyy-MM-dd) or none. */
   investmentId: string | null;
@@ -333,11 +333,17 @@ export const debtOf = (d: EntryDraft, look: EntryLookups) => (d.type === 'debt' 
 /** Money coming in: income, or a debt owed to you being paid back. */
 export const comesIn = (d: EntryDraft, look: EntryLookups) => d.type === 'income' || debtOf(d, look)?.side === 'owed';
 
+/** Money given to someone who gives it back: not spending, so nothing asks whether it was planned. */
+export const isLending = (d: Pick<EntryDraft, 'type' | 'borrowed'>) => d.type === 'expense' && d.borrowed;
+
+export const saveLabel = (d: Pick<EntryDraft, 'type' | 'borrowed'>) => (isLending(d) ? 'Save loan' : SAVE_LABEL[d.type]);
+
 /** What saving borrowed money also does: "Saving also creates the debt Loan from Emmanuel, with 150 000 to pay back." */
 export function borrowedWords(d: EntryDraft): string {
   const n = amountOfEntry(d.amount);
   const each = amountOfEntry(d.planEach);
   const plan = each > 0 ? ` ${group(each)} ${HOW_OFTEN.find((o) => o.value === d.planOften)!.label.toLowerCase()}.` : '';
+  if (isLending(d)) return `It is not counted as spending. Saving also adds ${loanName('', d.lender, 'owed')} to Debts${n > 0 ? `, with ${group(n)} owed to you` : ''}.${plan}`;
   return `Saving also creates the debt ${loanName('', d.lender)}${n > 0 ? `, with ${group(n)} to pay back` : ''}.${plan}`;
 }
 
@@ -348,6 +354,7 @@ export function summaryOf(d: EntryDraft, look: EntryLookups): string {
   const wallet = (id: string | null) => entryWalletName(look, id);
   if (d.type === 'expense' || d.type === 'income') {
     const item = itemOf(d, look.items);
+    if (isLending(d)) return `${loanName('', d.lender, 'owed')}, coming back`;
     if (d.type === 'income' && d.borrowed) return `${loanName('', d.lender)}, to pay back`;
     const inv = investmentOf(d, look);
     if (inv) return `Return from ${inv.name}`;
@@ -396,9 +403,10 @@ export function entryProblem(d: EntryDraft, look: EntryLookups): string | null {
   const amount = amountOfEntry(d.amount);
   if (amount <= 0) return 'Type the amount.';
   const wallet = (id: string | null) => look.wallets.find((w) => w.id === id);
-  const borrowed = d.type === 'income' && d.borrowed;
-  if (borrowed && !d.lender.trim()) return 'Say who lent it to you.';
-  if (borrowed && d.repayBy && d.repayBy < d.day) return '"Repay by" is before the date it came in.';
+  const borrowed = d.borrowed && (d.type === 'income' || d.type === 'expense');
+  if (borrowed && !d.lender.trim()) return isLending(d) ? 'Say who you lent it to.' : 'Say who lent it to you.';
+  if (borrowed && d.repayBy && d.repayBy < d.day) return isLending(d) ? '"Back by" is before the date you lent it.' : '"Repay by" is before the date it came in.';
+  if (isLending(d) && gapWallet(d.fromId)) return 'Choose the wallet it came from.';
   if ((d.type === 'expense' || d.type === 'income') && !borrowed && !investmentOf(d, look)) {
     if (!d.itemId && !d.notPlanned) return d.type === 'expense' ? 'Choose the basket it is paid from, or Not planned.' : 'Choose what it is for, or Unexpected.';
     if (d.notPlanned && !d.categoryId) return 'Choose a category.';

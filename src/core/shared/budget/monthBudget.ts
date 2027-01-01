@@ -408,6 +408,8 @@ export interface MonthBudget {
     saved: number; // savings set aside: linked + unplanned + transfers into savings
     withdrawn: number; // taken back out of savings
     transferred: number; // moved between own accounts (not savings)
+    lent?: number; // money lent: still yours, so never spending
+    lentBack?: number; // and paid back, without its interest: never income
   };
   // "Left to budget": planned income not yet claimed by any outflow item,
   // adjusted by every allocation into or out of this month's pool. Negative
@@ -449,7 +451,7 @@ export interface MonthBudgetInput {
   // occurrence in `month` (bucketItem.month), the two can differ for an
   // early/late payment. Duplicates are fine, they're de-duplicated by id.
   transactions: (Pick<FirestoreTransaction, 'id' | 'accountId' | 'amount' | 'direction' | 'type' | 'categoryId' | 'bucketItem'> &
-    Partial<Pick<FirestoreTransaction, 'incomeSubtype' | 'linkedDebtId' | 'isDebtRepayment' | 'description' | 'isFrozenSavings'>> & {
+    Partial<Pick<FirestoreTransaction, 'incomeSubtype' | 'linkedDebtId' | 'isDebtRepayment' | 'debtPart' | 'lentInterest' | 'description' | 'isFrozenSavings'>> & {
       month: string;
     })[];
   transfers: (Pick<FirestoreTransfer, 'id' | 'fromAccountId' | 'amount' | 'charges' | 'kind' | 'bucketItem'> &
@@ -639,6 +641,8 @@ export function buildMonthBudget(input: MonthBudgetInput): MonthBudget {
   let withdrawnTotal = 0;
   let borrowedTotal = 0;
   let spentFromSetAside = 0;
+  let lent = 0;
+  let lentBack = 0;
   const offPlanByBasket: Record<string, OffPlan> = {};
   const offPlan = (bucketId: string) => (offPlanByBasket[bucketId] ??= { amount: 0, count: 0, transactionIds: [], transferIds: [] });
   const seenTransactions = new Set<string>();
@@ -646,6 +650,14 @@ export function buildMonthBudget(input: MonthBudgetInput): MonthBudget {
     if (seenTransactions.has(t.id)) continue;
     seenTransactions.add(t.id);
     const currency = accountCurrency.get(t.accountId) ?? baseCurrency;
+    if (t.debtPart === 'lent' || t.debtPart === 'back') {
+      if (t.month !== month) continue;
+      const interest = t.debtPart === 'back' ? (t.lentInterest ?? 0) : 0;
+      if (t.debtPart === 'lent') lent += toDisplay(t.amount, currency);
+      else lentBack += toDisplay(t.amount - interest, currency);
+      if (interest) unplannedIncome += toDisplay(interest, currency);
+      continue;
+    }
     // Savings are always positive "set aside" amounts; a withdrawal is
     // counted on its own, never as negative savings.
     const isSavings = t.type === 'Savings';
@@ -972,6 +984,8 @@ export function buildMonthBudget(input: MonthBudgetInput): MonthBudget {
       saved: round2(sum(items.filter((entry) => entry.type === 'Savings'), (entry) => entry.actual) + unplannedSaved + savedByTransfer),
       withdrawn: round2(withdrawnTotal),
       transferred: round2(transferredTotal),
+      lent: round2(lent),
+      lentBack: round2(lentBack),
     },
   };
 }

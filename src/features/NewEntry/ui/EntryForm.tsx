@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ENTRY_TITLE, entryProblem, SAVE_LABEL, summaryOf, type EntryDraft, type EntryLookups, type EntryType } from '@/src/entities/Money';
+import { ENTRY_TITLE, entryProblem, isLending, saveLabel, summaryOf, type EntryDraft, type EntryLookups, type EntryType } from '@/src/entities/Money';
 import { menuEnter, menuFrom, snap, exit } from '@/src/shared/motion/tokens';
 import { Button, PressButton } from '@/src/shared/ui';
 import { useIsPhone } from '@/src/shared/lib/useIsPhone';
@@ -69,7 +69,7 @@ function PhoneEntryForm({ draft, look, now, busy, error, onChange, onSave, types
         </AnimatePresence>
       </div>
 
-      <AmountCard amount={draft.amount} note={draft.note} noNote={(draft.type === 'expense' || draft.type === 'income') && draft.notPlanned} onAmount={(amount) => onChange({ ...draft, amount })} onNote={(note) => onChange({ ...draft, note })} />
+      <AmountCard amount={draft.amount} note={draft.note} noNote={(draft.type === 'expense' || draft.type === 'income') && draft.notPlanned && !isLending(draft)} onAmount={(amount) => onChange({ ...draft, amount })} onNote={(note) => onChange({ ...draft, note })} />
 
       {(tried && problem) || error ? (
         <p className={styles.problem} role="alert">
@@ -77,7 +77,7 @@ function PhoneEntryForm({ draft, look, now, busy, error, onChange, onSave, types
         </p>
       ) : null}
       <Button onClick={save} loading={busy} className={styles.save}>
-        {types ? 'Save changes' : SAVE_LABEL[draft.type]}
+        {types ? 'Save changes' : saveLabel(draft)}
       </Button>
     </div>
   );

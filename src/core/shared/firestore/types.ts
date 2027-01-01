@@ -222,6 +222,10 @@ export interface FirestoreTransaction {
   // repayment has no transaction at all by default, so these stay
   // false/null on every other transaction.
   isDebtRepayment?: boolean;
+  /** An entry of a debt, from the ledger. Money lent is yours and comes back: it is never spending, and only its interest is income (James, 1 January 2027). */
+  debtPart?: DebtPart | null;
+  /** Of money paid back to you, what is interest. */
+  lentInterest?: number;
   linkedDebtId?: string | null;
   // Dredda's own (Investments, not in Dreda): the investment this money went
   // into or came back from, what it was, and for a return the day it was
@@ -1157,6 +1161,7 @@ export interface FirestoreDebtPaymentPlan {
  * stale client copy without re-deriving.
  */
 export type DebtDirection = 'owe' | 'owed';
+export type DebtPart = 'borrowed' | 'repaid' | 'lent' | 'back';
 // 'planned': not received yet (brief "funding and planned debt", Part 3);
 // 'not_happened': planned, then it did not come. Neither counts in any debt
 // figure (viewmodels/plannedDebt.ts's isRealDebt). 'cancelled' stays the

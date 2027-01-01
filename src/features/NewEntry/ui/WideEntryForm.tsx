@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { entryProblem, previewOf, SAVE_LABEL, type EntryDraft, type EntryLookups, type EntryType, type PreviewKey } from '@/src/entities/Money';
+import { entryProblem, isLending, previewOf, saveLabel, type EntryDraft, type EntryLookups, type EntryType, type PreviewKey } from '@/src/entities/Money';
 import { AnchoredMenu, Button, PressButton } from '@/src/shared/ui';
 import { AmountCard } from './AmountCard';
 import { KindTiles } from './EntryDetails';
@@ -85,7 +85,7 @@ export function WideEntryForm({ draft, look, now, busy, error, onChange, onSave,
   const f = useEntryFields({ draft, look, now, onChange: change, types, split: true });
   const problem = entryProblem(draft, look);
   // Not planned and Unexpected ask "What was it?", which is the note.
-  const askWhat = (draft.type === 'expense' || draft.type === 'income') && draft.notPlanned;
+  const askWhat = (draft.type === 'expense' || draft.type === 'income') && draft.notPlanned && !isLending(draft);
   const preview = useMemo(() => previewOf(draft, look, now), [draft, look, now]);
 
   const save = () => {
@@ -132,7 +132,7 @@ export function WideEntryForm({ draft, look, now, busy, error, onChange, onSave,
           </p>
         ) : null}
         <Button onClick={save} loading={busy} className={styles.save}>
-          {types ? 'Save changes' : SAVE_LABEL[draft.type]}
+          {types ? 'Save changes' : saveLabel(draft)}
         </Button>
       </div>
     </div>

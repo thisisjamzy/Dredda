@@ -25,7 +25,7 @@ import { walletViewOf, type DreddaAccount } from './useWallets';
 function incomesOf(budget: MonthBudget, transactions: FirestoreTransaction[], inWallet: (n: number, walletId: string) => number): Pick<EntryLookups, 'incomes' | 'incomeSpent'> {
   const byId = new Map(transactions.map((t) => [t.id, t]));
   const incomeSpent: Record<string, number> = {};
-  for (const t of transactions) if (t.type === 'Expense' && !t.bucketItem && t.fundingLineId) incomeSpent[t.fundingLineId] = (incomeSpent[t.fundingLineId] ?? 0) + inWallet(t.amount, t.accountId);
+  for (const t of transactions) if (t.type === 'Expense' && !t.bucketItem && t.debtPart !== 'lent' && t.fundingLineId) incomeSpent[t.fundingLineId] = (incomeSpent[t.fundingLineId] ?? 0) + inWallet(t.amount, t.accountId);
   const incomes = fundingView(budget).rows.flatMap((r) => {
     const receipts = (budget.items.find((i) => i.itemId === r.lineId)?.transactionIds ?? []).flatMap((id) => {
       const t = byId.get(id);

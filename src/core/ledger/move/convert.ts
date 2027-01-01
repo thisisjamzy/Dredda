@@ -699,7 +699,7 @@ export function convert(old: OldRecords, answers: MoveAnswers, ctx: MoveContext)
 
   for (const m of answers.moneyLent ?? []) {
     const first = m.lentEntryIds.map((id) => entries.get(id)?.day ?? today).sort()[0];
-    basketAdd(makeBasket({ id: m.newId, type: 'debt', name: m.name, currency: home, status: 'closed', visibility: 'archived', startsOn: first, debt: { direction: 'owed', toYourself: false, with: m.name, interest: null, priority: null, confidence: null } }, stamp));
+    basketAdd(makeBasket({ id: m.newId, type: 'debt', name: m.name, currency: home, ...(m.open ? {} : { status: 'closed' as const, visibility: 'archived' as const }), startsOn: first, debt: { direction: 'owed', toYourself: false, with: m.name, interest: null, priority: null, confidence: null } }, stamp));
     for (const id of m.lentEntryIds) relink(id, { forItemId: side(m.newId, 'out') }, `The money lent to ${m.name} is not spending, so it left this line.`);
     for (const id of m.paidBackEntryIds ?? []) relink(id, { sourceItemId: side(m.newId, 'in') }, `${m.name} paid you back. It is not income.`);
     if (m.paidBack) {

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Link2, Pencil, Share, Trash2, TrendingUp, X } from 'lucide-react';
-import { UNPLANNED_WHY, amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow, unit, useDone } from '@/src/entities/Money';
+import { DEBT_WORD, UNPLANNED_WHY, amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow, unit, useDone } from '@/src/entities/Money';
 import { AddToBasket } from '@/src/features/AddToBasket';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
 import { FromExpenseDialog } from '@/src/features/Investments';
@@ -109,13 +109,14 @@ export function EntryDetails({ id, names, owner, now, onClose, onDeleted }: Prop
           <span className={styles.currency}>{unit()}</span>
         </p>
         {kind && <span className={`${styles.pill} ${kind === 'notPlanned' || kind === 'emergency' ? styles.pillOff : ''}`}>{BUDGET_KIND_LONG[kind]}</span>}
+        {row.debt && <span className={styles.pill}>{row.debt === 'lent' ? 'Lent, coming back' : DEBT_WORD[row.debt]}</span>}
       </div>
 
       <Fields row={row} balanceAfter={balanceAfter} />
 
       {row.assignable && <AddToBasket row={row} doc={doc} />}
 
-      {row.kind === 'expense' && doc && !doc.excluded && (
+      {row.kind === 'expense' && !row.debt && doc && !doc.excluded && (
         <Button variant="outline" onClick={() => setLinking(true)}>
           <Link2 size={18} aria-hidden />
           Change what it paid for

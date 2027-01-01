@@ -170,6 +170,8 @@ export function pageRecords(data: Parameters<typeof bookOf>[0] & { categories: C
       isFrozenSavings: e.type === 'set_aside',
       linkedDebtId: debt?.id ?? null,
       isDebtRepayment: repays,
+      debtPart: !debt || debt.debt!.toYourself ? null : debt.debt!.direction === 'owed' ? (coming ? 'back' : 'lent') : coming ? 'borrowed' : 'repaid',
+      ...(debt && coming && repays ? { lentInterest: debtFigures(book, debt.id, e.day).interestIn.get(e.id) ?? 0 } : {}),
       linkedInvestmentId: investment?.id ?? null,
       investmentPart: investment ? (coming ? (closedOn.get(investment.id) === e.day && !due ? 'closing' : 'return') : fromB?.id === investment.id ? 'reinvested' : 'put_in') : null,
       investmentDue: due,

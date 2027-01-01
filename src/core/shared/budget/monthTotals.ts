@@ -38,8 +38,10 @@ export interface MonthTotals {
   expenses: { planned: number; spent: number; left: number; overdue: number; overPlan: number; fees: number };
   savings: { planned: number; saved: number; withdrawn: number; left: number; overdue: number };
   transfers: { planned: number; moved: number; left: number; overdue: number };
+  /** Money lent, and paid back: neither spending nor income. */
+  lending?: { out: number; back: number };
   leftToPlan: number;
-  /** Received − spent − saved, floored at 0 for display. */
+  /** Received − spent − saved − lent, floored at 0 for display. */
   availableNow: number;
   /** The same, unfloored: negative when money went out before any came in. */
   availableNowRaw: number;
@@ -158,7 +160,9 @@ export function monthTotals(budget: MonthBudget, today: Date): MonthTotals {
   const moved = r2(budget.flows.transferred);
 
   // Withdrawn savings come back into spendable money.
-  const availableNowRaw = r2(received - spent - saved + withdrawn);
+  const lending = { out: r2(budget.flows.lent ?? 0), back: r2(budget.flows.lentBack ?? 0) };
+  const away = lending.out - lending.back;
+  const availableNowRaw = r2(received - spent - saved + withdrawn - away);
 
   return {
     income: {
@@ -194,7 +198,8 @@ export function monthTotals(budget: MonthBudget, today: Date): MonthTotals {
       left: r2(Math.max(0, plannedTransfers - moved)),
       overdue: count(transfers, ['Overdue']),
     },
-    leftToPlan: r2(expected - plannedExpenses - plannedSavings),
+    lending,
+    leftToPlan: r2(expected - plannedExpenses - plannedSavings - away),
     availableNow: Math.max(0, availableNowRaw),
     availableNowRaw,
     availableByMonthEnd: r2(availableNowRaw + notYetReceived),

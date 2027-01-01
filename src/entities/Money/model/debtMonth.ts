@@ -47,8 +47,6 @@ export interface DebtMonth {
   doubtful: number;
   /** Every debt's leftover lines, to take out in one go. */
   leftovers: { debtId: string | null; itemIds: string[] }[];
-  /** Money lent this month. The budget counts it with Debt repayments, so the page says so. */
-  lent: number;
 }
 
 export const FLAG_WORD: Record<DebtFlag, string> = {
@@ -66,14 +64,8 @@ const debtOf = (itemId: string, debts: DebtSource[], owners?: ReadonlyMap<string
 export function debtMonth(items: ItemMonth[], debts: DebtSource[], now: Date, owners?: ReadonlyMap<string, string>): DebtMonth {
   const mine = items.filter((i) => i.bucketId === DEBT_BASKET_ID && !i.archived);
   const byDebt = new Map<string, DebtMonthGroup>();
-  let lent = 0;
   for (const i of mine) {
     const debt = debtOf(i.itemId, debts, owners);
-    // Money you lent is on its own debt's page: it is not a repayment of yours.
-    if (debt?.side === 'owed' && i.itemId.includes('_paid_')) {
-      lent += i.actual;
-      continue;
-    }
     const key = debt?.id ?? `?${i.itemId}`;
     let g = byDebt.get(key);
     if (!g) {
@@ -106,7 +98,7 @@ export function debtMonth(items: ItemMonth[], debts: DebtSource[], now: Date, ow
     else if (g.flags.includes('more_than_left') && g.left !== null) doubtful += toPay - g.left;
   }
   groups.sort((a, b) => b.planned - a.planned);
-  return { groups, planned: groups.reduce((s, g) => s + g.planned, 0), paid: groups.reduce((s, g) => s + g.paid, 0), doubtful, leftovers, lent };
+  return { groups, planned: groups.reduce((s, g) => s + g.planned, 0), paid: groups.reduce((s, g) => s + g.paid, 0), doubtful, leftovers };
 }
 
 /** One debt's plan from today: its next repayments and the day the plan clears it. */

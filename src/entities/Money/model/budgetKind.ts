@@ -29,10 +29,13 @@ export interface KindFacts {
   kind: string;
   inBasket: boolean;
   emergency?: boolean;
+  /** An entry of a debt is its own kind: neither planned nor not planned. */
+  debt?: string | null;
 }
 
 /** The kind of one entry, or null for savings and transfers. */
 export function budgetKindOf(f: KindFacts): BudgetKind | null {
+  if (f.debt) return null;
   if (f.kind === 'expense') return f.inBasket ? 'planned' : f.emergency ? 'emergency' : 'notPlanned';
   if (f.kind === 'income') return f.inBasket ? 'expected' : 'unexpected';
   return null;

@@ -3,6 +3,9 @@
 
 import { ledgerRows, type LedgerNames, type LedgerTransfer, type LedgerTx } from './ledger';
 
+export type { DebtPart } from '@/src/core/shared/firestore/types';
+import type { DebtPart } from '@/src/core/shared/firestore/types';
+
 export type EntryKind = 'expense' | 'income' | 'savings' | 'transfer';
 
 export interface RecentRow {
@@ -20,6 +23,8 @@ export interface RecentRow {
   toWallet: string;
   /** Linked to a basket item: planned spending, expected income. */
   inBasket: boolean;
+  /** An entry of a debt. It says so instead of Planned or Not planned. */
+  debt?: DebtPart | null;
   /** A not planned expense marked an emergency (build brief B2). */
   emergency?: boolean;
   /** Signed: money in is positive. Display currency. */

@@ -10,10 +10,10 @@ import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { DEFAULT_TIME_ZONE, editedTransactionTime, transactionClock, withTransactionTime } from '@/src/core/viewmodels/transactionTime';
 import { dateOfDay } from '../model/basketForm';
 import { firstPaymentAfter } from '../model/debts';
-import { amountOfEntry, chargeOf, countsFor, gapWallet, investmentOf, itemOf, monthOfDay, paidFromIncome, type EntryDraft, type EntryLookups, type StoredEntry } from '../model/entry';
+import { amountOfEntry, chargeOf, countsFor, gapWallet, investmentOf, isLending, itemOf, monthOfDay, paidFromIncome, type EntryDraft, type EntryLookups, type StoredEntry } from '../model/entry';
 import { investedLine } from './basketWrites';
 import { receivedIn } from './budgetWrites';
-import { addDebt, payDebt } from './debtWrites';
+import { addDebt, newLoan, payDebt } from './debtWrites';
 import { recordReturn } from './investmentWrites';
 import { Draft, inCurrency, sideLine, sourceLine, when, type Undo } from './ledgerDraft';
 
@@ -91,14 +91,16 @@ export async function saveEntry(uid: string, v: EntryDraft, look: EntryLookups, 
   const description = v.note.trim();
 
   if (v.type === 'expense' || v.type === 'income') {
-    if (v.type === 'income' && v.borrowed) {
-      const item = itemOf(v, look.items);
+    if (v.borrowed) {
+      const lent = isLending(v);
+      const item = lent ? undefined : itemOf(v, look.items);
+      const walletId = (lent ? v.fromId : v.toId)!;
       const each = amountOfEntry(v.planEach);
       await addDebt(
         uid,
-        { side: 'owe', amount, name: '', lender: v.lender, date: time.occurredAt, walletId: v.toId!, repayBy: v.repayBy ? dateOfDay(v.repayBy) : null, notes: description, interest: null, plan: each > 0 ? { amount: each, interval: v.planOften, first: firstPaymentAfter(time.date, v.planOften), walletId: v.toId! } : null },
+        { side: lent ? 'owed' : 'owe', amount, name: '', lender: v.lender, date: time.occurredAt, walletId, repayBy: v.repayBy ? dateOfDay(v.repayBy) : null, notes: description, interest: null, plan: each > 0 ? { amount: each, interval: v.planOften, first: firstPaymentAfter(time.date, v.planOften), walletId } : null },
         ctx,
-        { transactionId: crypto.randomUUID(), description, categoryId: v.categoryId ?? item?.categoryId ?? null },
+        { transactionId: crypto.randomUUID(), description, categoryId: lent ? null : (v.categoryId ?? item?.categoryId ?? null), fee: chargeOf(v, look) },
       );
       return;
     }
@@ -153,6 +155,13 @@ export async function saveEdit(_uid: string, original: StoredEntry, v: EntryDraf
     const goal = v.type === 'savings' && v.goalId ? goalLine(d, v.goalId) : was.forItemId && d.hasItem(was.forItemId) && d.itemOf(was.forItemId).direction === 'hold' ? null : was.forItemId;
     const moved = amount !== was.amount || v.fromId !== was.fromWalletId || v.toId !== was.toWalletId;
     d.setEntry(was.id, { type: v.fromId === v.toId ? 'set_aside' : 'transfer', day: v.day, at, month, amount, ...(moved ? { toAmount: receivedIn(d, v.fromId!, v.toId!, amount, v.day), ...inCurrency(d, { walletId: v.fromId, itemId: null, amount, day: v.day }) } : {}), fee: chargeOf(v, look), fromWalletId: v.fromId, toWalletId: v.toId, forItemId: goal, description: v.note.trim() });
+    return d.save();
+  }
+  // Spending that turns out to be money lent: the entry stays, and belongs to a new debt owed to the person.
+  if (isLending(v)) {
+    const amount = amountOfEntry(v.amount);
+    const line = newLoan(d, { side: 'owed', lender: v.lender, day: v.day, notes: '', repayBy: v.repayBy || null, plan: amountOfEntry(v.planEach) > 0 ? { amount: amountOfEntry(v.planEach), interval: v.planOften, first: firstPaymentAfter(dateOfDay(v.day)!, v.planOften), walletId: v.fromId } : null, walletId: v.fromId });
+    d.setEntry(was.id, { type: 'out', day: v.day, at, month, amount, fee: chargeOf(v, look), fromWalletId: v.fromId, toWalletId: null, forItemId: line, sourceItemId: null, sourceHow: null, unplannedWhy: null, categoryId: null, description: v.note.trim(), ...inCurrency(d, { walletId: v.fromId, itemId: line, amount, day: v.day }) });
     return d.save();
   }
   const next = plainEntry(d, v, look, was);

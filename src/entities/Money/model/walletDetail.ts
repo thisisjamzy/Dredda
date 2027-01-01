@@ -170,7 +170,8 @@ export function chartTop(most: number): { top: number; step: number } {
 // ---- Spending over the last 4 weeks ----
 
 const lastFourWeeks = (now: Date) => addDays(startOfDay(now), -27);
-const isSpend = (r: LedgerRow) => r.kind === 'expense';
+/** Money lent comes back: it is not spent. */
+const isSpend = (r: LedgerRow) => r.kind === 'expense' && r.debt !== 'lent';
 
 export interface PlannedSplit {
   total: number;

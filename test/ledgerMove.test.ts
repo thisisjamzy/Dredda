@@ -429,3 +429,17 @@ test('nobody to ask: an exchange with one amount moves the same as today', () =>
   const { moved, proof } = settled(d);
   same([proof.failures, moved.questions.filter((q) => q.needed), moved.ledger.wallets.find((w) => w.id === 'usd')!.balance], [[], [], 61000]);
 });
+
+test('nobody to ask: money lent and saved as spending is owed to the person instead', () => {
+  const d = start();
+  d.tx('l1', 'out', '2026-10-01', 20000, { description: 'Loan to Ama' }).tx('l2', 'out', '2026-10-09', 5000, { description: 'Lent to ama' });
+  d.tx('b1', 'in', '2026-11-01', 8000, { description: 'Paid back: Ama' }).tx('tea', 'out', '2026-10-09', 700);
+  const { moved, proof, assumed } = settled(d);
+  same(proof.failures, []);
+  const book = bookOf(moved.ledger);
+  const debt = moved.ledger.baskets.find((b) => b.type === 'debt')!;
+  same([debt.name, debt.debt!.direction, debt.status, debt.visibility, debtFigures(book, debt.id, '2026-12-31').left], ['Loan to Ama', 'owed', 'active', 'visible', 17000]);
+  const oct = monthFigures(book, '2026-10');
+  same([oct.spending, oct.unplanned], [700, 700]);
+  assert.ok(assumed.some((a) => a.entryId === 'l1' && /owed to you/.test(a.did)));
+});

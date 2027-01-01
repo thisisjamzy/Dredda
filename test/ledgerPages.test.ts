@@ -9,8 +9,13 @@ import { ALWAYS, makeBasket, makeChange, makeEntry, makeItem, makeLedger, makeWa
 import { pageRecords } from '../src/core/ledger/view/records';
 import { withDebtPlan } from '../src/core/shared/firestore/debtPlanItems';
 import { itemOccurrenceDetail } from '../src/core/shared/budget/monthBudget';
-import { SAMPLE_DEBTS } from '../src/entities/Money/api/sampleDebts';
-import { debtMonth } from '../src/entities/Money/model/debtMonth';
+import { monthBudgetFrom } from '../src/core/shared/hooks/useMonthBudget';
+import { monthTotals } from '../src/core/shared/budget/monthTotals';
+import { ledgerRows } from '../src/entities/Money/model/ledger';
+import { rowBudget, rowChip } from '../src/entities/Money/model/entryRow';
+import { budgetKindOf } from '../src/entities/Money/model/budgetKind';
+import { emptyEntry, entryProblem, isLending } from '../src/entities/Money/model/entry';
+import { hasEdits, previewOf } from '../src/entities/Money/model/entryPreview';
 import { inSections, paceWords, sectionOf } from '../src/entities/Money/model/lineSections';
 import { draftOfItem, emptyItem, itemInputOf } from '../src/entities/Money/model/basketForm';
 
@@ -80,13 +85,9 @@ test('money lent and repaid belongs to its debt in the month, not to unplanned s
   assert.deepEqual(bank.paymentPlan.scheduled!.map((x) => [x.amountMode, x.amount, x.repaymentId]), [['set', 250, null], ['everything', null, null]]);
   assert.equal(bank.currentBalance, 850);
   const month = withDebtPlan({ buckets: [], itemsByBucket: {}, debts: r.debts, transactions: r.transactions, now: new Date('2026-12-15T12:00') });
-  assert.deepEqual(month.transactions.filter((t) => t.direction === 'Outflow').map((t) => t.bucketItem?.bucketId), ['debt-repayments', 'debt-repayments']);
-  assert.ok(month.itemsByBucket['debt-repayments'].some((i) => i.name === 'Lent: kofi'));
-  // The Debt repayments page is about what you pay back: money lent is not on it.
-  const src = (i: number, id: string, side: 'owe' | 'owed') => ({ ...SAMPLE_DEBTS[i], id, name: id, side });
-  const row = (id: string, actual: number) => ({ bucketId: 'debt-repayments', itemId: `debt_${id}_paid_x`, name: id, planned: actual, actual, due: null, accountId: null, archived: false }) as never;
-  const page = debtMonth([row('kofi', 700), row('bank', 150)], [src(1, 'kofi', 'owed'), src(0, 'bank', 'owe')], new Date('2026-12-15T12:00'));
-  assert.deepEqual([page.groups.map((g) => g.name), page.planned, page.lent], [['bank'], 150, 700]);
+  // A repayment is a planned line. Money lent is on no basket at all.
+  assert.deepEqual(month.transactions.filter((t) => t.direction === 'Outflow').map((t) => [t.id, t.bucketItem?.bucketId ?? null]).sort(), [['lent', null], ['part', 'debt-repayments']]);
+  assert.ok(!month.itemsByBucket['debt-repayments'].some((i) => /kofi/.test(i.name)));
 });
 
 test('the item form says how it is spent, for spending only', () => {
@@ -96,4 +97,47 @@ test('the item form says how it is spent, for spending only', () => {
   assert.deepEqual([on.behaviour, on.spendDays], ['bit_by_bit', 'working']);
   assert.equal(how(itemInputOf(d, { kind: 'income', startMonth: '', neededBy: '' })).behaviour, undefined);
   assert.equal(how(itemInputOf({ ...d, how: 'at_once' }, { kind: 'expense', startMonth: '', neededBy: '' })).spendDays, null);
+});
+
+test('money lent is never spending, and money paid back is income for its interest only', () => {
+  const kofi = makeBasket({ id: 'kofi', type: 'debt', name: 'Loan to Kofi', currency: 'XAF', startsOn: '2026-12-01', debt: { direction: 'owed', toYourself: false, with: 'Kofi', interest: null, priority: null, confidence: null } }, s);
+  const out = (id: string, direction: 'in' | 'out') => makeItem({ id, basketId: 'kofi', name: id, direction, repeat: [] }, s);
+  const r = pages({
+    baskets: [kofi],
+    items: [out('k-out', 'out'), out('k-in', 'in')],
+    entries: [
+      makeEntry({ id: 'pay', type: 'in', day: '2026-12-01', amount: 10000, toWalletId: 'momo' }, s),
+      makeEntry({ id: 'lent', type: 'out', day: '2026-12-02', amount: 7000, fee: 50, fromWalletId: 'momo', forItemId: 'k-out' }, s),
+      makeEntry({ id: 'back', type: 'in', day: '2026-12-10', amount: 2200, interest: 200, toWalletId: 'momo', sourceItemId: 'k-in' }, s),
+      makeEntry({ id: 'bread', type: 'out', day: '2026-12-11', amount: 300, fromWalletId: 'momo', unplannedWhy: 'could_have_waited' }, s),
+    ],
+  });
+  const b = monthBudgetFrom({ month: '2026-12', buckets: r.buckets, itemsByBucket: r.itemsByBucket, transactions: r.transactions, transfers: [], linkedEver: [], allocations: [], justifications: [], accounts: r.accounts, categories: [], incomeLines: [], ctx: { base: 'XAF', display: 'XAF', rates: {} } });
+  const t = monthTotals(b, new Date('2026-12-15T12:00'));
+  // The fee really is spent. The 7 000 is not.
+  assert.deepEqual([t.expenses.spent, b.flows.unplannedSpent, t.income.received, t.income.borrowed, t.lending], [350, 300, 10200, 0, { out: 7000, back: 2000 }]);
+  // What is left is what the wallet has.
+  assert.equal(t.availableNowRaw, 10000 - 7050 + 2200 - 300);
+
+  const names = { wallet: () => 'MoMo', category: () => '', basket: () => '', item: () => null, display: (n: number) => n };
+  const rows = new Map(ledgerRows(r.transactions.map((x) => ({ ...x, date: x.date.toDate(), bucketItem: x.bucketItem ?? null })) as never, [], names).map((x) => [x.id, x]));
+  assert.deepEqual(['lent', 'back', 'bread'].map((id) => [rowChip(rows.get(id)!), rowBudget(rows.get(id)!)?.label, budgetKindOf(rows.get(id)!)]), [
+    [{ label: 'Lent', tone: 'plain' }, 'Lent', null],
+    [{ label: 'Paid back to you', tone: 'plain' }, 'Paid back to you', null],
+    [{ label: 'Not planned', tone: 'off' }, 'Not planned', 'notPlanned'],
+  ]);
+});
+
+test('New entry: lending asks who and when, never whether it was planned', () => {
+  const look = { wallets: [{ id: 'momo', name: 'MoMo', balance: 9000, savings: false, frozen: false }], items: [], categories: [], goals: [], debts: [], unplanned: { total: 500, emergency: 0 } } as never;
+  const d = { ...emptyEntry(new Date('2026-12-15T12:00')), amount: '4000', fromId: 'momo', borrowed: true };
+  assert.ok(isLending(d));
+  assert.equal(entryProblem(d, look), 'Say who you lent it to.');
+  const ready = { ...d, lender: 'Kofi' };
+  assert.equal(entryProblem(ready, look), null);
+  const p = previewOf({ ...ready, notPlanned: true }, look, new Date('2026-12-15T12:00'));
+  assert.deepEqual([p.chip, p.changes.map((c) => c.key)], [{ label: 'Lent', tone: 'plain' }, ['wallet:momo', 'lent']]);
+  // In Edit, saying it was lent is a change like any other.
+  const was = { ...d, borrowed: false, notPlanned: true };
+  assert.ok(!hasEdits(was, was, look) && hasEdits(was, { ...was, borrowed: true, lender: 'Kofi' }, look));
 });

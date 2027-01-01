@@ -90,7 +90,7 @@ export interface MoveAnswers {
   /** Debts that were deleted while their entries stayed. */
   rebuildDebts?: { newId: string; name: string; direction: 'owe' | 'owed'; moneyInEntryIds: string[]; repaymentEntryIds: string[]; /** Owed before Dredda, with no entry. */ startsOffBook?: number; /** Of what was repaid. */ interest?: number }[];
   /** Money lent that was saved as an ordinary expense. */
-  moneyLent?: { newId: string; name: string; lentEntryIds: string[]; paidBackEntryIds?: string[]; /** Paid back with no entry: one is made. */ paidBack?: { amount: number; day: Day; walletId: string }; cancelled?: number }[];
+  moneyLent?: { newId: string; name: string; lentEntryIds: string[]; paidBackEntryIds?: string[]; /** Paid back with no entry: one is made. */ paidBack?: { amount: number; day: Day; walletId: string }; cancelled?: number; /** Not paid back yet: it stays open, owed to you. */ open?: boolean }[];
   /** Loans received, joined to their debt. `borrowed`: what was really borrowed, when the debt says another amount. */
   joinLoans?: { debtId: string; entryIds: string[]; borrowed?: number; writtenOff?: number }[];
   /** The real wallet of an expense paid from Unaccounted. */

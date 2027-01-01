@@ -67,6 +67,29 @@ function debts(old: OldRecords, questions: Question[]): NonNullable<MoveAnswers[
   });
 }
 
+const LENT = /^(loan to|money lent( to)?|lent to)\b\s*:?\s*/i;
+/** Money that was lent and recorded as spending: it comes back, so it is owed to the person, one debt for each name. */
+function lending(old: OldRecords, questions: Question[]): NonNullable<MoveAnswers['moneyLent']> {
+  const tx = new Map(old.transactions.map((t) => [t.id, t]));
+  const by = new Map<string, NonNullable<MoveAnswers['moneyLent']>[number]>();
+  for (const q of questions) {
+    const t = q.kind === 'money_lent' ? tx.get(q.ids[0]) : undefined;
+    if (!t) continue;
+    const who = (t.description ?? '').replace(LENT, '').trim();
+    const key = who.toLowerCase();
+    const at = by.get(key) ?? { newId: `lent:${t.id}`, name: who ? `Loan to ${who}` : 'Money lent', lentEntryIds: [], open: true };
+    at.lentEntryIds.push(t.id);
+    by.set(key, at);
+  }
+  // What came back with the name on it.
+  for (const t of old.transactions) {
+    const name = /^paid back\s*:\s*(.+)$/i.exec(t.description ?? '')?.[1].trim().toLowerCase();
+    const at = name && t.direction === 'Inflow' && !t.linkedDebtId ? by.get(name) : undefined;
+    if (at) at.paidBackEntryIds = [...(at.paidBackEntryIds ?? []), t.id];
+  }
+  return [...by.values()];
+}
+
 export function settle(old: OldRecords, given: MoveAnswers, ctx: MoveContext, now: Date): { moved: Converted; proof: Proof; assumed: Assumed[] } {
   const base: MoveAnswers = { ...given, settle: true };
   const first = convert(old, base, ctx);
@@ -77,11 +100,13 @@ export function settle(old: OldRecords, given: MoveAnswers, ctx: MoveContext, no
     const moved = convert(old, answers, ctx);
     return { moved, proof: prove(old, moved, now) };
   };
+  const lent = lending(old, first.questions);
   let made = rebuilt;
+  let lentTo = lent;
   let r = null as ReturnType<typeof attempt> | null;
-  if (rebuilt.length) {
+  if (rebuilt.length || lent.length) {
     try {
-      r = attempt({ ...safe, rebuildDebts: [...(given.rebuildDebts ?? []), ...rebuilt] });
+      r = attempt({ ...safe, rebuildDebts: [...(given.rebuildDebts ?? []), ...rebuilt], moneyLent: [...(given.moneyLent ?? []), ...lent] });
     } catch {
       r = null;
     }
@@ -90,12 +115,14 @@ export function settle(old: OldRecords, given: MoveAnswers, ctx: MoveContext, no
   }
   if (!r) {
     made = [];
+    lentTo = [];
     r = attempt(safe);
   }
   const nameOf = new Map(r.moved.ledger.wallets.map((w) => [w.id, w.name]));
   const assumed: Assumed[] = [];
   for (const q of first.questions) if (q.kind === 'wallet_unknown' && walletOf[q.ids[0]]) assumed.push({ words: q.words.replace(/ Which wallet was it\?$/, ''), did: `Dredda put it on ${nameOf.get(walletOf[q.ids[0]])}. No balance changed.`, entryId: q.ids[0] });
   for (const d of made) assumed.push({ words: `"${d.name}" was borrowed and repaid, but its debt was gone.`, did: 'The debt is back, paid off.', entryId: null });
+  for (const d of lentTo) assumed.push({ words: `"${d.name}" was saved as spending.`, did: 'It is in Debts now, as money owed to you, and not in your spending. If it was paid back or was a gift, say so there.', entryId: d.lentEntryIds[0] });
   // What is left is a matter of how things are named, not of money in a wallet. Only an entry that cannot be saved stops the move.
   r.moved.questions = r.moved.questions.map((q) => (q.kind === 'refused' ? q : { ...q, needed: false }));
   const entries = new Set(r.moved.ledger.entries.map((e) => e.id));

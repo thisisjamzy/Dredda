@@ -14,6 +14,7 @@ import {
   type CategoryRow,
   type CategoryType,
   borrowedWords,
+  isLending,
   debtOf,
   HOW_OFTEN,
   ENTRY_TYPES,
@@ -173,7 +174,9 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
     });
   };
 
-  const ei = d.type === 'expense' || d.type === 'income';
+  const lending = isLending(d);
+  // Money lent asks nothing about the plan: it is not spending.
+  const ei = (d.type === 'expense' || d.type === 'income') && !lending;
   const plannedWord = d.type === 'income' ? { ask: 'Did you expect it?', yes: 'Expected', no: 'Unexpected' } : { ask: 'Was it planned?', yes: 'Planned', no: 'Not planned' };
   const plannedControl = ei ? (
     <div className={styles.plannedRow}>
@@ -183,7 +186,7 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
   ) : null;
   /** "What kind was it?" Tapping the chosen one again takes it back: it can be left out. */
   const emergencyControl =
-    d.type === 'expense' && d.notPlanned ? (
+    ei && d.type === 'expense' && d.notPlanned ? (
       <fieldset className={styles.why}>
         <legend className={styles.plannedAsk}>What kind was it?</legend>
         <div className={styles.whyRow}>
@@ -195,6 +198,10 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
               </PressButton>
             );
           })}
+          {/* Not a kind of spending at all: it opens who it was lent to. */}
+          <PressButton type="button" className={styles.whyChoice} title="You lent it, so it is not spending" onClick={() => onChange({ ...d, borrowed: true, why: null, emergency: false })}>
+            It comes back
+          </PressButton>
         </div>
       </fieldset>
     ) : null;
@@ -205,6 +212,10 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
     </label>
   );
 
+  if (lending) {
+    add({ id: 'from', key: 'wallet', label: 'From wallet', value: walletName(d.fromId), body: walletList('fromId', usable, null) });
+    addCharge();
+  }
   if (ei && d.notPlanned) add({ id: 'what', label: 'What was it?', value: d.note, inline: whatField });
   if (ei && !d.notPlanned) {
     add({
@@ -443,17 +454,17 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
     });
   }
 
-  /** Borrowed money: who lent it, by when, and the plan (income only). */
+  /** Borrowed money: who lent it, by when, and the plan (income); money lent: to whom, and when it comes back (expense). */
   const loan =
-    d.type === 'income' && !investment && !types ? (
+    (d.type === 'income' && !investment && !types) || (d.type === 'expense' && (!types || types.includes('expense'))) ? (
       <div className={styles.loan}>
-        <Switch label="Borrowed money" checked={d.borrowed} onChange={(on) => onChange({ ...d, borrowed: on, notPlanned: d.notPlanned || (on && !d.itemId) })} className={styles.loanSwitch} />
+        <Switch label={d.type === 'expense' ? 'I am lending this, it comes back' : 'Borrowed money'} checked={d.borrowed} onChange={(on) => onChange({ ...d, borrowed: on, ...(d.type === 'income' ? { notPlanned: d.notPlanned || (on && !d.itemId) } : {}) })} className={styles.loanSwitch} />
         <AnimatePresence initial={false}>
           {d.borrowed && (
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring}>
               <div className={styles.loanFields}>
-                <TextField label="Lent by" value={d.lender} autoComplete="off" placeholder="Their name" onChange={(e) => onChange({ ...d, lender: e.target.value })} />
-                <DateField label="Repay by" value={d.repayBy} onChange={(day) => onChange({ ...d, repayBy: day })} placeholder="Optional" clearable />
+                <TextField label={lending ? 'Lent to' : 'Lent by'} value={d.lender} autoComplete="off" placeholder="Their name" onChange={(e) => onChange({ ...d, lender: e.target.value })} />
+                <DateField label={lending ? 'Back by' : 'Repay by'} value={d.repayBy} onChange={(day) => onChange({ ...d, repayBy: day })} placeholder="Optional" clearable />
                 <TextField label="Payment plan" inputMode="numeric" autoComplete="off" placeholder="Optional" suffix="FCFA" value={d.planEach} onChange={(e) => onChange({ ...d, planEach: typedAmount(e.target.value) })} />
                 <Select showLabel label="How often" value={d.planOften} options={HOW_OFTEN} onChange={(planOften) => onChange({ ...d, planOften })} />
               </div>

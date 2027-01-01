@@ -84,7 +84,9 @@ export function useFinance(from: Date): FinanceData {
     const moved = transfers.data.map((t) => ({ ...t, month: monthKeyOf(t.date.toDate()) }));
 
     const rows = dated
-      .filter((t) => !t.pairedTransferId && (t.type === 'Expense' || t.type === 'Income'))
+      // Money lent is not spending, and of what is paid back only the interest is income.
+      .filter((t) => !t.pairedTransferId && (t.type === 'Expense' || t.type === 'Income') && t.debtPart !== 'lent' && (t.debtPart !== 'back' || (t.lentInterest ?? 0) > 0))
+      .map((t) => (t.debtPart === 'back' ? { ...t, amount: t.lentInterest! } : t))
       .map((t): AnalyticsTx => {
         const link = resolveLink(t, legacy);
         const income = t.type === 'Income';
@@ -101,7 +103,7 @@ export function useFinance(from: Date): FinanceData {
           itemId: link?.itemId ?? null,
           categoryId: t.categoryId ?? null,
           categoryName: categoryName.get(t.categoryId ?? '') ?? '',
-          borrowed: income && incomeSubtypeOfTransaction(t) === 'debt_financing',
+          borrowed: income && t.debtPart !== 'back' && incomeSubtypeOfTransaction(t) === 'debt_financing',
           emergency: !income && !link && Boolean(t.emergency),
         };
       });

@@ -3,7 +3,8 @@
 // Built from the same models Home uses (paymentsLeft's bills, moneyToMove).
 // Pure, tested in test/moneyEntryPreview.test.ts.
 
-import { amountOfEntry, chargeOf, comesIn, debtOf, ENTRY_TITLE, investmentOf, itemOf, SAVE_LABEL, gapOfWallet, gapWallet, UNPLANNED_WHY, whenLabel, type EntryDraft, type EntryItem, type EntryLookups, type EntryWallet } from './entry';
+import { amountOfEntry, chargeOf, comesIn, debtOf, ENTRY_TITLE, investmentOf, isLending, itemOf, saveLabel, gapOfWallet, gapWallet, UNPLANNED_WHY, whenLabel, type EntryDraft, type EntryItem, type EntryLookups, type EntryWallet } from './entry';
+import { loanName } from './debts';
 import { amount as fmt } from './format';
 import { moneyToMove, type HomeWallet, type Payment } from './home';
 import { rowBudget, rowChip, type RowChip } from './entryRow';
@@ -72,7 +73,7 @@ export function applyEntry(d: EntryDraft, look: EntryLookups, sign: 1 | -1): Ent
     add(d.fromId, -amount - charge);
     add(d.toId, amount);
   }
-  const item = itemOf(d, look.items);
+  const item = isLending(d) ? undefined : itemOf(d, look.items);
   return {
     ...look,
     wallets: look.wallets.map((w) => (delta.has(w.id) ? { ...w, balance: w.balance + delta.get(w.id)! } : w)),
@@ -83,27 +84,29 @@ export function applyEntry(d: EntryDraft, look: EntryLookups, sign: 1 | -1): Ent
 /** The entry as a list row (Part A0), before it is saved. */
 export function previewRow(d: EntryDraft, look: EntryLookups, now: Date): RecentRow {
   const amount = amountOfEntry(d.amount);
-  const item = itemOf(d, look.items);
+  const lending = isLending(d);
+  const item = lending ? undefined : itemOf(d, look.items);
   const inv = investmentOf(d, look);
   const debt = debtOf(d, look);
   const category = item?.categoryName || look.categories.find((c) => c.id === d.categoryId)?.name || '';
   const goal = look.goals.find((g) => g.id === d.goalId)?.name ?? '';
   const into = comesIn(d, look);
   const title =
-    d.type === 'transfer' ? `Moved to ${nameOf(look.wallets, d.toId) || 'a wallet'}` : d.type === 'savings' ? goal || 'Savings' : d.type === 'debt' ? debt?.name || 'Debt repayment' : item?.name || inv?.name || d.note.trim() || category || ENTRY_TITLE[d.type];
+    d.type === 'transfer' ? `Moved to ${nameOf(look.wallets, d.toId) || 'a wallet'}` : d.type === 'savings' ? goal || 'Savings' : d.type === 'debt' ? debt?.name || 'Debt repayment' : item?.name || inv?.name || d.note.trim() || (lending ? loanName('', d.lender, 'owed') : '') || category || ENTRY_TITLE[d.type];
   const basket = item?.bucketName ?? (d.type === 'savings' ? 'Savings' : d.type === 'debt' ? 'Debts' : '');
   return {
     id: 'preview',
     kind: d.type === 'debt' ? (into ? 'income' : 'expense') : d.type,
     title,
-    note: [d.notPlanned && (d.type === 'expense' || d.type === 'income') ? (d.type === 'income' ? 'Unexpected' : 'Not planned') : basket, category].filter(Boolean).join(', ') || d.note.trim(),
+    note: [lending ? 'It comes back' : d.notPlanned && (d.type === 'expense' || d.type === 'income') ? (d.type === 'income' ? 'Unexpected' : 'Not planned') : basket, category].filter(Boolean).join(', ') || d.note.trim(),
     basket,
     category,
-    plan: d.type === 'expense' ? (item ? 'Planned' : 'Unplanned') : null,
+    debt: lending ? 'lent' : d.type === 'income' && d.borrowed ? 'borrowed' : null,
+    plan: d.type === 'expense' && !lending ? (item ? 'Planned' : 'Unplanned') : null,
     wallet: nameOf(look.wallets, d.type === 'income' ? d.toId : d.fromId) || 'Choose a wallet',
     toWallet: d.type === 'transfer' || d.type === 'savings' ? nameOf(look.wallets, d.toId) : '',
     inBasket: Boolean(item) || d.type === 'debt',
-    emergency: d.type === 'expense' && d.notPlanned && d.emergency,
+    emergency: d.type === 'expense' && !lending && d.notPlanned && d.emergency,
     amount: into || d.type === 'income' ? amount : -amount,
     date: now,
     href: '',
@@ -116,7 +119,8 @@ function keysOf(d: EntryDraft, look: EntryLookups, now: Date): PreviewKey[] {
   const wallet = (field: PreviewKey['field'], label: string, id: string | null) => keys.push({ field, label, value: nameOf(look.wallets, id) || 'Not chosen yet' });
   if (d.type === 'expense' || d.type === 'income') {
     wallet('wallet', 'Wallet', d.type === 'income' ? d.toId : d.fromId);
-    if (item) keys.push({ field: 'basket', label: 'Basket', value: item.bucketName });
+    if (isLending(d)) keys.push({ field: 'debt', label: 'Lent to', value: d.lender.trim() || 'Not said yet' });
+    else if (item) keys.push({ field: 'basket', label: 'Basket', value: item.bucketName });
     else keys.push({ field: 'category', label: 'Category', value: look.categories.find((c) => c.id === d.categoryId)?.name ?? 'Not chosen yet' });
   } else if (d.type === 'debt') {
     keys.push({ field: 'debt', label: 'Debt', value: debtOf(d, look)?.name ?? 'Not chosen yet' });
@@ -128,7 +132,7 @@ function keysOf(d: EntryDraft, look: EntryLookups, now: Date): PreviewKey[] {
   }
   keys.push({ field: 'when', label: 'Date and time', value: whenLabel(d.day, d.time, now) });
   // Not planned and Unexpected: the note is what it was, already the row's name.
-  if (!((d.type === 'expense' || d.type === 'income') && d.notPlanned)) keys.push({ field: 'note', label: 'Note', value: d.note.trim() || 'No note yet' });
+  if (!((d.type === 'expense' || d.type === 'income') && d.notPlanned && !isLending(d))) keys.push({ field: 'note', label: 'Note', value: d.note.trim() || 'No note yet' });
   return keys;
 }
 
@@ -149,8 +153,10 @@ function changesOf(d: EntryDraft, look: EntryLookups): PreviewChange[] {
   const gap = gapOfWallet(look, d.type === 'income' ? d.toId : d.fromId);
   if (gap && amount > 0) changes.push({ key: gap.id, field: 'wallet', label: gap.name, note: 'The wallet keeps its balance', before: Math.abs(gap.amount), after: Math.max(0, Math.abs(gap.amount) - amount - chargeOf(d, look)) });
 
+  if (isLending(d) && amount > 0) changes.push({ key: 'lent', field: 'debt', label: `${d.lender.trim() || 'They'} owe${d.lender.trim() ? 's' : ''} you`, note: 'Not spending: it comes back', before: 0, after: amount });
+
   // The basket item it pays, or the income it brings in.
-  const item = itemOf(d, look.items);
+  const item = isLending(d) ? undefined : itemOf(d, look.items);
   if (item && item.planned !== undefined && amount > 0) {
     const paid = Math.max(0, item.planned - item.left);
     const total = paid + amount;
@@ -170,7 +176,7 @@ function changesOf(d: EntryDraft, look: EntryLookups): PreviewChange[] {
   }
 
   // Unplanned spending this month, and the emergency part of it (build brief B2).
-  if (d.type === 'expense' && d.notPlanned && look.unplanned && amount > 0) {
+  if (d.type === 'expense' && !isLending(d) && d.notPlanned && look.unplanned && amount > 0) {
     const emergency = look.unplanned.emergency + (d.emergency ? amount : 0);
     changes.push({ key: 'unplanned', field: 'category', label: `Unplanned in ${monthName(d.day)}`, note: emergency > 0.5 ? `${fmt(emergency)}* of it was an emergency` : '', before: look.unplanned.total, after: look.unplanned.total + amount });
   }
@@ -195,7 +201,7 @@ export function previewOf(d: EntryDraft, look: EntryLookups, now: Date): EntryPr
     chip: d.type === 'debt' ? null : (rowBudget(row) ?? rowChip(row)),
     keys: keysOf(d, look, now),
     changes: amountOfEntry(d.amount) > 0 ? changesOf(d, look) : [],
-    fine: `${d.type === 'expense' && itemOf(d, look.items)?.invests ? 'It is also saved as money put into an investment. ' : ''}Nothing is saved until you press ${SAVE_LABEL[d.type]}.`,
+    fine: `${d.type === 'expense' && itemOf(d, look.items)?.invests ? 'It is also saved as money put into an investment. ' : ''}Nothing is saved until you press ${saveLabel(d)}.`,
   };
 }
 
@@ -242,13 +248,14 @@ export function editChanges(original: EntryDraft, d: EntryDraft, look: EntryLook
     push('to', 'To', nameOf(look.wallets, original.toId), nameOf(look.wallets, d.toId));
   } else push('wallet', 'Wallet', wallet(original), wallet(d));
   const itemName = (x: EntryDraft) => itemOf(x, look.items)?.name ?? '';
-  const basketName = (x: EntryDraft) => itemOf(x, look.items)?.bucketName ?? (x.notPlanned ? 'Not planned' : '');
+  const basketName = (x: EntryDraft) => isLending(x) ? 'Lent, not spending' : itemOf(x, look.items)?.bucketName ?? (x.notPlanned ? 'Not planned' : '');
   push('basket', 'Basket', basketName(original), basketName(d));
   push('item', 'Item', itemName(original), itemName(d));
   const category = (x: EntryDraft) => look.categories.find((c) => c.id === x.categoryId)?.name ?? '';
-  if (d.notPlanned || original.notPlanned) push('category', 'Category', category(original), category(d));
+  push('lent', 'Lent to', isLending(original) ? original.lender.trim() : '', isLending(d) ? d.lender.trim() || 'Not said yet' : '');
+  if (!isLending(d) && (d.notPlanned || original.notPlanned)) push('category', 'Category', category(original), category(d));
   const why = (x: EntryDraft) => UNPLANNED_WHY.find((w) => w.value === (x.why ?? (x.emergency ? 'emergency' : null)))?.label ?? 'Not said';
-  if (d.type === 'expense') push('emergency', 'What kind it was', why(original), why(d));
+  if (d.type === 'expense' && !isLending(d)) push('emergency', 'What kind it was', why(original), why(d));
   push('charge', 'Charges', amountOfEntry(original.charge) ? fmt(amountOfEntry(original.charge)) : '', chargeOf(d, look) ? fmt(chargeOf(d, look)) : '');
   push('date', 'Date', longDayOf(original.day), longDayOf(d.day));
   if (original.time !== d.time && d.time !== null) push('time', 'Time', original.time === null ? '' : clockOfMinutes(original.time), clockOfMinutes(d.time));

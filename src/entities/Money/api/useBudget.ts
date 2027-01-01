@@ -121,7 +121,8 @@ export function useBudget(monthOrNull: string | null): BudgetData {
     const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
     const txs: BudgetTx[] = docs
       .filter(countsInFigures)
-      .filter((t) => !t.pairedTransferId)
+      // Money lent comes back, so it is on no list of spending, and money paid back is on none of income.
+      .filter((t) => !t.pairedTransferId && t.debtPart !== 'lent' && t.debtPart !== 'back')
       .map((t) => {
         const date = t.date.toDate();
         return {
@@ -133,7 +134,7 @@ export function useBudget(monthOrNull: string | null): BudgetData {
           walletId: t.accountId,
           categoryId: t.categoryId ?? null,
           type: t.type,
-          // Money paid back or lent belongs to its debt: it is not spending without a plan.
+          // A repayment belongs to its debt: it is not spending without a plan.
           linked: Boolean(t.bucketItem || (t.linkedDebtId && t.direction === 'Outflow')),
           itemId: t.bucketItem?.itemId ?? null,
           emergency: !t.bucketItem && !t.linkedDebtId && Boolean(t.emergency),

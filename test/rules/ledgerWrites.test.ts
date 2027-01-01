@@ -389,3 +389,30 @@ test('a wallet deleted and brought back; money exchanged; a statement imported a
   assert.deepEqual([held(cash), held(momo)], [134000, 50000]);
 });
 void round;
+
+test('lent from New entry, and spending that turns out to be money lent: neither is spending', async () => {
+  await spend({ type: 'expense', amount: '7000', charge: '100', fromId: momo, borrowed: true, lender: 'Kofi', repayBy: today });
+  await settle(() => held(momo) === 42900);
+  const kofi = pages().debts.find((d) => d.name === 'Loan to Kofi')!;
+  assert.deepEqual([kofi.direction, kofi.currentBalance, newest().fee], ['owed', 7000, 100]);
+  const spent = () => month(M).budget.flows;
+  assert.deepEqual([spent().spent, spent().unplannedSpent, spent().lent], [100, 0, 7000]);
+
+  await spend({ type: 'expense', amount: '5000', fromId: cash, notPlanned: true, why: 'could_have_waited', note: 'For Esi' });
+  await settle(() => held(cash) === 195000);
+  const id = newest().id;
+  assert.equal(spent().unplannedSpent, 5000);
+  const was = (await entry.readEntry(UID, id, 'transaction'))!;
+  const undo = await entry.saveEdit(UID, was, { ...emptyEntry(NOW, 'expense'), amount: '5000', note: 'For Esi', fromId: cash, notPlanned: true, borrowed: true, lender: 'Esi' }, look(), CTX);
+  await settle(() => pages().debts.some((d) => d.name === 'Loan to Esi'));
+  assert.deepEqual([held(cash), spent().unplannedSpent, spent().lent, book().active.find((e) => e.id === id)!.unplannedWhy], [195000, 0, 12000, null]);
+  await undo();
+  await settle(() => !pages().debts.some((d) => d.name === 'Loan to Esi'));
+  assert.equal(spent().unplannedSpent, 5000);
+
+  // Kofi gives it back: not income.
+  const before = month(M).budget.actualIncome;
+  await debt.payDebt(UID, kofi.id, { amount: 7000, date: NOW, occurredAt: NOW, note: '', walletId: momo, scheduledId: null, planned: false, charge: 0 } as never, CTX);
+  await settle(() => held(momo) === 49900);
+  assert.deepEqual([month(M).budget.actualIncome, spent().lentBack], [before, 7000]);
+});

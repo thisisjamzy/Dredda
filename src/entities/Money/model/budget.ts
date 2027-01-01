@@ -298,8 +298,12 @@ function chartOf(input: BudgetInput, when: MonthWhen): BudgetChart {
   const income = when === 'past' ? t.income.received : t.income.expected;
   // Money kept back for a later month has a job, but not this month.
   const kept = past ? 0 : keptForLater(input.moves ?? [], input.month);
-  const open = past ? income - exp - sav : t.leftToPlan;
-  const all = exp + sav + kept + Math.max(0, open);
+  // Money lent is still the person's own: it is beside what was spent, never in it.
+  const away = (t.lending?.out ?? 0) - (t.lending?.back ?? 0);
+  const lent = Math.max(0, away);
+  const open = past ? income - exp - sav - away : t.leftToPlan;
+  const beside = kept + lent;
+  const all = exp + sav + beside + Math.max(0, open);
   const top = niceTop(Math.max(income, all));
   const bars: ChartBar[] = [
     {
@@ -325,9 +329,10 @@ function chartOf(input: BudgetInput, when: MonthWhen): BudgetChart {
       strong: false,
     },
     ...(kept > 0.5 ? [{ key: 'kept', label: 'Later', base: exp + sav, total: kept, parts: [{ tone: 'saved' as const, value: kept }], strong: false }] : []),
+    ...(lent > 0.5 ? [{ key: 'lent', label: 'Lent', base: exp + sav + kept, total: lent, parts: [{ tone: 'saved' as const, value: lent }], strong: false }] : []),
     open >= 0
-      ? { key: 'open', label: when === 'past' ? 'Left over' : 'Not planned', base: exp + sav + kept, total: open, parts: [{ tone: 'open', value: open }], strong: false }
-      : { key: 'open', label: 'Over', base: exp + sav + kept + open, total: -open, parts: [{ tone: 'over', value: -open }], strong: false },
+      ? { key: 'open', label: when === 'past' ? 'Left over' : 'Not planned', base: exp + sav + beside, total: open, parts: [{ tone: 'open', value: open }], strong: false }
+      : { key: 'open', label: 'Over', base: exp + sav + beside + open, total: -open, parts: [{ tone: 'over', value: -open }], strong: false },
     {
       key: 'all',
       label: 'In all',
@@ -338,7 +343,7 @@ function chartOf(input: BudgetInput, when: MonthWhen): BudgetChart {
         { tone: 'togo', value: exp - paid },
         { tone: 'saved', value: saved },
         { tone: 'togo', value: sav - saved },
-        { tone: 'saved', value: kept },
+        { tone: 'saved', value: beside },
         // Going over is already inside expenses and savings here.
         ...(open >= 0 ? [{ tone: 'open' as const, value: open }] : []),
       ],
@@ -352,6 +357,7 @@ function chartOf(input: BudgetInput, when: MonthWhen): BudgetChart {
     { key: 'saved', label: 'Saved', value: saved, tone: 'saved' as const },
     { key: 'tosave', label: 'Still to save', value: sav - saved, tone: 'togo' as const },
     { key: 'kept', label: 'Kept for later', value: kept, tone: 'saved' as const },
+    { key: 'lent', label: 'Lent, coming back', value: lent, tone: 'saved' as const },
     open >= 0 ? { key: 'open', label: past ? 'Left over' : 'Not planned yet', value: open, tone: 'open' as const } : { key: 'over', label: 'Over what came in', value: -open, tone: 'over' as const },
   ].filter((x) => x.value > 0.5);
   return { title, top, ticks: [0, 0.25, 0.5, 0.75, 1].map((f) => r(top * f)), bars, toGo: !past, whole: Math.max(income, all), split };

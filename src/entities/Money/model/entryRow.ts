@@ -2,6 +2,7 @@
 // brief A0): the second line, the wallet, the signed amount and the chip.
 // Pure, tested in test/moneyEntryRow.test.ts.
 
+import { DEBT_WORD } from './ledger';
 import type { RecentRow } from './recent';
 
 export interface RowChip {
@@ -28,6 +29,7 @@ export function rowFigure(row: RecentRow): number {
 /** The chip under the amount on phones and tablets. */
 export function rowChip(row: RecentRow): RowChip | null {
   if (row.kind === 'transfer') return null;
+  if (row.debt) return { label: DEBT_WORD[row.debt], tone: 'plain' };
   if (row.kind === 'expense') return row.plan === 'Unplanned' ? { label: row.emergency ? 'Not planned*' : 'Not planned', tone: 'off' } : { label: row.basket, tone: 'plain' };
   if (row.kind === 'income') return row.inBasket ? { label: row.basket, tone: 'plain' } : { label: 'Unexpected', tone: 'plain' };
   return row.inBasket ? { label: row.basket, tone: 'plain' } : null;
@@ -35,6 +37,7 @@ export function rowChip(row: RecentRow): RowChip | null {
 
 /** The "In the budget?" column on computers. */
 export function rowBudget(row: RecentRow): RowChip | null {
+  if (row.debt) return { label: DEBT_WORD[row.debt], tone: 'plain' };
   if (row.kind === 'expense') return row.plan === 'Unplanned' ? { label: row.emergency ? 'Not planned*' : 'Not planned', tone: 'off' } : { label: 'Planned', tone: 'plain' };
   if (row.kind === 'income') return row.inBasket ? { label: 'Expected', tone: 'plain' } : { label: 'Unexpected', tone: 'plain' };
   return null;

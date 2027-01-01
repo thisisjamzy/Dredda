@@ -38,6 +38,7 @@ export interface OtherIncomeTx {
   description?: string;
   incomeSubtype?: string | null;
   linkedDebtId?: string | null;
+  debtPart?: string | null;
   linkedInvestmentId?: string | null;
   investmentPart?: string | null;
 }
@@ -79,7 +80,7 @@ const line = (id: string, name: string, month: string, amount: number, extra: Pa
 export function withOtherIncome(budget: MonthBudget, transactions: OtherIncomeTx[], investments: MonthReturns[], show: string | null = null): MonthBudget {
   // An entry an income already has (its basket item, or a line) stays there.
   const taken = new Set(budget.items.filter((i) => i.type === 'Income').flatMap((i) => i.transactionIds));
-  const income = transactions.filter((t) => t.type === 'Income' && t.direction === 'Inflow' && !taken.has(t.id));
+  const income = transactions.filter((t) => t.type === 'Income' && t.direction === 'Inflow' && !taken.has(t.id) && t.debtPart !== 'back');
   const lines: IncomeLineView[] = [];
   const receipts: LineReceipt[] = [];
 

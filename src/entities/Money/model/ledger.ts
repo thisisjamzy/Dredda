@@ -8,6 +8,7 @@ import type { UnplannedWhy } from './entry';
 import { shortMonth } from './format';
 import type { InvestmentPart } from '@/src/core/shared/firestore/types';
 import type { EntryKind, RecentRow } from './recent';
+import type { DebtPart } from '@/src/core/shared/firestore/types';
 
 export interface LedgerRow extends RecentRow {
   record: 'transaction' | 'transfer';
@@ -46,6 +47,7 @@ export interface LedgerTx {
   /** Taken on top of the amount, such as a Mobile Money fee. */
   charges?: number;
   unplannedWhy?: UnplannedWhy | null;
+  debtPart?: DebtPart | null;
 }
 
 export interface LedgerTransfer {
@@ -69,6 +71,9 @@ export interface LedgerNames {
   display: (amount: number, walletId: string, at?: { date: Date; rateToBase?: number | null }) => number;
 }
 
+/** What an entry of a debt is, in a list. */
+export const DEBT_WORD: Record<DebtPart, string> = { borrowed: 'Borrowed', repaid: 'Debt repayment', lent: 'Lent', back: 'Paid back to you' };
+
 function kindOf(t: LedgerTx): EntryKind {
   if (t.type === 'Income') return 'income';
   if (t.type === 'Savings') return 'savings';
@@ -90,9 +95,9 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       kind,
       title,
       note: title === t.description ? '' : t.description,
-      basket: t.bucketItem ? names.basket(t.bucketItem.bucketId) : kind === 'income' ? 'Income' : 'Not in a basket',
+      basket: t.bucketItem ? names.basket(t.bucketItem.bucketId) : t.debtPart ? DEBT_WORD[t.debtPart] : kind === 'income' ? 'Income' : 'Not in a basket',
       category,
-      plan: kind === 'expense' ? (t.bucketItem ? 'Planned' : 'Unplanned') : null,
+      plan: kind !== 'expense' || t.debtPart === 'lent' ? null : t.bucketItem || t.debtPart ? 'Planned' : 'Unplanned',
       wallet: names.wallet(t.accountId),
       amount: inflow ? value : -value,
       date: t.date,
@@ -104,10 +109,11 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       route: '',
       toWallet: '',
       inBasket: Boolean(t.bucketItem),
-      emergency: kind === 'expense' && !t.bucketItem && Boolean(t.emergency),
+      debt: t.debtPart ?? null,
+      emergency: kind === 'expense' && !t.bucketItem && !t.debtPart && Boolean(t.emergency),
       charge: names.display(t.charges ?? 0, t.accountId, t),
       ...(t.unplannedWhy && !t.bucketItem ? { why: t.unplannedWhy } : {}),
-      assignable: kind === 'expense' && !t.bucketItem && !t.fixed && Boolean(t.categoryId),
+      assignable: kind === 'expense' && !t.bucketItem && !t.debtPart && !t.fixed && Boolean(t.categoryId),
       investment: t.investment ?? null,
     };
   });
@@ -245,7 +251,7 @@ export function deleteEffects(rows: LedgerRow[]): DeleteEffects {
       continue;
     }
     add(row.wallet, -row.amount);
-    if (row.kind !== 'expense') continue;
+    if (row.kind !== 'expense' || row.debt) continue;
     if (row.plan === 'Unplanned') {
       unplanned += Math.abs(row.amount);
       continue;
