@@ -169,7 +169,11 @@ test('more repaid than borrowed is interest, unless the person says not', () => 
   const r = d.go();
   proves(r);
   same([r.entry('o')!.interest, r.asked], [300, ['extra_repaid']]);
-  is(debtFigures(bookFrom(d.go({ extraIsInterest: { Yem: false } })), 'Yem', '2026-12-31').left, -300);
+  is(debtFigures(bookFrom(d.go({ extraRepaid: { Yem: 'mistake' } })), 'Yem', '2026-12-31').left, -300);
+  const fee = d.go({ extraRepaid: { Yem: 'charges' } });
+  proves(fee);
+  same([fee.entry('o')!.amount, fee.entry('o')!.fee, fee.entry('o')!.interest, fee.wallet('cash')!.balance, fee.asked], [20000, 300, null, r.wallet('cash')!.balance, []]);
+  same([debtFigures(bookFrom(fee), 'Yem', '2026-12-31').left, monthFigures(bookFrom(fee), '2026-11').spending], [0, 300]);
 });
 
 test('money lent as an expense becomes money owed to you: paid back, and cancelled', () => {
@@ -231,10 +235,14 @@ test('an investment inside an investment basket: returns, days covered, missed, 
   const f = investmentFigures(book, 'bike');
   same([f.putIn, f.returned, monthFigures(book, '2026-12').spending, monthFigures(book, '2026-12').income], [300000, 25000, 0, 20000]);
   const dues = duesOf(book, r.item('bike:in')!, '2026-12-22').dues;
-  same(dues.map((x) => [x.period!.slice(8), x.state === 'planned' ? x.paid : x.state]), [['14', 'before_dredda'], ['15', 5000], ['16', 5000], ['17', 0], ['18', 'missed'], ['21', 10000], ['22', 0]]);
+  same(dues.map((x) => [x.period!.slice(8), x.state === 'planned' ? x.paid : x.state]), [['14', 5000], ['15', 5000], ['16', 5000], ['17', 0], ['18', 'missed'], ['21', 10000], ['22', 0]]);
   // Told which day the second large one was for.
   const told = d.go({ periodsOf: { r2: ['2026-12-17', '2026-12-21'] } });
   same([told.asked, duesOf(bookFrom(told), told.item('bike:in')!, '2026-12-22').dues[3].paid], [[], 5000]);
+  // And when it was for a day already counted, that day is counted once.
+  const once = d.go({ periodsOf: { r2: ['2026-12-14', '2026-12-21'] } });
+  proves(once);
+  same([investmentFigures(bookFrom(once), 'bike').returned, once.entry('had:bike:2026-12-14')], [20000, undefined]);
 });
 
 test('an income line that is really an investment\'s returns, with days that never came', () => {

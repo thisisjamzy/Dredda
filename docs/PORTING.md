@@ -473,4 +473,10 @@ Decided while building:
 - `refs` are not written: the ledger links by ID.
 - More returned than the days it answers, and more repaid than borrowed, are asked about. Neither stops the move.
 
+After the first report:
+
+- Every day an investment paid has a payment of its own. A day the old app only marked as already in the wallets gets an off book return that names it. `duesOf` counts a `before_dredda` return when it names its day. Without one it still pays no day.
+- A recorded return that turns out to be for a day already marked as in the wallets counts once: the off book one is not made.
+- More repaid than borrowed can be charges (`extraRepaid`): the repayment goes down by it and its fee goes up, so the wallet does not move.
+
 Not in the backup, so not tried: settings, profile, preferences, daily check-ins, and notifications.

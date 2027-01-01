@@ -474,7 +474,6 @@ export function convert(old: OldRecords, answers: MoveAnswers, ctx: MoveContext)
     if (answers.missedReturns?.[v.id]?.length) because(`open:${v.id}`, `You said ${answers.missedReturns[v.id].length} of them were never paid, so they are marked as missed.`);
     for (const d of [...(v.missed ?? []), ...(answers.missedReturns?.[v.id] ?? [])]) mark('in', 'missed', d);
     for (const p of v.periods ?? []) mark(p.side === 'put' ? 'out' : 'in', p.kind, p.from, p.to, p.note || null);
-    for (const q of v.settled ?? []) if (q.amount > 0) mark('in', 'before_dredda', q.due);
   }
 
   for (const g of old.savingsGoals) {
@@ -671,6 +670,15 @@ export function convert(old: OldRecords, answers: MoveAnswers, ctx: MoveContext)
     if (r.interest) spread(r.newId, r.interest);
   }
 
+  /** What was taken on top of a repayment is its fee. The wallet gives the same in all. */
+  function charge(basketId: string, extra: number) {
+    const e = live().filter((x) => x.type === 'out' && inBasket(x.forItemId, basketId) && x.amount > extra).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
+    if (!e) return spread(basketId, extra);
+    e.amount = round(e.amount - extra);
+    e.fee = round(e.fee + extra);
+    for (const key of [`month:${monthOf(e.day)}:out`, `month:${monthOf(e.day)}:fees`, `line:${e.forItemId}`]) because(key, `${money(extra)} of the repayment "${e.description}" was charges.`);
+  }
+
   /** Interest goes on the last payments, latest first. */
   function spread(basketId: string, interest: number) {
     const owed = baskets.get(basketId)!.debt!.direction === 'owed';
@@ -752,9 +760,10 @@ export function convert(old: OldRecords, answers: MoveAnswers, ctx: MoveContext)
     }
     const extra = round(paid() - principal);
     if (extra > 0 && !d.interest) {
-      const said = answers.extraIsInterest?.[d.id];
-      if (said !== false) spread(d.id, extra);
-      if (said === undefined) questions.push({ kind: 'extra_repaid', ids: [d.id], words: `${d.name}: ${money(extra)} more was repaid than was borrowed.`, unless: 'The extra is interest.', needed: false });
+      const said = answers.extraRepaid?.[d.id];
+      if (said === 'charges') charge(d.id, extra);
+      else if (said !== 'mistake') spread(d.id, extra);
+      if (!said) questions.push({ kind: 'extra_repaid', ids: [d.id], words: `${d.name}: ${money(extra)} more was repaid than was borrowed.`, unless: 'The extra is interest.', needed: false });
     }
   }
 
@@ -762,11 +771,19 @@ export function convert(old: OldRecords, answers: MoveAnswers, ctx: MoveContext)
 
   for (const v of old.investments) {
     if (v.opening?.putIn) entryAdd(makeEntry({ id: `start:${v.id}`, type: 'off_book', day: day(v.startDate)!, amount: v.opening.putIn, forItemId: side(v.id, 'out'), reason: 'before_dredda', description: 'Put in before Dredda' }, stamp));
-    const had = round((v.opening?.returned ?? 0) + (v.settled ?? []).reduce((n, q) => n + q.amount, 0));
-    if (had) {
-      const last = (v.settled ?? []).filter((q) => q.amount > 0).map((q) => q.due).sort().at(-1);
-      entryAdd(makeEntry({ id: `had:${v.id}`, type: 'off_book', day: last ?? day(v.startDate)!, amount: had, sourceItemId: side(v.id, 'in'), reason: 'before_dredda', description: 'Returns already in your wallets' }, stamp));
+    if (v.opening?.returned) entryAdd(makeEntry({ id: `had:${v.id}`, type: 'off_book', day: day(v.startDate)!, amount: v.opening.returned, sourceItemId: side(v.id, 'in'), reason: 'before_dredda', description: 'Returns before Dredda' }, stamp));
+    // A day said to be paid already gets a return of its own, unless a recorded one turns out to be for it.
+    const said = new Set(Object.entries(answers.periodsOf ?? {}).flatMap(([id, days]) => (inBasket(entries.get(id)?.sourceItemId ?? null, v.id) ? days : [])));
+    let twice = 0;
+    for (const q of v.settled ?? []) {
+      if (!q.amount) continue;
+      if (said.has(q.due)) {
+        twice += q.amount;
+        continue;
+      }
+      entryAdd(makeEntry({ id: `had:${v.id}:${q.due}`, type: 'off_book', day: q.due, amount: q.amount, sourceItemId: side(v.id, 'in'), sourcePeriods: [q.due], reason: 'before_dredda', description: 'Already in your wallets' }, stamp));
     }
+    if (twice) because(`back:${v.id}`, `${money(twice)} was counted twice: as already in your wallets, and in payments that turn out to be for the same days.`);
     for (const [id, days] of covers) {
       const e = entries.get(id);
       if (e && inBasket(e.sourceItemId, v.id)) e.sourcePeriods = [...new Set([...days, ...e.sourcePeriods])].sort();

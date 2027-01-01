@@ -368,11 +368,11 @@ It lives in `src/core/ledger/move/`. `OldRecords` is the package `dredaTransfer/
 7. **Repayments** join their transaction. If the amounts differ, list it. A repayment with no transaction is `off_book`.
 8. **Loans.** Money received with no debt linked joins the debt with the same name when the amounts are equal. If they differ, ask. If the debt says more than arrived, the gap is `off_book`, `kept_by_lender`. If nothing arrived, the whole amount is `off_book`, `already_owed`.
    - Use `borrowingTransactionId` only when that transaction is money in.
-   - Repaid more than borrowed: the extra is `interest` on the last repayment.
+   - Repaid more than borrowed: the extra is `interest` on the last repayment, or its `fee` when the answer is that it was charges.
    - Debts and lines that were deleted while their entries stayed: ask, and rebuild the debt as closed.
 9. **Balance checks.** Each becomes a check. Its `adjustments` per wallet become unexplained entries on those wallets. Early checks saved no detail per wallet, so what is left of `balanceAdjustments` becomes one unexplained entry per wallet, dated the day the details start. Money cleared with `unaccountedClears` is `accepted`.
 10. **Expenses paid from Unaccounted** need a real wallet, from the answers. That wallet's unexplained money goes down by the same amount.
-11. **Investments.** `opening` and returns settled before Dredda are `off_book`, `before_dredda`. `missed` and `periods` become changes. Days a larger return covers go in `sourcePeriods`.
+11. **Investments.** `opening` and returns already in the wallets are `off_book`, `before_dredda`: one for each day, in `sourcePeriods`, so every paid day has its payment. `missed` and `periods` become changes. Days a larger return covers go in `sourcePeriods`.
 12. **Changes.** `excludedMonths`, `monthOverrides`, `scheduleOverrides`, `closedFor`, `closedMonths`, allocations and overspend explanations, as `field-map.csv` says. `changesFrom` becomes dated `amounts`, `repeat` and `behaviour`, not changes.
 13. **Periods.** For an old payment with none saved, use the due day today's code gives it. Then run `duesOf` and list every payment that matches no due day.
 14. **Everything else** as `field-map.csv` says.
@@ -407,6 +407,7 @@ To work with real data: fill the emulator from a backup with `npm run ledger:emu
 - Hooks: `useWallets`, `useWallet`, `useLedger`, `useLedgerEntry`, `useEntryOptions`, `useCategoryChoices`, `useMoneyFrom`, `useHeldReturns`, `useHome`. Writes: `entryWrites`, `walletWrites`, `categoryWrites`, `csvImportWrites`, currency exchanges.
 - Screens: Home, Wallets, New entry, Edit entry, Transactions, entry details, Search, Categories, Currency.
 - New entry: **Paid from** lists sources that have money left. Unplanned spending asks "What kind was it?": An emergency, Necessary, Could have waited. It can be skipped.
+- New entry: money going out of any wallet can have **Charges**, not only a move between wallets. A Mobile Money wallet shows the field without being asked. The charges come out of the wallet with the amount, count as spending, and never count as paying the line or the debt.
 - An edit keeps the entry's address. Undo after a delete restores it.
 - A second entry with the same day, amount and wallet, saved soon after, asks first.
 

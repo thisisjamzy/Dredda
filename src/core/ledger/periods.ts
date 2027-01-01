@@ -98,7 +98,8 @@ function paymentsOf(book: Book, item: Item): { entry: Entry; periods: Period[]; 
   const incoming = item.direction === 'in';
   const list = (incoming ? book.entriesFrom : book.entriesFor).get(item.id) ?? [];
   return list
-    .filter((e) => !NOT_PAYMENTS.has(e.reason) && (!incoming || e.type === 'in' || e.type === 'off_book'))
+    // A return from before Dredda that names its day does pay that day.
+    .filter((e) => (!NOT_PAYMENTS.has(e.reason) || (e.reason === 'before_dredda' && (incoming ? e.sourcePeriods : e.forPeriods).length > 0)) && (!incoming || e.type === 'in' || e.type === 'off_book'))
     .map((entry) => ({ entry, periods: incoming ? entry.sourcePeriods : entry.forPeriods, amount: amountForItem(book, entry, item, incoming ? 'source' : 'for') * (entry.refund ? -1 : 1) }));
 }
 

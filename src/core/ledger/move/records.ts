@@ -101,7 +101,7 @@ export interface MoveAnswers {
   /** Plans that were moved by mistake. */
   undoMoves?: string[];
   /** More repaid than borrowed: false when it was a mistake, not interest. Default: interest. */
-  extraIsInterest?: Record<string, boolean>;
+  extraRepaid?: Record<string, 'interest' | 'charges' | 'mistake'>;
 }
 
 export interface Question {
