@@ -17,13 +17,17 @@ type Props = {
   onOpen?: (row: PlanRow) => void;
   tools: ReactNode;
   empty: ReactNode;
+  /** The rows in sections by rhythm. Left out: one list. */
+  sections?: { title: string | null; rows: PlanRow[] }[];
+  /** How far what is left of a line goes, by item. */
+  pace?: ReadonlyMap<string, string>;
 };
 
 const ACTION: Record<BasketFlow, string> = { expense: 'Pay', transfer: 'Move', income: 'It came in', savings: 'Move' };
 const dayMon = (d: Date) => `${d.getDate()} ${shortMonth(d)}`;
 
 /** Items: a date tile (or a tick once paid), what it is, and its amount with Pay. */
-export function BasketItems({ rows, flow, wholeBasket, categoryName, walletName, actionHref, onOpen, tools, empty }: Props) {
+export function BasketItems({ rows, flow, wholeBasket, categoryName, walletName, actionHref, onOpen, tools, empty, sections = [{ title: null, rows }], pace }: Props) {
   const where = (r: PlanRow) => {
     if (flow === 'savings') return [categoryName(r.categoryId) || 'Savings', r.walletId && r.toWalletId ? `${walletName(r.walletId)} to ${walletName(r.toWalletId)}` : walletName(r.toWalletId ?? r.walletId)];
     return [categoryName(r.categoryId), walletName(flow === 'income' ? (r.toWalletId ?? r.walletId) : r.walletId)];
@@ -39,10 +43,13 @@ export function BasketItems({ rows, flow, wholeBasket, categoryName, walletName,
       {rows.length === 0 ? (
         empty
       ) : (
+        sections.map((s) => (
+        <div key={s.title ?? 'all'} className={styles.rhythm}>
+        {s.title && <h3 className={styles.rhythmTitle}>{s.title}</h3>}
         <ul className={styles.rows}>
-          {rows.map((r) => {
+          {s.rows.map((r) => {
             const href = r.done ? null : actionHref(r);
-            const detail = [r.done && r.paidOn ? dayMon(r.paidOn) : null, ...where(r)].filter(Boolean).join(', ');
+            const detail = [r.done && r.paidOn ? dayMon(r.paidOn) : null, ...(r.done ? [] : [pace?.get(r.itemId)]), ...where(r)].filter(Boolean).join(', ');
             return (
               <li key={r.key} className={styles.row}>
                 {r.done ? (
@@ -83,6 +90,8 @@ export function BasketItems({ rows, flow, wholeBasket, categoryName, walletName,
             );
           })}
         </ul>
+        </div>
+        ))
       )}
     </section>
   );

@@ -16,7 +16,13 @@ import { spendableOf, type HomeWallet } from './home';
 /** The basket Dreda keeps its debts' budget lines in (core debtSchedule.ts). */
 const REPAYMENTS_BASKET = 'debt-repayments';
 /** Money that cannot be traced to a wallet (core refs.ts UNJUSTIFIED_WALLET_ID). */
-export const UNACCOUNTED = 'unjustified';
+/** Unexplained money of a wallet pays too: it was spent before the count (model/entry.ts). */
+export interface PayGap {
+  id: string;
+  name: string;
+  /** What is missing. */
+  missing: number;
+}
 
 export interface PlannedPayment {
   key: string;
@@ -224,12 +230,12 @@ export interface ReadyPlan {
  * `chosen` is a wallet picked for a payment in place of its own. Money to
  * move between wallets is left out: it is recorded on Money to move.
  */
-export function readyPlan(list: PlannedPayment[], wallets: HomeWallet[], chosen: Record<string, string> = {}): ReadyPlan {
-  const left = new Map(wallets.map((w) => [w.id, spendableOf(w)]));
+export function readyPlan(list: PlannedPayment[], wallets: HomeWallet[], chosen: Record<string, string> = {}, gaps: PayGap[] = []): ReadyPlan {
+  const left = new Map([...wallets.map((w) => [w.id, spendableOf(w)] as const), ...gaps.map((g) => [g.id, g.missing] as const)]);
   const plan: ReadyPlan = { ready: [], notCovered: [] };
   for (const payment of unpaid(list).filter((p) => p.kind !== 'move').sort(byDate)) {
     const walletId = chosen[payment.key] ?? payment.walletId;
-    const have = walletId === UNACCOUNTED ? Infinity : walletId ? (left.get(walletId) ?? 0) : 0;
+    const have = walletId ? (left.get(walletId) ?? 0) : 0;
     const short = r2(Math.max(0, payment.amount - have));
     if (short > 0.004) {
       plan.notCovered.push({ payment, walletId, short });
@@ -244,7 +250,7 @@ export function readyPlan(list: PlannedPayment[], wallets: HomeWallet[], chosen:
 export interface WalletUse {
   walletId: string;
   amount: number;
-  /** What the wallet holds once they are paid; null for unaccounted money. */
+  /** What the wallet holds once they are paid; null for unexplained money. */
   after: number | null;
 }
 

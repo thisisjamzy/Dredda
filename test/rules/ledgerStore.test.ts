@@ -357,7 +357,9 @@ test('a move may write balances and clear itself, until it is done', async () =>
   await setDoc(m('/entries/o'), old);
   await setDoc(m('/entries/p'), { ...old, id: 'p', batchId: 'b0' });
   await deleteDoc(m('/entries/o'));
-  await denied(deleteDoc(m('/entries/p'))); // from another batch
+  // One an import made years ago keeps that import's batch. It is cleared like the rest.
+  await deleteDoc(m('/entries/p'));
+  await setDoc(m('/entries/p'), { ...old, id: 'p', batchId: 'b0' });
   await deleteDoc(m('/wallets/w'));
   await setDoc(m('/wallets/w'), { ...wallet('w'), balance: 900 });
   await runTransaction(as('yaw'), async (t) => {

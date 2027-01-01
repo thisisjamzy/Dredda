@@ -11,13 +11,13 @@ import {
   shortDay,
   spendableOf,
   sumOf,
-  UNACCOUNTED,
   unpaid,
   useDone,
   usePayments,
   useWalletWriter,
   walletUses,
   type HomeWallet,
+  type PayGap,
   type ReadyPlan,
   type ReadyRow,
 } from '@/src/entities/Money';
@@ -30,11 +30,11 @@ import styles from './Payments.module.css';
 const payments = (n: number) => `${n} ${n === 1 ? 'payment' : 'payments'}`;
 
 /** The wallet one payment comes out of, and the others it could. */
-function WalletChoice({ row, wallets, name, onChoose, disabled }: { row: ReadyRow; wallets: HomeWallet[]; name: string; onChoose: (id: string) => void; disabled: boolean }) {
+function WalletChoice({ row, wallets, gaps, name, onChoose, disabled }: { row: ReadyRow; wallets: HomeWallet[]; gaps: PayGap[]; name: string; onChoose: (id: string) => void; disabled: boolean }) {
   const [open, setOpen] = useState(false);
   const choices = wallets.filter((w) => w.id === row.walletId || spendableOf(w) > 0).map((w) => ({ id: w.id, name: w.name, note: amount(w.balance), icon: Wallet }));
   // A repayment is recorded on its debt, which needs a real wallet.
-  if (row.payment.kind === 'item') choices.push({ id: UNACCOUNTED, name: 'Unaccounted money', note: 'For money you cannot trace', icon: HelpCircle });
+  if (row.payment.kind === 'item') for (const g of gaps) if (g.missing >= row.payment.amount) choices.push({ id: g.id, name: g.name, note: `${amount(g.missing)} missing. Its balance stays as you counted it`, icon: HelpCircle });
   return (
     <span className={styles.anchor}>
       <PressButton className={styles.wallet} disabled={disabled} aria-haspopup="menu" aria-expanded={open} aria-label={`Wallet for ${row.payment.name}: ${name}`} onClick={() => setOpen((o) => !o)}>
@@ -78,7 +78,7 @@ export function ReadyScreen() {
   const { wallets, loading } = data;
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [left, setLeft] = useState<string[]>([]);
-  const live = useMemo(() => readyPlan(data.payments, wallets, chosen), [data.payments, wallets, chosen]);
+  const live = useMemo(() => readyPlan(data.payments, wallets, chosen, data.gaps), [data.payments, wallets, chosen, data.gaps]);
   // While they are being saved the figures underneath change one by one, so the page holds still.
   const [held, setHeld] = useState<{ plan: ReadyPlan; wallets: HomeWallet[]; count: number } | null>(null);
   const [paid, setPaid] = useState<string[] | null>(null);
@@ -92,7 +92,7 @@ export function ReadyScreen() {
   const ticked = paid ? rows : rows.filter((r) => !left.includes(r.payment.key));
   const total = sumOf(ticked.map((r) => r.payment));
   const uses = walletUses(ticked, held?.wallets ?? wallets);
-  const walletName = (id: string | null) => (id === UNACCOUNTED ? 'Unaccounted money' : id ? data.walletName(id) : 'Choose a wallet');
+  const walletName = (id: string | null) => (data.gaps.find((g) => g.id === id)?.name ?? (id ? data.walletName(id) : 'Choose a wallet'));
   const choose = (key: string) => (id: string) => setChosen((c) => ({ ...c, [key]: id }));
 
   const pay = async () => {
@@ -196,7 +196,7 @@ export function ReadyScreen() {
                       <span className={styles.strong}>{p.name}</span>
                       {p.overdue && !paid ? <Note>Overdue since {(p.date ? shortDay(p.date) : 'this month')}</Note> : <span className={styles.muted}>Due {(p.date ? shortDay(p.date) : 'this month')}</span>}
                     </span>
-                    {paid ? <span className={`${styles.muted} ${styles.readyWallet}`}>{walletName(r.walletId)}</span> : <span className={styles.readyWallet}><WalletChoice row={r} wallets={wallets} name={walletName(r.walletId)} onChoose={choose(p.key)} disabled={busy} /></span>}
+                    {paid ? <span className={`${styles.muted} ${styles.readyWallet}`}>{walletName(r.walletId)}</span> : <span className={styles.readyWallet}><WalletChoice row={r} wallets={wallets} gaps={data.gaps} name={walletName(r.walletId)} onChoose={choose(p.key)} disabled={busy} /></span>}
                     <span className={styles.amount}>{amount(p.amount)}</span>
                   </li>
                 );
@@ -223,7 +223,7 @@ export function ReadyScreen() {
                               <ArrowLeftRight size={14} aria-hidden /> Record a move from {from.name}
                             </Link>
                           )}
-                          {(!r.walletId || chosen[r.payment.key]) && <WalletChoice row={r} wallets={wallets} name={walletName(r.walletId)} onChoose={choose(r.payment.key)} disabled={busy} />}
+                          {(!r.walletId || chosen[r.payment.key]) && <WalletChoice row={r} wallets={wallets} gaps={data.gaps} name={walletName(r.walletId)} onChoose={choose(r.payment.key)} disabled={busy} />}
                         </span>
                         <span className={styles.amount}>{amount(r.payment.amount)}</span>
                       </div>

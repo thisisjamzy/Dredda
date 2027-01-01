@@ -104,3 +104,5 @@ export { prepareAccount, prepareFile, fillLedger, ledgerBackup, type FileMade, t
 export type { MoveAnswers } from '@/src/core/ledger/move';
 export { saveFile } from './model/saveFile';
 export * from './model/moveDates';
+export * from './model/lineSections';
+export { usePace } from './api/usePace';

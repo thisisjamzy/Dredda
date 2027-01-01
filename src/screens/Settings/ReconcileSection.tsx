@@ -82,7 +82,7 @@ export function ReconcileSection() {
         <>
           {differing.length === 0 ? (
             <p>
-              {counted.length === 1 ? `${counted[0].name} holds` : `All ${counted.length} wallets hold`} what Dredda expects. Nothing is unaccounted for.
+              {counted.length === 1 ? `${counted[0].name} holds` : `All ${counted.length} wallets hold`} what Dredda expects. Nothing is unexplained.
             </p>
           ) : (
             differing.map((r) => (
@@ -100,7 +100,7 @@ export function ReconcileSection() {
                 onChange={(c) => setChoices((x) => ({ ...x, [r.id]: c }))}
                 options={[
                   { value: 'add', title: 'Add the missing transactions', note: 'You remember what it was' },
-                  { value: 'record', title: r.gap! < 0 ? 'Record as unaccounted spending' : 'Record as unaccounted money in', note: 'It shows in your unaccounted money report' },
+                  { value: 'record', title: r.gap! < 0 ? 'Record as unexplained spending' : 'Record as unexplained money in', note: 'It shows in your unexplained money report' },
                 ]}
               />
             ))
@@ -108,13 +108,13 @@ export function ReconcileSection() {
           {recorded > 0 && (
             <dl className={styles.totals}>
               <div>
-                <dt>Unaccounted spending</dt>
+                <dt>Unexplained spending</dt>
                 <dd>
                   <Amount value={plan.spending} />
                 </dd>
               </div>
               <div>
-                <dt>Unaccounted money in</dt>
+                <dt>Unexplained money in</dt>
                 <dd>
                   <Amount value={plan.moneyIn} />
                 </dd>
@@ -142,7 +142,7 @@ export function ReconcileSection() {
           <p className={styles.h3}>{recorded > 0 ? `${recorded} ${recorded === 1 ? 'wallet' : 'wallets'} reconciled` : 'Nothing to record'}</p>
           <p className={styles.muted}>
             {recorded > 0
-              ? 'Each wallet now shows what you counted. What did not match is in your unaccounted money report, and you can revert this check in Balance checks.'
+              ? 'Each wallet now shows what you counted. What did not match is in your unexplained money report, and you can revert this check in Balance checks.'
               : 'Your wallets hold what Dredda expects, or you chose to add what is missing.'}
           </p>
           {plan.toAdd.length > 0 && (
@@ -167,7 +167,7 @@ export function ReconcileSection() {
               See balance checks
             </ButtonLink>
             <PressLink href="/settings/unaccounted" className={styles.redLink}>
-              Open the unaccounted money report
+              Open the unexplained money report
             </PressLink>
           </div>
         </>

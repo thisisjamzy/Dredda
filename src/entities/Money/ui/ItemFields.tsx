@@ -1,9 +1,9 @@
 'use client';
 
-import { DateField, Select, TextField } from '@/src/shared/ui';
+import { ChoiceChips, DateField, PressButton, RadioCards, Select, TextField } from '@/src/shared/ui';
 import { CategoryField } from './CategoryField';
 import type { CategoryType } from '../model/categories';
-import { ITEM_OFTEN_CHOICES, itemProblems, type ItemDraft, type ItemOften } from '../model/basketForm';
+import { HOW_SPENT, ITEM_OFTEN_CHOICES, SPEND_DAYS, itemProblems, type ItemDraft, type ItemOften } from '../model/basketForm';
 import styles from './ItemFields.module.css';
 
 type Choice = { id: string; name: string };
@@ -62,11 +62,37 @@ export function ItemFields({ item, onChange, categories, wallets, basketName, tr
           {often !== 'once' && <Select label="Until" showLabel value={item.until ?? ''} options={untilChoices(item.until ?? '')} onChange={(v) => set({ until: v })} />}
         </div>
       )}
+      {/* How it is spent decides when it is called late, or never (issue 34). */}
+      {categoryType === 'Expense' && (
+        <>
+          <RadioCards label="How do you spend this?" value={item.how ?? 'at_once'} options={HOW_SPENT} onChange={(how) => set({ how, spendDays: how === 'bit_by_bit' ? (item.spendDays ?? 'every') : null })} />
+          {item.how === 'bit_by_bit' && (
+            <>
+              <ChoiceChips label="On which days?" value={Array.isArray(item.spendDays) ? 'some' : (item.spendDays ?? 'any')} options={SPEND_DAYS} onChange={(v) => set({ spendDays: v === 'some' ? [1, 3, 5] : v })} />
+              {Array.isArray(item.spendDays) && (
+                <div className={styles.days} role="group" aria-label="Days you spend it">
+                  {WEEK.map((name, n) => {
+                    const list = item.spendDays as number[];
+                    const on = list.includes(n + 1);
+                    return (
+                      <PressButton key={name} aria-pressed={on} aria-label={name} className={`${styles.day} ${on ? styles.dayOn : ''}`} onClick={() => (on && list.length === 1 ? undefined : set({ spendDays: on ? list.filter((d) => d !== n + 1) : [...list, n + 1].sort() }))}>
+                        {name.slice(0, 2)}
+                      </PressButton>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
       <Select label={walletLabel} showLabel value={item.walletId ?? ''} options={[{ value: '', label: 'Choose a wallet' }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]} onChange={(v) => set({ walletId: v || null })} />
       <TextField label="Notes" value={item.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Anything to remember" autoComplete="off" />
     </div>
   );
 }
+
+const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /** No end, or the last month it applies, for the next two years. */
 function untilChoices(current: string): { value: string; label: string }[] {

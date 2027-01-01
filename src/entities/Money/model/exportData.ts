@@ -162,7 +162,7 @@ export interface ExportCheck {
 
 export const unaccountedTable = (checks: ExportCheck[], timeZone: string = DEFAULT_TIME_ZONE): Table => ({
   name: 'unaccounted',
-  title: 'Unaccounted money',
+  title: 'Unexplained money',
   headers: ['Date', 'Wallets', 'Money out', 'Money in', 'Each wallet'],
   rows: checks.map((c) => [stamp(c.date, timeZone), c.wallets, r2(c.out), r2(c.in), c.changes.map((x) => `${x.wallet} ${x.change > 0 ? '+' : ''}${r2(x.change)}`).join('; ')]),
 });

@@ -388,3 +388,13 @@
     align-items: center;
   }
 }
+
+.rhythm + .rhythm {
+  margin-top: var(--space-5);
+}
+
+.rhythmTitle {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}

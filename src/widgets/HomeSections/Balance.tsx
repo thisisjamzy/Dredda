@@ -116,7 +116,7 @@ export function Balance({ balance, bills, unaccounted, monthName }: Props) {
             <li>
               <CircleAlert size={16} aria-hidden />
               <span>
-                <span className={styles.figureName}>Unaccounted for</span>
+                <span className={styles.figureName}>Unexplained</span>
                 <span className={styles.figureNote}>
                   <Link href="/settings/balance-check" className={styles.figureLink}>
                     Found in your last balance check

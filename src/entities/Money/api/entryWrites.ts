@@ -27,7 +27,7 @@ export function plannedSource(d: Draft, itemId: string, day: string): Pick<Entry
 const gapsIn = (book: Book, walletId: string, missing: boolean) => book.active.filter((e) => e.reason === 'unexplained' && e.walletIds[0] === walletId && (missing ? gapOf(e) < 0 : gapOf(e) > 0)).map((e) => e.id);
 
 /** A wallet, or the unexplained money of one. */
-function walletAnd(d: Draft, id: string, out: boolean): { walletId: string; explainsIds: string[] } {
+export function walletAnd(d: Draft, id: string, out: boolean): { walletId: string; explainsIds: string[] } {
   const gap = gapWallet(id);
   if (!gap) return { walletId: id, explainsIds: [] };
   const explainsIds = gapsIn(d.book, gap, out);

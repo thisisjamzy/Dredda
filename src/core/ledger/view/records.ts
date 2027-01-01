@@ -9,11 +9,11 @@ import type {
   FirestoreAccount, FirestoreAllocation, FirestoreBucket, FirestoreBucketLineItem, FirestoreCategory, FirestoreDebt, FirestoreIncomeLine, FirestoreInvestment, FirestoreOverspendJustification, FirestoreReconciliation, FirestoreRepayment, FirestoreTransaction, FirestoreTransfer, FundingEntry, ItemKind, Frequency,
 } from '@/src/core/shared/firestore/types';
 import { basketOfItem, bookOf, type Book } from '../book';
-import { dayIn, lastDay, localDate, monthOf } from '../days';
+import { dayFromDate, dayIn, lastDay, localDate, monthOf } from '../days';
 import { debtFigures, heldBy, unexplainedIn } from '../figures';
 import { ALWAYS, round } from '../make';
 import { OTHER_INCOME, QUICK_ENTRIES, UNACCOUNTED } from '../move/convert';
-import { duesOf, scheduleOf } from '../periods';
+import { duesOf, inForce, scheduleOf } from '../periods';
 import type { Basket, Behaviour, Category, Change, Check, Day, Entry, Item, PaidBy, Repeat } from '../types';
 
 export interface PageRecords {
@@ -208,7 +208,7 @@ export function pageRecords(data: Parameters<typeof bookOf>[0] & { categories: C
       targetAmount: b.target?.amount ?? null,
       incomeWindow: b.income ? { from: b.income.arrivesFromDay, to: b.income.arrivesToDay } : null,
       savingsPlan: s ? { start: s.share ? { walletId: s.share.walletId, mode: s.share.percent === 100 ? 'all' : 'percent', value: s.share.percent } : null, growth: ({ regular: 'schedule', by_date: 'by_date', whenever: 'whenever' } as const)[s.how], floor: s.floor } : null,
-      defaultPaidFrom: b.defaults.walletId,
+      defaultPaidFrom: b.defaults.walletId ? `account:${b.defaults.walletId}` : null,
       categoryId: b.defaults.categoryId,
       fundingLineId: b.defaults.sourceItemId,
       closedMonths: Object.fromEntries(own.map((c) => [c.from, { at: c.createdAt, note: c.note ?? '' }])),
@@ -254,10 +254,22 @@ function ruleOf(r: Repeat): string | null {
   return RULE[r.every] ?? null;
 }
 
+/** What the old shape has no place for, and the forms need. */
+export interface LineNow {
+  behaviour: Behaviour;
+  spendDays: Item['spendDays'];
+  amountNow: number;
+  dueNow: Timestamp | null;
+}
+const todayOf = (): Day => dayFromDate(new Date());
+
 function lineItemOf(book: Book, i: Item, b: Basket, bucketId: string): FirestoreBucketLineItem & { id: string } {
-  const repeat = scheduleOf(i, b);
+  const all = scheduleOf(i, b);
+  const last = all.at(-1);
+  // How often it repeats changed: the old shape keeps one rhythm, so that is today's, and the months before it are each given their own plan below.
+  const since = all.findLastIndex((r) => r.every !== last?.every) + 1;
+  const repeat = all.slice(since);
   const first = repeat[0];
-  const last = repeat.at(-1);
   const changesFrom: NonNullable<FirestoreBucketLineItem['changesFrom']> = {};
   const from = (d: Day, patch: (typeof changesFrom)[string]) => (changesFrom[monthOf(d)] = { ...changesFrom[monthOf(d)], ...patch });
   for (const a of i.amounts.slice(1)) from(a.from, { amount: a.amount });
@@ -267,7 +279,7 @@ function lineItemOf(book: Book, i: Item, b: Basket, bucketId: string): Firestore
   for (const p of i.paidBy) if (p !== paid) from(p.from, { funding: fundingOf(book, p.by) });
   const goal = paid?.by.map((p) => basketOfItem(book, p.itemId)).find((x) => x?.type === 'savings') ?? null;
 
-  const out: FirestoreBucketLineItem & { id: string; behaviour: Behaviour } = {
+  const out: FirestoreBucketLineItem & LineNow & { id: string } = {
     id: i.id,
     goalId: bucketId,
     investmentId: b.type === 'investment' && b.id !== bucketId ? b.id : null,
@@ -302,7 +314,16 @@ function lineItemOf(book: Book, i: Item, b: Basket, bucketId: string): Firestore
     createdAt: i.createdAt,
     updatedAt: i.updatedAt,
     behaviour: i.behaviour.at(-1)?.is ?? 'at_once',
+    spendDays: i.spendDays,
+    // What a form shows: as it is now, not as it was at the start.
+    amountNow: inForce(i.amounts, todayOf())?.amount ?? i.amounts[0]?.amount ?? 0,
+    dueNow: last && MONTHLY.has(last.every) && last.days.length ? at(dayIn(monthOf(last.from), last.days[0])) : null,
   };
+  if (since && first) for (const x of duesOf(book, i, first.from).dues) if (x.due && x.due < first.from && x.state === 'planned') {
+    const m = monthOf(x.due);
+    const had = out.monthOverrides?.[m];
+    (out.monthOverrides ??= {})[m] = { amount: round((had?.amount ?? 0) + x.plan), dueDate: had?.dueDate ?? at(x.due) };
+  }
   if (Object.keys(changesFrom).length) out.changesFrom = changesFrom;
   // A line due more often than monthly is changed day by day. A month with any changed is that month's own total.
   const days = (book.changesOf.get(i.id) ?? []).filter((c) => c.from.length === 10 && (c.kind === 'changed' || c.kind === 'skipped' || c.kind === 'closed'));
@@ -394,7 +415,7 @@ function debtOf(book: Book, b: Basket, today: Day, now: Timestamp): { debt: Fire
   const next = run ? duesOf(book, run, '2100-12-31').dues.find((x) => x.state === 'planned' && x.paid < x.plan - 0.5) : null;
   const every = run ? scheduleOf(run, b).at(-1)!.every : null;
   const planAmount = run?.amounts.at(-1)?.amount ?? 0;
-  const dated = pays.filter((i) => !scheduleOf(i, b).length && i.dueDate);
+  const dated = pays.filter((i) => !scheduleOf(i, b).length && i.dueDate).sort((x, y) => (x.dueDate! < y.dueDate! ? -1 : 1));
 
   const repayments = real.map(({ e, i }): FirestoreRepayment => ({
     id: e.id,

@@ -103,7 +103,7 @@ export function checkPlan(rows: CountRow[], choices: Record<string, GapChoice>):
   };
 }
 
-// ---- The unaccounted money report ----
+// ---- The unexplained money report ----
 
 export interface UnaccountedReport {
   spending: number;

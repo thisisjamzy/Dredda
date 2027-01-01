@@ -23,6 +23,7 @@ import {
   type EntryItem,
   type EntryLookups,
 } from '../src/entities/Money/model/entry';
+import { fcfa } from '../src/entities/Money/model/format';
 
 const NOW = new Date(2026, 11, 15, 9, 12);
 
@@ -200,7 +201,7 @@ test('spending can explain money a balance check found missing, up to what is mi
   assert.equal(entryWalletName(LOOK_GAP, gapId('mtn')), 'Unexplained in MTN');
   // The wallet keeps what was counted.
   assert.equal(balanceAfter(d, LOOK_GAP), null);
-  assert.equal(entryProblem({ ...d, amount: '7100' }, LOOK_GAP), 'Only 7 000 FCFA is missing there. Record the rest from the wallet itself.');
+  assert.equal(entryProblem({ ...d, amount: '7100' }, LOOK_GAP), `Only ${fcfa(7000)} is missing there. Record the rest from the wallet itself.`);
   const moved = { ...emptyEntry(NOW, 'transfer'), amount: '5000', fromId: gapId('mtn'), toId: 'mtn' };
   assert.equal(entryProblem(moved, LOOK_GAP), 'Unexplained money can only be explained by spending or income.');
 });

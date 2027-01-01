@@ -6,6 +6,7 @@ import { Refused } from '@/src/core/ledger/store';
 import { convert, round2, type CurrencyContext } from '@/src/core/shared/firestore/currency';
 import type { PlannedPayment } from '../model/payments';
 import { investedLine } from './basketWrites';
+import { plannedSource, walletAnd } from './entryWrites';
 import { moveDue, payDebt } from './debtWrites';
 import { dayFromDate, Draft, inCurrency, when, type Undo } from './ledgerDraft';
 import { repeats, skip } from './planDraft';
@@ -58,8 +59,9 @@ export async function postponeAll(uid: string, moves: { payment: PlannedPayment;
 }
 
 /** One line paid: an expense, or money kept or moved for it. */
-async function payItem(p: PlannedPayment, walletId: string, date: Date, ctx: CurrencyContext): Promise<Undo> {
+async function payItem(p: PlannedPayment, from: string, date: Date, ctx: CurrencyContext): Promise<Undo> {
   const d = new Draft();
+  const { walletId, explainsIds } = walletAnd(d, from, true);
   const i = d.itemOf(p.itemId!);
   const at = when(date);
   const amount = round2(convert(p.amount, ctx.display, d.currencyOf(walletId), ctx.rates));
@@ -67,7 +69,7 @@ async function payItem(p: PlannedPayment, walletId: string, date: Date, ctx: Cur
   const type = i.direction === 'out' ? 'out' : into === walletId ? 'set_aside' : 'transfer';
   if (i.direction === 'move' && type !== 'transfer') throw new Refused('Choose the wallet this money goes to first.');
   investedLine(d, i.id);
-  d.addEntry({ type, ...at, month: p.month, amount, fee: type === 'transfer' ? (i.fee ?? 0) : 0, fromWalletId: walletId, toWalletId: type === 'out' ? null : into, toAmount: type === 'transfer' ? receivedIn(d, walletId, into, amount, at.day) : null, forItemId: i.id, categoryId: p.categoryId, description: p.name, ...inCurrency(d, { walletId, itemId: i.id, amount, day: at.day }) });
+  d.addEntry({ type, ...at, month: p.month, amount, fee: type === 'transfer' ? (i.fee ?? 0) : 0, fromWalletId: walletId, toWalletId: type === 'out' ? null : into, toAmount: type === 'transfer' ? receivedIn(d, walletId, into, amount, at.day) : null, forItemId: i.id, ...plannedSource(d, i.id, at.day), explainsIds, categoryId: p.categoryId, description: p.name, ...inCurrency(d, { walletId, itemId: i.id, amount, day: at.day }) });
   return d.save();
 }
 

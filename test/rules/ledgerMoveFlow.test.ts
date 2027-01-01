@@ -12,6 +12,7 @@ import { fillLedger, ledgerBackup, prepareAccount, prepareFile, type Prepared } 
 import { saveEntry } from '../../src/entities/Money/api/entryWrites';
 import { createWallet } from '../../src/entities/Money/api/walletWrites';
 import { emptyEntry } from '../../src/entities/Money/model/entry';
+import { openLedger } from '../../src/core/ledger/client/current';
 import { NOW, Old } from '../fixtures/oldRecordsKit';
 import { book, close, CTX, held, ledgerId, newPerson, olderPerson, open, seed, start, UID } from './ledgerApp';
 
@@ -59,7 +60,7 @@ test('the whole move: backed up, converted, proved twice, opened; the old record
   await open();
   assert.equal(held('cash'), 100000 - 20000 - 19000 - 3000 - 5100 - 3000);
   assert.equal(held('momo'), 25000);
-  assert.equal(book().ledger.status, 'active');
+  assert.equal(openLedger().ledger.status, 'active');
   assert.deepEqual(await oldDocs(), before);
 
   // And it works from there.
@@ -147,7 +148,7 @@ test('a full backup of a ledger, brought into an empty account, is the same reco
   const w = await createWallet(UID, { name: 'Cash', shortName: '', type: 'Cash', startingBalance: 9000, use: null, tone: 'red', blocked: false, currency: 'XAF' } as never);
   await saveEntry(UID, { ...emptyEntry(new Date(), 'expense'), amount: '400', charge: '25', fromId: w, notPlanned: true, why: 'necessary', note: 'Soap' }, { wallets: [], items: [], categories: [], goals: [], debts: [] }, null, CTX);
   await setDoc(doc(db(), 'users', UID, 'settings', 'listViews'), { wallets: '{}' });
-  const b = await ledgerBackup(UID, book().ledger, '1.0.0');
+  const b = await ledgerBackup(UID, openLedger().ledger, '1.0.0');
   const was = JSON.stringify([book().entries.map((e) => [e.id, e.amount, e.fee, e.unplannedWhy, e.version].join()).sort(), book().wallets.map((x) => [x.name, x.balance])]);
 
   await newPerson();

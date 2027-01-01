@@ -36,10 +36,9 @@ export function toHomeItem(i: ItemMonth): HomeItem {
   };
 }
 
-/** Everything Home shows, read live from the same Firestore data as Dreda. */
+/** Everything Home shows, from the open ledger. */
 export function useHome() {
   const { user } = useFirebaseUser();
-  const uid = user?.uid;
   const [now] = useState(() => new Date());
   const month = monthKeyOf(now);
   const cur = useMonthBudget(month);

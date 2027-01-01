@@ -14,7 +14,7 @@ export function UnaccountedFor({ value }: { value: number }) {
       </span>
       <span className={styles.nextBillText}>
         <span className={styles.figureName}>
-          <Amount value={value} /> unaccounted for
+          <Amount value={value} /> unexplained
         </span>
         <span className={styles.figureNote}>Found in your last balance check</span>
       </span>

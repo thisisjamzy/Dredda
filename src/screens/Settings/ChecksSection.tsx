@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { ChartNoAxesColumn, Check } from 'lucide-react';
-import { Actions, amount, Amount, checkLine, monthName, revertCheck, revertPreview, shortDay, Sums, unaccountedReport, useBalanceChecks, useDone, useWallets, useWalletWriter, type CheckSummary, type RevertWords } from '@/src/entities/Money';
+import { acceptUnexplained, Actions, amount, gapId, Amount, checkLine, monthName, revertCheck, revertPreview, shortDay, Sums, unaccountedReport, useBalanceChecks, useDone, useWallets, useWalletWriter, type CheckSummary, type RevertWords } from '@/src/entities/Money';
+import { unexplainedIn } from '@/src/core/ledger';
+import { useLedgerData } from '@/src/core/ledger/client';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
-import { Button, Dialog, PressLink } from '@/src/shared/ui';
+import { Button, ButtonLink, Dialog, PressLink } from '@/src/shared/ui';
 import styles from './Settings.module.css';
 
 const mon = (d: Date) => monthName(d).slice(0, 3);
@@ -47,7 +49,7 @@ export function ChecksSection() {
         </ul>
       )}
       <PressLink href="/settings/unaccounted" className={styles.redLink}>
-        <ChartNoAxesColumn size={16} aria-hidden /> Open the unaccounted money report
+        <ChartNoAxesColumn size={16} aria-hidden /> Open the unexplained money report
       </PressLink>
       {reverting && <RevertDialog check={reverting} onClose={() => setReverting(null)} onDone={() => done(`The check of ${fullDate(reverting.date)} is reverted`)} />}
       {toast}
@@ -91,8 +93,8 @@ function RevertDialog({ check: c, onClose, onDone }: { check: CheckSummary; onCl
           <p className={styles.label}>What changes</p>
           <Sums
             lines={[
-              ['Unaccounted spending removed', c.out],
-              ['Unaccounted money in removed', c.in],
+              ['Unexplained spending removed', c.out],
+              ['Unexplained money in removed', c.in],
               ['Wallets go back to', `Before ${c.date.getDate()} ${mon(c.date)}`],
             ]}
           />
@@ -116,7 +118,7 @@ function RevertDialog({ check: c, onClose, onDone }: { check: CheckSummary; onCl
   );
 }
 
-/** The unaccounted money report (design page Settings, section 2). */
+/** The unexplained money report (design page Settings, section 2). */
 export function UnaccountedSection() {
   const { loading, checks } = useBalanceChecks();
   const { wallets, now } = useWallets();
@@ -127,7 +129,7 @@ export function UnaccountedSection() {
     <div className={styles.report}>
       <div className={styles.reportTop}>
         <div className={styles.darkCard}>
-          <span className={styles.strong}>Unaccounted spending</span>
+          <span className={styles.strong}>Unexplained spending</span>
           <span className={styles.cardNote}>
             This year, {count(r.counts, 'reconciliation')}
           </span>
@@ -160,6 +162,7 @@ export function UnaccountedSection() {
           </div>
         </dl>
       </div>
+      <Unexplained />
       <section aria-labelledby="every-count">
         <h3 id="every-count" className={styles.h3}>
           Every count
@@ -188,3 +191,46 @@ export function UnaccountedSection() {
   );
 }
 
+
+/** What no entry explains yet, by wallet: explain it with an entry, or say to stop asking. */
+function Unexplained() {
+  const l = useLedgerData();
+  const { run, busy, error } = useWalletWriter();
+  const { done, toast } = useDone();
+  if (l.status !== 'ready') return null;
+  const rows = [...unexplainedIn(l.book)].filter(([, n]) => Math.abs(n) > 0.5).map(([id, n]) => ({ id, n, name: l.book.wallet.get(id)?.name ?? 'A closed wallet' }));
+  const accept = async (r: (typeof rows)[number]) => {
+    const ids = l.book.active.filter((e) => e.reason === 'unexplained' && e.walletIds[0] === r.id).map((e) => e.id);
+    const { ok, value } = await run(() => acceptUnexplained(ids));
+    if (ok) done(`Dredda will not ask about ${r.name} again`, value ?? undefined);
+  };
+  return (
+    <section aria-labelledby="still-unexplained">
+      <h3 id="still-unexplained" className={styles.h3}>
+        Still unexplained
+      </h3>
+      {rows.length === 0 && <p className={styles.muted}>Nothing. Every wallet&apos;s money has a record.</p>}
+      <ul className={styles.countList}>
+        {rows.map((r) => (
+          <li key={r.id} className={styles.countRow}>
+            <span className={styles.listLabel}>
+              <span>{r.name}</span>
+              <span className={styles.caption}>
+                <Amount value={Math.abs(r.n)} /> {r.n < 0 ? 'missing' : 'extra'}
+              </span>
+            </span>
+            <ButtonLink variant="secondary" block={false} className={styles.small} href={r.n < 0 ? `/new?type=expense&from=${encodeURIComponent(gapId(r.id))}` : `/new?type=income&to=${encodeURIComponent(gapId(r.id))}`} aria-label={`Explain ${r.name}`}>
+              Explain
+            </ButtonLink>
+            <Button variant="secondary" block={false} className={styles.small} disabled={busy} onClick={() => void accept(r)} aria-label={`Stop asking about ${r.name}`}>
+              Accept
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {rows.length > 0 && <p className={styles.caption}>Explain it when you remember what it was. Accept it to stop being asked: it stays in your history.</p>}
+      {error && <p className={styles.error}>{error}</p>}
+      {toast}
+    </section>
+  );
+}

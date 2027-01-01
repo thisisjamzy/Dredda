@@ -298,7 +298,7 @@ export function openStore({ db, ledgerId, uid }: StoreFor) {
     for (const i of all.items ?? []) {
       if (!i.name.trim()) throw new Refused('Give it a name.');
       const b = after.basket.get(i.basketId);
-      const no = i.visibility === 'deleted' ? null : !b || b.visibility === 'deleted' ? 'That basket no longer exists.' : itemRefusal(b, i.direction);
+      const no = i.visibility === 'deleted' ? null : !b || (b.visibility === 'deleted' && !all.baskets?.includes(b)) ? 'That basket no longer exists.' : itemRefusal(b, i.direction);
       if (no) throw new Refused(no);
     }
     const pick = (e: Entry, itemId: string | null, set: string[]) => {

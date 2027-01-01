@@ -5,7 +5,7 @@ import { SAMPLE_DEBTS } from '../src/entities/Money/api/sampleDebts';
 import { SAMPLE_WALLETS } from '../src/entities/Money/api/sampleHome';
 import { amount } from '../src/entities/Money/model/format';
 import { applyQuery } from '../src/core/shared/listQuery/engine';
-import { coverFrom, laterDay, lateWords, moveProblem, moveWords, onDay, paymentFields, paymentMarks, PAYMENTS_DEFAULTS, paymentSections, paymentsOf, paymentsSummary, readyPlan, sumOf, UNACCOUNTED, unpaid, walletUses } from '../src/entities/Money/model/payments';
+import { coverFrom, laterDay, lateWords, moveProblem, moveWords, onDay, paymentFields, paymentMarks, PAYMENTS_DEFAULTS, paymentSections, paymentsOf, paymentsSummary, readyPlan, sumOf, unpaid, walletUses } from '../src/entities/Money/model/payments';
 
 const NOW = new Date(2026, 11, 15, 10, 0);
 const of = (month: string, now = NOW) => paymentsOf(sampleMonthBudget(month), SAMPLE_DEBTS, now);
@@ -64,8 +64,8 @@ test('ready to pay: 54 000 is covered, school fees are 26 000 short', () => {
 test('another wallet, or money that cannot be traced, can pay', () => {
   const fees = one('School fees');
   assert.equal(readyPlan(december, SAMPLE_WALLETS, { [fees.key]: 'everyday' }).notCovered.length, 0);
-  const plan = readyPlan(december, SAMPLE_WALLETS, { [fees.key]: UNACCOUNTED });
-  assert.equal(walletUses(plan.ready, SAMPLE_WALLETS).find((u) => u.walletId === UNACCOUNTED)?.after, null);
+  const plan = readyPlan(december, SAMPLE_WALLETS, { [fees.key]: 'unexplained:x' }, [{ id: 'unexplained:x', name: 'Unexplained in X', missing: 1e9 }]);
+  assert.equal(walletUses(plan.ready, SAMPLE_WALLETS).find((u) => u.walletId === 'unexplained:x')?.after, null);
   // A savings wallet is not spent from.
   assert.equal(readyPlan(december, SAMPLE_WALLETS, { [fees.key]: 'rainy' }).notCovered[0].short, 32000);
 });

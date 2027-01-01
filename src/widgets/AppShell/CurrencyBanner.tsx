@@ -15,7 +15,7 @@ import styles from './AppShell.module.css';
 export function CurrencyScope({ children }: { children: ReactNode }) {
   const preview = usePreview();
   const { user } = useFirebaseUser();
-  const { ctx, loading } = useCurrencyContext();
+  const { ctx } = useCurrencyContext();
   const [sample, setSample] = useState<string | null>(null);
   useEffect(() => {
     if (!preview) return;

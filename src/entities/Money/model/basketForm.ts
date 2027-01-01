@@ -4,6 +4,7 @@
 // them into Dreda's own bucket and line item inputs. Pure: tested in
 // test/moneyBasketForm.test.ts.
 
+import type { Behaviour } from '@/src/core/ledger';
 import type { BasketCadence, Frequency, IncomeMode } from '@/src/core/shared/firestore/types';
 import type { CreateBucketInput, CreateBucketLineItemInput } from '@/src/core/shared/firestore/aggregation';
 import { amountOf } from './wallets';
@@ -54,7 +55,26 @@ export interface ItemDraft {
   often?: ItemOften;
   /** The last month it applies (yyyy-MM), or '' for no end. */
   until?: string;
+  /** "How do you spend this?" (issue 34). Spending only. */
+  how?: Behaviour;
+  /** Bit by bit: on which days. A list: 1 is Monday. */
+  spendDays?: SpendDays;
 }
+
+export type SpendDays = 'working' | 'every' | 'any' | number[] | null;
+
+export const HOW_SPENT: { value: Behaviour; title: string; note: string }[] = [
+  { value: 'at_once', title: 'All at once', note: 'A bill, on its day' },
+  { value: 'in_parts', title: 'In parts', note: 'A few payments until it is all paid' },
+  { value: 'bit_by_bit', title: 'Bit by bit', note: 'Like food or transport. It is never late' },
+  { value: 'if_needed', title: 'Only if needed', note: 'Kept ready, and fine if it is not used' },
+];
+export const SPEND_DAYS: { value: 'working' | 'every' | 'any' | 'some'; label: string }[] = [
+  { value: 'working', label: 'Working days' },
+  { value: 'every', label: 'Every day' },
+  { value: 'some', label: 'Some days' },
+  { value: 'any', label: 'Any day' },
+];
 
 export type ItemOften = 'basket' | 'once' | 'day' | 'week' | 'month' | 'quarter' | 'year';
 
@@ -300,6 +320,7 @@ export function itemInputOf(i: ItemDraft, d: Pick<BasketDraft, 'kind' | 'startMo
     accountId: i.walletId,
     dueDate: due ?? dateOfDay(d.neededBy) ?? null,
     ...(i.often ? { recurrence: recurrenceOf(i.often) } : {}),
+    ...(d.kind === 'expense' && i.how ? { behaviour: i.how, spendDays: i.how === 'bit_by_bit' ? (i.spendDays ?? 'any') : null } : {}),
   };
 }
 
@@ -413,18 +434,24 @@ export function draftOfItem(i: {
   description?: string;
   recurrence?: { frequency: Frequency; interval?: number; rule?: string | null } | null;
   retiredAfter?: string | null;
+  behaviour?: Behaviour;
+  spendDays?: SpendDays;
+  amountNow?: number;
+  dueNow?: { toDate(): Date } | null;
 }): ItemDraft {
+  const due = i.dueNow ?? i.dueDate;
   return {
     ...emptyItem(),
     id: i.id,
     name: i.name,
-    amount: String(i.amount),
+    amount: String(i.amountNow ?? i.amount),
     categoryId: i.categoryId || null,
-    due: i.dueDate ? dayKeyOf(i.dueDate.toDate()) : '',
+    due: due ? dayKeyOf(due.toDate()) : '',
     walletId: i.accountId,
     notes: i.description ?? '',
     often: oftenOf(i.recurrence),
     until: i.retiredAfter ?? '',
+    ...(i.behaviour ? { how: i.behaviour, spendDays: i.spendDays ?? null } : {}),
   };
 }
 

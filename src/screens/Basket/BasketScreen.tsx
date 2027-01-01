@@ -6,7 +6,7 @@ import { ArrowLeft, CalendarClock, CalendarDays, Check, ChevronLeft, List, Lock,
 import { addMonths, monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { filterCount } from '@/src/core/shared/listQuery/engine';
 import { useListQuery, useQueried } from '@/src/core/shared/listQuery/useListQuery';
-import { amount, basketActionHref, DEBT_BASKET_ID, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, everyItem, handOverBasketDelete, movable, skippedIn, incomeHref, monthWord, orderRows, reopenBasketMonth, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow, type SkippedItem } from '@/src/entities/Money';
+import { amount, basketActionHref, DEBT_BASKET_ID, basketItemFields, BASKET_ITEMS_LIST_ID, basketPage, draftOfItem, emptyItem, everyItem, handOverBasketDelete, movable, skippedIn, incomeHref, monthWord, orderRows, reopenBasketMonth, inSections, sectionOf, usePace, useBaskets, useWalletWriter, type BasketPlan, type ItemDraft, type PlanRow, type SkippedItem } from '@/src/entities/Money';
 import { firstName } from '@/src/entities/Session';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { AddFilter, FilterChips, type FieldLook } from '@/src/features/SortAndFilter';
@@ -139,6 +139,8 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
   const list = useListQuery({ listId: BASKET_ITEMS_LIST_ID, fields, defaults: ITEM_DEFAULTS });
   const shown = useQueried(view.rows, fields, list.query);
   const filtered = filterCount(list.query) > 0;
+  const kinds = useMemo(() => new Map(savedItems.map((i) => [i.id, i as Parameters<typeof sectionOf>[0]])), [savedItems]);
+  const pace = usePace(plan.id, month);
   const look: FieldLook = { icons: ICONS, now, money: amount };
 
   const chooseMonth = (m: string) => {
@@ -274,6 +276,8 @@ function Basket({ plan, data }: { plan: BasketPlan; data: ReturnType<typeof useB
         <>
           <BasketItems
             rows={shown}
+            sections={view.wholeBasket ? undefined : inSections(shown, kinds)}
+            pace={pace}
             flow={plan.flow}
             wholeBasket={view.wholeBasket}
             categoryName={categoryName}

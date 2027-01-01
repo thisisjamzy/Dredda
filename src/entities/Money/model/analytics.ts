@@ -685,13 +685,13 @@ function untrackedCard(input: AnalyticsInput, s: AnalyticsScope, p: AnalyticsPer
     id: 'untracked',
     title: 'How much money went untracked?',
     figure: now,
-    unit: 'unaccounted for',
+    unit: 'unexplained',
     change: !checked
       ? { tone: 'plain', text: `No balance check this ${PERIOD_WORD[p.kind]}` }
       : !input.checks.some((c) => within(c.at, p.previous))
         ? { tone: 'plain', text: p.kind === 'week' ? 'Found in your last balance check' : `No balance check in ${p.previousName} to compare with` }
         : versus(now, inRange(p.previous), p),
-    chart: { kind: 'bars', names: ['Unaccounted for'], tones: ['grey'], slots },
+    chart: { kind: 'bars', names: ['Unexplained'], tones: ['grey'], slots },
     sentence: !input.checks.length ? 'Count your wallets to see money that was never recorded.' : name && worst.size > 1 ? `Most gaps are in ${name}. Recording spending on the day keeps this low.` : name ? `Every gap was in ${name}.` : 'Your balance checks found nothing missing.',
     link: { href: '/settings/balance-check', label: 'Check your balances' },
   };

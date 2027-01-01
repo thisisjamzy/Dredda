@@ -78,7 +78,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     items: [
       { id: 'import', q: 'Can I bring in my old records?', a: 'Yes. Import a CSV file in Settings. Dredda checks for repeats, so the same transaction is not added twice.', link: { label: 'Import data', href: '/settings/import' } },
       { id: 'export', q: 'Can I download my records?', a: 'Yes, as CSV, Excel or PDF, for yourself or your accountant.', link: { label: 'Export data', href: '/settings/export' } },
-      { id: 'unaccounted', q: 'What is unaccounted money?', a: 'When you count a wallet and it holds more or less than Dredda expected, the difference is recorded as unaccounted money, so your balance is right again.', link: { label: 'Balance checks', href: '/settings/balance-check' } },
+      { id: 'unaccounted', q: 'What is unexplained money?', a: 'When you count a wallet and it holds more or less than Dredda expected, the difference is recorded as unexplained money, so your balance is right again.', link: { label: 'Balance checks', href: '/settings/balance-check' } },
     ],
   },
   {

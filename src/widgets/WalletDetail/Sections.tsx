@@ -335,7 +335,7 @@ export function BalanceCheck({ check }: { check: BalanceCheckView | null }) {
               {check.status === 'matched' ? <CircleCheck size={20} aria-hidden /> : <CircleAlert size={20} aria-hidden />}
               <div>
                 <p className={styles.payName}>{check.status === 'matched' ? 'It matches' : check.status === 'explained' ? `Explained, ${amount(Math.abs(check.gap))}` : `Off by ${amount(Math.abs(check.gap))}`}</p>
-                {check.status === 'off' && <p className={styles.payNote}>Record what is missing, or mark it unaccounted</p>}
+                {check.status === 'off' && <p className={styles.payNote}>Record what is missing, or leave it as unexplained</p>}
               </div>
             </div>
             <ButtonLink href="/settings/reconcile" variant="secondary" block={false} className={styles.smallButton}>

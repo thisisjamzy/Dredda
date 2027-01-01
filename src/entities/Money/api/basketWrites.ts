@@ -35,7 +35,7 @@ function basketFields(d: Draft, input: CreateBucketInput): Partial<Basket> & { t
     startsOn: input.startMonth ? first : null,
     endsOn: type !== 'savings' && how && end ? (byMonth(how.every) ? lastDay(monthOf(end)) : end) : null,
     target: type === 'savings' && (input.targetAmount || end) ? { amount: input.targetAmount ?? null, by: end } : null,
-    defaults: { categoryId: input.categoryId ?? null, walletId: input.defaultPaidFrom ?? null, sourceItemId: sourceLine(d, input.defaultLineId ?? input.fundingLineId) },
+    defaults: { categoryId: input.categoryId ?? null, walletId: input.defaultPaidFrom?.startsWith('account:') ? input.defaultPaidFrom.slice(8) : null, sourceItemId: sourceLine(d, input.defaultLineId ?? input.fundingLineId) },
   };
 }
 
