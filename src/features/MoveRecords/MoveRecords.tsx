@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { fillLedger, prepareAccount, saveFile, type MoveAnswers, type MoveStage, type Prepared } from '@/src/entities/Money';
+import { Refused } from '@/src/core/ledger/store';
 import { Button, PressButton } from '@/src/shared/ui';
 import styles from './MoveRecords.module.css';
 
@@ -63,7 +64,7 @@ export function MoveRecords({ uid, name }: { uid: string; name: string }) {
           if (!navigator.onLine) return setState({ at: 'offline' });
           if (e instanceof NotReady || n >= TRIES) {
             const rules = (e as { code?: string } | null)?.code === 'permission-denied';
-            return setState({ at: 'stopped', why: rules ? 'Dredda is still being updated on our side. Try again in a few minutes.' : e instanceof Error && e.message ? e.message : 'Something went wrong.', report: e instanceof NotReady ? (e.prepared.report?.text ?? null) : null });
+            return setState({ at: 'stopped', why: rules ? 'Dredda is still being updated on our side. Try again in a few minutes.' : e instanceof NotReady || e instanceof Refused ? e.message : 'One of your old records could not be read.', report: e instanceof NotReady ? (e.prepared.report?.text ?? null) : rules ? null : String((e as Error)?.stack ?? e) });
           }
           // Another phone may be doing it: give it time, and not the same time it gives us.
           await wait(4000 * n + Math.random() * 4000);

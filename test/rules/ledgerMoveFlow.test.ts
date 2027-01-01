@@ -94,6 +94,18 @@ test('a move that died opens the old records again after ten minutes, and nobody
   await updateDoc(doc(db(), 'users', UID, 'accounts', 'cash'), { note: 'b' });
 });
 
+test('an account that once brought its Dreda data: the log of that is passed over, not read as a record', async () => {
+  await seedOld(old());
+  const log = { batchId: 'b', status: 'done', undoable: false, ratesBefore: { 'exchangeRates/EUR': { rate: 655, updatedAt: { $ts: '2026-12-01T00:00:00.000Z' } } } };
+  await seed(`users/${UID}/migrations/00-dreda-import`, log);
+  await seed(`users/${UID}/migrations/00-dreda-import-b`, log);
+  const p = (await prepareAccount(UID, 'Ama', '1.0.0')).work({});
+  assert.ok(p.ready);
+  await fillLedger(UID, p, null, noStage);
+  await open();
+  assert.equal(held('momo'), 25000);
+});
+
 test('stopped half way: nothing opens, and the next try clears it and finishes', async () => {
   await seedOld(old());
   const { work } = await prepareAccount(UID, 'Ama', '1.0.0');

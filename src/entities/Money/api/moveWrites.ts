@@ -20,10 +20,12 @@ const makers = { timestamp: (s: number, ns: number) => new Timestamp(s, ns), ref
 
 // ---- what is there now
 
+const DREDA_IMPORT_LOG = 'migrations/00-dreda-import';
+
 /** What this device kept while offline goes up first, then the old records close (notMoved in firestore.rules), so nothing is saved there after they are read. */
 async function closeOld(uid: string): Promise<void> {
   const sent = await Promise.race([waitForPendingWrites(db()).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 30_000))]);
-  if (!sent) throw new Error('Some of what you recorded is still on its way. Stay connected and try again.');
+  if (!sent) throw new Refused('Some of what you recorded is still on its way. Stay connected and try again.');
   await updateDoc(doc(db(), 'users', uid), { movingSince: serverTimestamp() });
 }
 
@@ -38,6 +40,8 @@ async function readOld(uid: string, onPart: (share: number) => void = () => {}):
     onPart(n / lists.length);
     if (c === 'settings' || c.includes('/')) continue;
     for (const d of await all(c)) {
+      // The log of bringing Dreda data across, with its own copies of what it replaced. It holds no record of its own, and the old backup left it out too.
+      if (d.path.startsWith(DREDA_IMPORT_LOG)) continue;
       out.push(d);
       if (c === 'goals') out.push(...(await all(`${d.path}/lineItems`)));
       if (c === 'debts') out.push(...(await all(`${d.path}/repayments`)), ...(await all(`${d.path}/activity`)));
