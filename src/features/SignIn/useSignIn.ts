@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { browserLocalPersistence, browserSessionPersistence, setPersistence, signInWithEmailAndPassword } from 'firebase/auth';
+import { browserSessionPersistence, indexedDBLocalPersistence, setPersistence, signInWithEmailAndPassword } from 'firebase/auth';
 import { getFirebaseAuth } from '@/src/core/shared/config/firebaseClient';
 import { afterPassword, authErrorMessage, UNKNOWN_ERROR } from '@/src/entities/Session';
 
@@ -23,7 +23,8 @@ export function useSignIn(initialEmail = '') {
     setError(null);
     try {
       const auth = getFirebaseAuth();
-      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+      // The store getAuth() looks in first. Any other is moved there when a second tab opens, which signed the first tab out.
+      await setPersistence(auth, remember ? indexedDBLocalPersistence : browserSessionPersistence);
       const { user } = await signInWithEmailAndPassword(auth, email.trim(), password);
       router.replace(await afterPassword(user));
     } catch (err) {

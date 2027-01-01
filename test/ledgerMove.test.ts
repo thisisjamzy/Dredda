@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Timestamp } from 'firebase/firestore';
 import { bookOf, debtFigures, duesOf, investmentFigures, monthFigures, refusal, unexplainedIn } from '../src/core/ledger';
-import { convert, oldRecords, prove } from '../src/core/ledger/move';
+import { convert, oldRecords, prove, settle, type MoveAnswers } from '../src/core/ledger/move';
 import { everyOf } from '../src/core/ledger/move/schedule';
 import { decodeRows, readTransferPackage } from '../src/entities/Money/model/dredaTransfer';
 import { at, NOW, start } from './fixtures/oldRecordsKit';
@@ -14,6 +14,7 @@ const same: typeof assert.deepEqual = assert.deepEqual;
 const is: typeof assert.equal = assert.equal;
 type Went = ReturnType<ReturnType<typeof start>['go']>;
 const proves = (r: Went) => same(r.proof.failures, []);
+const settled = (d: ReturnType<typeof start>, a: MoveAnswers = {}) => settle(oldRecords(d.docs), a, { ledgerId: 'l', uid: 'ama', name: 'Ama', now: NOW, batchId: 'b' }, NOW.toDate());
 const bookFrom = (r: Went) => bookOf(r.ledger);
 
 test('a plain month: wallets, bills, salary and a move with a fee', () => {
@@ -394,4 +395,37 @@ test('an income that goes on after its basket was archived is still planned', ()
   // Archived itself, it stops at its last payment.
   const gone = start().basket('Streams', 'Income', { archived: true }).item('Streams/salary', 410000, '2026-10-25', { itemKind: null }).add('incomeLines/salary', { ...line, archived: true }).tx('s', 'in', '2026-11-24', 410000, { item: 'Streams/salary' }).go();
   is(duesOf(bookFrom(gone), gone.item('salary')!, '2027-02-28').dues.length, 2);
+});
+
+test('nobody to ask: what is open is settled, no balance changes, and it is listed', () => {
+  const d = start();
+  d.check('c1', '2026-11-12', { cash: -5000, momo: -40000 });
+  d.tx('school', 'out', '2026-11-03', 30000, { accountId: 'unjustified' });
+  d.tx('got', 'in', '2026-07-01', 50000, { incomeSubtype: 'debt_financing', description: 'Loan received: Kofi' });
+  d.tx('back', 'out', '2026-08-01', 52000, { description: 'Repayment: Kofi' });
+  d.tx('half', 'in', '2026-07-02', 9000, { incomeSubtype: 'debt_financing', description: 'Loan received: Esi' });
+  d.tx('half-back', 'out', '2026-08-02', 4000, { description: 'Repayment: Esi' });
+  assert.ok(d.go().questions.some((q) => q.needed));
+  const { moved, proof, assumed } = settled(d);
+  same(proof.failures, []);
+  same(moved.questions.filter((q) => q.needed), []);
+  const entry = (id: string) => moved.ledger.entries.find((e) => e.id === id)!;
+  // The wallet whose count was short by enough, not simply the first.
+  is(entry('school').fromWalletId, 'momo');
+  same(entry('school').explainsIds, ['gap:c1:momo']);
+  const debts = moved.ledger.baskets.filter((b) => b.type === 'debt');
+  // Repaid in full: back, and closed. Not repaid in full: never made up.
+  same(debts.map((b) => [b.name, b.status]), [['Kofi', 'closed']]);
+  is(entry('back').interest, 2000);
+  assert.ok(assumed.some((a) => a.entryId === 'school' && /momo/i.test(a.did)));
+  assert.ok(assumed.some((a) => /Kofi/.test(a.words)) && assumed.some((a) => /Esi/.test(a.words)));
+  // What the person did answer is used as it is.
+  is(settled(d, { walletOf: { school: 'cash' } }).moved.ledger.entries.find((e) => e.id === 'school')!.fromWalletId, 'cash');
+});
+
+test('nobody to ask: an exchange with one amount moves the same as today', () => {
+  const d = start();
+  d.wallet('usd', 0, { currency: 'USD' }).transfer('swap', 'cash', 'usd', '2026-10-12', 61000);
+  const { moved, proof } = settled(d);
+  same([proof.failures, moved.questions.filter((q) => q.needed), moved.ledger.wallets.find((w) => w.id === 'usd')!.balance], [[], [], 61000]);
 });

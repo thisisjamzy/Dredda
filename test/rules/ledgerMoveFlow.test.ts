@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 import { ledgersOf, Refused } from '../../src/core/ledger/store';
 import { getFirebaseFirestore } from '../../src/core/shared/config/firebaseClient';
-import { fillLedger, ledgerBackup, prepareAccount, prepareFile, type Prepared } from '../../src/entities/Money/api/moveWrites';
+import { closeMoveNotes, fillLedger, ledgerBackup, moveNotes, prepareAccount, prepareFile, type Prepared } from '../../src/entities/Money/api/moveWrites';
 import { saveEntry } from '../../src/entities/Money/api/entryWrites';
 import { createWallet } from '../../src/entities/Money/api/walletWrites';
 import { emptyEntry } from '../../src/entities/Money/model/entry';
@@ -120,6 +120,21 @@ test('figures that do not match stop it before anything is written', async () =>
   assert.match(p.failures[0], /cash/);
   await assert.rejects(fillLedger(UID, p, null, noStage), Refused);
   assert.deepEqual(await moving(), []);
+});
+
+test('nobody is asked: what was open is settled, opened, and listed until the person has looked', async () => {
+  const o = old().wallet('unjustified', 0, { type: 'System', isSystemWallet: true });
+  o.check('c1', '2026-12-20', { cash: -5000 }).tx('lost', 'out', '2026-12-11', 2000, { accountId: 'unjustified' });
+  await seedOld(o);
+  const { work } = await prepareAccount(UID, 'Ama', '1.0.0');
+  const p = work({});
+  assert.ok(p.ready, [...p.failures, ...p.questions.map((q) => q.words)].join());
+  await fillLedger(UID, p, null, noStage);
+  await open();
+  assert.equal(book().active.find((e) => e.id === 'lost')!.fromWalletId, 'cash');
+  assert.deepEqual((await moveNotes(UID)).map((n) => n.entryId), ['lost']);
+  await closeMoveNotes(UID);
+  assert.deepEqual(await moveNotes(UID), []);
 });
 
 test('two phones moving at once: one opens, the other is told', async () => {

@@ -4,9 +4,9 @@
 // anything that needs an answer, the writing as it goes, and the report.
 
 import { useRef, useState } from 'react';
-import { AlertTriangle, Check, Download, FileText, Upload } from 'lucide-react';
+import { AlertTriangle, Check, FileText, Upload } from 'lucide-react';
 import { fillLedger, saveFile, type MoveAnswers, type MoveStage, type Prepared } from '@/src/entities/Money';
-import { Button, PressButton, Select } from '@/src/shared/ui';
+import { PressButton, Select } from '@/src/shared/ui';
 import styles from './MoveRecords.module.css';
 
 const STAGE: Record<MoveStage, string> = {
@@ -154,21 +154,6 @@ export function PreparedCard({ p, answers, onAnswers }: { p: Prepared; answers: 
           <FileText size={18} aria-hidden /> Save the full report
         </PressButton>
       )}
-    </div>
-  );
-}
-
-export function FileRow({ name, line, onSave }: { name: string; line: string; onSave: () => void }) {
-  return (
-    <div className={styles.file}>
-      <FileText size={20} aria-hidden />
-      <span className={styles.fileText}>
-        <span>{name}</span>
-        <span className={styles.quiet}>{line}</span>
-      </span>
-      <Button variant="secondary" block={false} onClick={onSave}>
-        <Download size={18} aria-hidden /> Download
-      </Button>
     </div>
   );
 }

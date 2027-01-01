@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ChartNoAxesColumn, Check } from 'lucide-react';
-import { acceptUnexplained, Actions, amount, gapId, Amount, checkLine, monthName, revertCheck, revertPreview, shortDay, Sums, unaccountedReport, useBalanceChecks, useDone, useWallets, useWalletWriter, type CheckSummary, type RevertWords } from '@/src/entities/Money';
+import { acceptUnexplained, Actions, amount, gapId, Amount, checkLine, monthName, revertCheck, revertPreview, shortDay, Sums, unaccountedReport, closeMoveNotes, moveNotes, type Assumed, useBalanceChecks, useDone, useWallets, useWalletWriter, type CheckSummary, type RevertWords } from '@/src/entities/Money';
 import { unexplainedIn } from '@/src/core/ledger';
 import { useLedgerData } from '@/src/core/ledger/client';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
@@ -162,6 +162,7 @@ export function UnaccountedSection() {
           </div>
         </dl>
       </div>
+      <MoveNotes />
       <Unexplained />
       <section aria-labelledby="every-count">
         <h3 id="every-count" className={styles.h3}>
@@ -191,6 +192,53 @@ export function UnaccountedSection() {
   );
 }
 
+/** What the update to the ledger settled without asking. Gone once the person has looked. */
+function MoveNotes() {
+  const preview = usePreview();
+  const { user } = useFirebaseUser();
+  const [notes, setNotes] = useState<Assumed[]>([]);
+  useEffect(() => {
+    if (preview || !user) return;
+    let live = true;
+    moveNotes(user.uid).then((n) => live && setNotes(n), () => {});
+    return () => {
+      live = false;
+    };
+  }, [preview, user]);
+  if (!user || !notes.length) return null;
+  return (
+    <section aria-labelledby="move-notes">
+      <h3 id="move-notes" className={styles.h3}>
+        Worth a look
+      </h3>
+      <p className={styles.muted}>Dredda was updated, and your old records left {count(notes.length, 'thing')} open. This is how each was settled. Every wallet balance stayed the same.</p>
+      <ul className={styles.countList}>
+        {notes.map((n) => (
+          <li key={n.words} className={styles.countRow}>
+            <span className={styles.listLabel}>
+              <span>{n.words}</span>
+              <span className={styles.caption}>{n.did}</span>
+            </span>
+            {n.entryId && (
+              <PressLink href={`/transactions/${n.entryId}`} className={styles.redLink}>
+                Open
+              </PressLink>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setNotes([]);
+          void closeMoveNotes(user.uid);
+        }}
+      >
+        These are fine
+      </Button>
+    </section>
+  );
+}
 
 /** What no entry explains yet, by wallet: explain it with an entry, or say to stop asking. */
 function Unexplained() {

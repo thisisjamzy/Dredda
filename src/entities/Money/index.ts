@@ -100,8 +100,8 @@ export { CATEGORY_TYPES, categoryGroups, typeWord, type CategoryType, type Categ
 // Bring your Dreda data (dreda-transfer v1).
 export { buildTransfer, readTransferPackage, checkImport, planWrites, proveImport, proofCsv, decodeRows, encodeValue as encodeTransferValue, COLLECTION_LABEL, WRITE_ORDER } from './model/dredaTransfer';
 export type { ImportCheck, Proof, ProofLine, TransferPackage, DreddaHolds, HeldDoc, WritePlan } from './model/dredaTransfer';
-export { prepareAccount, prepareFile, fillLedger, ledgerBackup, type FileMade, type MoveStage, type Prepared } from './api/moveWrites';
-export type { MoveAnswers } from '@/src/core/ledger/move';
+export { prepareAccount, prepareFile, fillLedger, ledgerBackup, moveNotes, closeMoveNotes, type FileMade, type MoveStage, type Prepared } from './api/moveWrites';
+export type { Assumed, MoveAnswers } from '@/src/core/ledger/move';
 export { saveFile } from './model/saveFile';
 export * from './model/moveDates';
 export * from './model/lineSections';

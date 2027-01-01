@@ -1,136 +1,149 @@
 'use client';
 
-// "We are moving your records" (ledger kit L8): shown once, in place of
-// Home, to someone whose records are still in the old shape. A backup
-// first, then everything is worked out and checked, and only then moved.
-// The old records are never changed.
+// Shown once, in place of Home, to someone whose records are still in the
+// old shape (ledger kit L8). It starts by itself and asks nothing: one bar,
+// then Dredda opens (James, 1 January 2027). The old records are never
+// changed, so stopping at any moment loses nothing.
 
-import { useEffect, useState } from 'react';
-import { prepareAccount, saveFile, type FileMade, type MoveAnswers, type Prepared } from '@/src/entities/Money';
-import { Button } from '@/src/shared/ui';
-import { FileRow, PreparedCard, Progress, useFill } from './FillSteps';
+import { useEffect, useRef, useState } from 'react';
+import { fillLedger, prepareAccount, saveFile, type MoveAnswers, type MoveStage, type Prepared } from '@/src/entities/Money';
+import { Button, PressButton } from '@/src/shared/ui';
 import styles from './MoveRecords.module.css';
 
 const APP_VERSION = '1.0.0';
+const TRIES = 3;
 
-type Read = { at: 'reading' } | { at: 'failed'; why: string } | { at: 'read'; backup: FileMade; empty: boolean; work: (a: MoveAnswers) => Prepared; prepared: Prepared; answers: MoveAnswers };
+/** How much of the bar each part has: where it starts, and where it ends. */
+const PART: Record<'gathering' | MoveStage, [number, number]> = { gathering: [0, 20], clearing: [20, 25], writing: [25, 80], reading: [80, 90], proving: [90, 96], opening: [96, 99] };
+
+/** Only on the computer of whoever has an answers file for their own move: it is asked for first. Never set on the live app. */
+const ASKS_FOR_ANSWERS = process.env.NEXT_PUBLIC_MOVE_ANSWERS === 'true';
+
+type State = { at: 'running' } | { at: 'offline' } | { at: 'stopped'; why: string; report: string | null };
+class NotReady extends Error {
+  constructor(readonly prepared: Prepared) {
+    super('Some of your records do not add up the same way after the update, so nothing was changed.');
+  }
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** One at a time in this browser, however many tabs are open. */
+const alone = (uid: string, run: () => Promise<void>) => (navigator.locks ? navigator.locks.request(`dredda-move-${uid}`, run) : run());
 
 export function MoveRecords({ uid, name }: { uid: string; name: string }) {
-  const [read, setRead] = useState<Read>({ at: 'reading' });
-  const [tries, setTries] = useState(0);
-  const [saved, setSaved] = useState(false);
-  const { state, fill, reset } = useFill(null);
+  const [answers, setAnswers] = useState<MoveAnswers | null>(ASKS_FOR_ANSWERS ? null : {});
+  const [state, setState] = useState<State>({ at: 'running' });
+  const [share, setShare] = useState(0);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
+    if (!answers) return;
     let on = true;
-    prepareAccount(uid, name, APP_VERSION).then(
-      (r) => on && setRead({ at: 'read', ...r, prepared: r.work({}), answers: {} }),
-      (e: Error) => on && setRead({ at: 'failed', why: navigator.onLine ? e.message : 'You are offline. Your records are read from the server, so this waits for a connection.' }),
-    );
+    const to = (part: keyof typeof PART, done: number) => {
+      const [from, end] = PART[part];
+      // It never goes back, not even when a part is tried again.
+      if (on) setShare((was) => Math.max(was, Math.floor(from + (end - from) * Math.min(1, done))));
+    };
+    const once = async () => {
+      const { work } = await prepareAccount(uid, name, APP_VERSION, (n) => to('gathering', n));
+      if (!on) return;
+      const p = work(answers);
+      if (!p.ready) throw new NotReady(p);
+      await fillLedger(uid, p, null, (stage, done, total) => to(stage, total ? done / total : 0));
+    };
+    const run = async () => {
+      for (let n = 1; on; n++) {
+        try {
+          await once();
+          // The ledger is open: LedgerGate shows the app as soon as it hears so.
+          if (on) setShare(100);
+          return;
+        } catch (e) {
+          if (!on) return;
+          if (!navigator.onLine) return setState({ at: 'offline' });
+          if (e instanceof NotReady || n >= TRIES) {
+            const rules = (e as { code?: string } | null)?.code === 'permission-denied';
+            return setState({ at: 'stopped', why: rules ? 'Dredda is still being updated on our side. Try again in a few minutes.' : e instanceof Error && e.message ? e.message : 'Something went wrong.', report: e instanceof NotReady ? (e.prepared.report?.text ?? null) : null });
+          }
+          // Another phone may be doing it: give it time, and not the same time it gives us.
+          await wait(4000 * n + Math.random() * 4000);
+        }
+      }
+    };
+    void alone(uid, run);
     return () => {
       on = false;
     };
-  }, [uid, name, tries]);
-
-  // Nothing to look after: it is simply set up.
-  const empty = read.at === 'read' && read.empty && read.prepared.ready ? read.prepared : null;
-  useEffect(() => {
-    if (empty) void fill(uid, empty);
-    // Once: `fill` runs one at a time by itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empty, uid]);
+  }, [uid, name, answers, round]);
 
   const again = () => {
-    reset();
-    setRead({ at: 'reading' });
-    setTries((n) => n + 1);
+    setState({ at: 'running' });
+    setRound((n) => n + 1);
   };
+  useEffect(() => {
+    if (state.at !== 'offline') return;
+    const back = () => again();
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, [state.at]);
 
-  if (read.at === 'read' && empty && state.at !== 'stopped')
-    return (
-      <Page title="Setting up your records">
-        <p className={styles.quiet} role="status">
-          This takes a moment.
-        </p>
-      </Page>
-    );
-
-  return (
-    <Page title="We are moving your records">
-      <p>Dredda keeps its records in a new and simpler way, so every wallet, basket and debt adds up by itself. Yours are moved once. What you have now is not changed or deleted.</p>
-      {read.at === 'reading' && (
-        <p className={styles.quiet} role="status">
-          Reading everything you have...
-        </p>
-      )}
-      {read.at === 'failed' && (
-        <>
-          <p className={styles.problem} role="alert">
-            {read.why}
-          </p>
-          <Button onClick={again}>Try again</Button>
-        </>
-      )}
-      {read.at === 'read' && state.at === 'running' && <Progress state={state} />}
-      {read.at === 'read' && state.at === 'done' && (
-        <p className={styles.strong} role="status">
-          Your records have moved. Opening Dredda...
-        </p>
-      )}
-      {read.at === 'read' && state.at === 'stopped' && (
-        <>
-          <p className={styles.problem} role="alert">
-            {state.why}
-          </p>
-          <Button onClick={again}>Try again</Button>
-        </>
-      )}
-      {read.at === 'read' && state.at === 'ready' && (
-        <>
-          <section className={styles.stack} aria-labelledby="move-backup">
-            <h2 id="move-backup" className={styles.h2}>
-              1. Keep a backup
-            </h2>
-            <FileRow
-              name={read.backup.name}
-              line={`${read.backup.records} records, everything you have today`}
-              onSave={() => {
-                saveFile(read.backup.name, read.backup.bytes, 'application/zip');
-                setSaved(true);
-              }}
-            />
-          </section>
-          <section className={styles.stack} aria-labelledby="move-check">
-            <h2 id="move-check" className={styles.h2}>
-              2. What will move
-            </h2>
-            <PreparedCard p={read.prepared} answers={read.answers} onAnswers={(a) => setRead({ ...read, answers: a, prepared: read.work(a) })} />
-          </section>
-          <section className={styles.stack} aria-labelledby="move-go">
-            <h2 id="move-go" className={styles.h2}>
-              3. Move them
-            </h2>
-            <p className={styles.quiet}>It takes about a minute. Every record is read back and every figure checked again before Dredda opens.</p>
-            <Button onClick={() => void fill(uid, read.prepared)} disabled={!read.prepared.ready || !saved}>
-              Move my records
-            </Button>
-            {!saved && <p className={styles.quiet}>Download the backup first.</p>}
-          </section>
-        </>
-      )}
-    </Page>
-  );
-}
-
-function Page({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/dredda-mark-colour.svg" alt="" className={styles.mark} />
-        <h1 className={styles.h1}>{title}</h1>
-        {children}
+        <h1 className={styles.h1}>{state.at === 'stopped' ? 'The update did not finish' : 'Updating Dredda'}</h1>
+        {!answers ? (
+          <ChooseAnswers onChosen={setAnswers} />
+        ) : state.at === 'stopped' ? (
+          <>
+            <p className={styles.problem} role="alert">
+              {state.why}
+            </p>
+            <p className={styles.quiet}>Your records are safe, exactly as they were.</p>
+            <Button onClick={again}>Try again</Button>
+            {state.report && (
+              <PressButton className={styles.link} onClick={() => saveFile('dredda-update-report.md', new TextEncoder().encode(state.report!), 'text/markdown')}>
+                Save what was found
+              </PressButton>
+            )}
+          </>
+        ) : (
+          <div className={styles.progress}>
+            <progress className={styles.bar} value={share} max={100} aria-label="Updating Dredda" />
+            <p className={styles.quiet} role="status">
+              {state.at === 'offline' ? 'Waiting for a connection. It goes on by itself.' : 'This happens once and takes about a minute. Keep Dredda open.'}
+            </p>
+          </div>
+        )}
       </div>
     </main>
+  );
+}
+
+function ChooseAnswers({ onChosen }: { onChosen: (a: MoveAnswers) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState(false);
+  const read = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const a = JSON.parse(await file.text()) as unknown;
+      if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error();
+      onChosen(a as MoveAnswers);
+    } catch {
+      setProblem(true);
+    }
+  };
+  return (
+    <>
+      <p>Choose the answers file for this account. The update starts as soon as it is read.</p>
+      <Button onClick={() => input.current?.click()}>Choose the answers file</Button>
+      <input ref={input} type="file" accept=".json,application/json" className={styles.hidden} aria-label="Choose the answers file" onChange={(e) => void read(e.target.files?.[0])} />
+      {problem && (
+        <p className={styles.problem} role="alert">
+          That file could not be read.
+        </p>
+      )}
+    </>
   );
 }

@@ -457,7 +457,11 @@ No page, hook or form reads or writes an old money collection any more. Only the
 ### The move
 
 - `src/processes/LedgerGate` stands in front of every signed-in page. An account with old records sees the move. A new account gets an empty ledger. An account with a ledger sees nothing.
-- The steps: gather the old records from the server, convert, ask what is not clear, offer a backup, write a ledger marked `moving`, read it back **from the server**, compare it record by record, run the proof on what was read, then open it in one transaction.
+- **Nobody is asked anything** (James, 1 January 2027). It starts by itself and shows one bar. In this order: gather the old records from the server, convert, write a ledger marked `moving`, read it back **from the server**, compare it record by record, run the proof on what was read, then open it in one transaction.
+- **What would have been a question is settled** (`src/core/ledger/move/settle.ts`), only in ways that change no wallet's balance. An expense paid from Unaccounted goes to the wallet whose later count was short by enough, else the one used most. A loan repaid in full whose debt was deleted gets the debt back, closed. One with money left is never made up. Each thing settled is listed in Settings, Unexplained money, until the person says it is fine.
+- It tries three times by itself, waits for a connection when there is none, and runs once however many tabs are open. It stops only when the proof fails, or an old entry cannot be saved without changing a balance. The old records are then as they were.
+- `NEXT_PUBLIC_MOVE_ANSWERS=true` asks for an answers file first. It is for James's own move, from his computer, and is never set on the live app.
+- No backup is offered before the move: the old records stay where they are.
 - Batches are of 250, not 400: some records are large.
 - A move that stopped is cleared and started again. Two devices cannot both open one.
 - **A full backup** is now of the ledger. It can be brought into an account with nothing in it, through the same steps. A zip from the old app, or from Dreda, can too.
@@ -473,6 +477,10 @@ No page, hook or form reads or writes an old money collection any more. Only the
 
 - `npm test` and the rules tests (`npm run test:rules`), which cover a move stopped half way, a failed proof, a record altered on the way, a second device, an old tab trying to save, an empty account, and a backup brought back equal.
 - The whole move in a real browser, on the emulator, with the private backup. Every page opened at phone width, and the main ones at laptop width. To do it again: `scripts/ledger/emulator.ts` says how.
+
+### Found on the way
+
+- Opening a second tab signed the first one out, once, after signing in with Remember me. Sign in now saves to the store Firebase looks in first.
 
 ### Left for later
 

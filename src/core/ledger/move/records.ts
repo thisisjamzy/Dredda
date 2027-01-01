@@ -111,6 +111,8 @@ export interface MoveAnswers {
   undoMoves?: string[];
   /** More repaid than borrowed: false when it was a mistake, not interest. Default: interest. */
   extraRepaid?: Record<string, 'interest' | 'charges' | 'mistake'>;
+  /** Nobody is asked (settle.ts): an old entry the ledger has no place for is put right where that changes no balance. */
+  settle?: boolean;
 }
 
 export interface Question {

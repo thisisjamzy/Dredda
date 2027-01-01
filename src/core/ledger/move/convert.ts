@@ -625,7 +625,8 @@ export function convert(old: OldRecords, answers: MoveAnswers, ctx: MoveContext)
           fromWalletId: t.fromAccountId,
           toWalletId: t.toAccountId,
           amount: t.amount,
-          toAmount: t.toAmount ?? swap?.toAmount ?? null,
+          // The old app added the same figure to both wallets when it had only one.
+          toAmount: t.toAmount ?? swap?.toAmount ?? (answers.settle && currencyOf.get(t.fromAccountId) !== currencyOf.get(t.toAccountId) ? t.amount : null),
           fee: t.charges ?? 0,
           forItemId: fits,
           sourceItemId: from && items.has(from) ? from : null,
@@ -995,7 +996,12 @@ export function convert(old: OldRecords, answers: MoveAnswers, ctx: MoveContext)
   }
   for (const e of book.active) {
     const why = refusal(book, e, e);
-    if (why) questions.push({ kind: 'refused', ids: [e.id], words: `${e.day}: "${e.description}" (${money(e.amount)}). ${why}`, unless: 'The move cannot finish.', needed: true });
+    // It moved nothing, so it can stay in the history only.
+    const idle = e.amount === 0 && !e.fee;
+    if (why && idle && answers.settle) {
+      e.status = 'deleted';
+      questions.push({ kind: 'refused', ids: [e.id], words: `${e.day}: "${e.description}" has an amount of 0.`, unless: 'It is kept in the history only.', needed: false });
+    } else if (why) questions.push({ kind: 'refused', ids: [e.id], words: `${e.day}: "${e.description}" (${money(e.amount)}). ${why}`, unless: 'The move cannot finish.', needed: true });
   }
   for (const b of baskets.values()) {
     // A debt with nothing left is done; one with nothing ever in it is not a debt.

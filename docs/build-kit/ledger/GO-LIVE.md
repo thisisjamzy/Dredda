@@ -8,28 +8,28 @@ For James. Do these in order, on a day with an hour to spare. Nothing here delet
 2. Make a full backup (Settings, Export) and keep it somewhere that is not this computer.
 3. If that backup is newer than the one that was tried, try it again: `npm run ledger:try -- Audit/private/<the new zip> Audit/private/answers.json`. It should end with "0 differences with no reason, 0 questions". If there are questions, the move screen asks them too.
 
+Everyone else's records move by themselves the first time they open the new app: one progress bar, no questions. Yours has answers of its own, so you move first, from your computer, **before** the push. If you push first, the app moves your records without your answers.
+
 ## Put it live
 
-Do both at one sitting. Between them the app cannot save: the old app because the old collections are read only, the new one because its rules are not there yet.
+Do all of it at one sitting. Between steps 2 and 4 nobody can save, because the old app's collections are read only.
 
 1. Merge, without pushing: `git checkout main`, then `git merge build/ledger`.
 2. The rules and indexes: `firebase deploy --only firestore:rules,firestore:indexes --project dredda-2bcb5`. This lets people use `ledgers`, and makes the old money collections read only.
-3. The app: `git push`. If your host does not build on a push, deploy it the way you usually do.
+3. Your own records, with the new app running on your computer:
+   1. `NEXT_PUBLIC_MOVE_ANSWERS=true npm run dev`, then open http://localhost:3000 and sign in with your own account.
+   2. Choose `Audit/private/answers.json`. The bar starts by itself and takes under a minute.
+   3. Look at two or three wallets, Budget, one debt and one investment. Then stop the app in the terminal (Ctrl C).
+4. The app: `git push`. If your host does not build on a push, deploy it the way you usually do.
 
-## Move your records
-
-1. Sign in on one device only. If the old app still shows, close it and open it again.
-2. Press Download for a last backup, then choose `Audit/private/answers.json`. It should say nothing is left to answer.
-3. Press Move my records and keep the page open. It took under half a minute in the rehearsal.
-4. If it stops half way, open the app again. It clears what it wrote and starts from the beginning.
-5. If it says the records do not match, nothing was opened and your old records are as they were. Save the report and stop there.
+If step 3 says it did not finish, nothing was opened and your records are as they were. Save what was found, do not push, and go back (below).
 
 ## After
 
 1. Count two or three wallets and compare them with what Dredda says.
 2. Open Budget for last month and this month, one debt and one investment.
 3. Open Dredda on your other devices. Each finds the ledger by itself.
-4. Other people with an account are asked to move the same way when they next sign in.
+4. Other people see "Updating Dredda" with a bar, once. What their old records left open is settled without changing a balance, and listed in Settings, Unexplained money, under Worth a look.
 
 ## To go back
 
