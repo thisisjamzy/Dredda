@@ -22,7 +22,7 @@ export function CurrencyScope({ children }: { children: ReactNode }) {
     const id = requestAnimationFrame(() => setSample(new URLSearchParams(window.location.search).get('currency')));
     return () => cancelAnimationFrame(id);
   }, [preview]);
-  useDailyRates(loading ? null : ctx.base);
+  useDailyRates();
 
   const home = preview ? 'XAF' : ctx.base;
   const display = preview ? (sample ?? 'XAF') : ctx.display;

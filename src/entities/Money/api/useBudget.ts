@@ -1,12 +1,10 @@
 'use client';
 
+import { useRecords, useSettledMoves } from '@/src/core/ledger/client';
 import { useMemo, useState } from 'react';
-import { query, where } from 'firebase/firestore';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { moveResolutionsRef, transactionsRef } from '@/src/core/shared/firestore/refs';
 import { useCategories } from '@/src/core/shared/firestore/queries';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
-import { countsInFigures, type FirestoreMoveResolution, type FirestoreTransaction } from '@/src/core/shared/firestore/types';
+import { countsInFigures } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { addMonths, monthKeyOf, type MonthBudget } from '@/src/core/shared/budget/monthBudget';
@@ -71,10 +69,9 @@ export function useBudget(monthOrNull: string | null): BudgetData {
   const cur = useMonthBudget(live ? month : null);
   const { user } = useFirebaseUser();
   const uid = live ? user?.uid : undefined;
-  const { data: docs, loading: txLoading } = useFirestoreCollection<FirestoreTransaction>(
-    useMemo(() => (uid ? query(transactionsRef(uid), where('month', 'in', windowOf(month, monthKeyOf(now)))) : null), [uid, month, now]),
-  );
-  const { data: settled } = useFirestoreCollection<FirestoreMoveResolution>(useMemo(() => (uid ? query(moveResolutionsRef(uid), where('month', '==', month)) : null), [uid, month]));
+  const near = useMemo(() => new Set(windowOf(month, monthKeyOf(now))), [month, now]);
+  const { data: docs, loading: txLoading } = useRecords('transactions', (t) => near.has(t.month ?? ''), [near], !uid);
+  const settled = useSettledMoves(month);
   const { data: categories } = useCategories();
 
   return useMemo((): BudgetData => {
@@ -170,7 +167,7 @@ export function useBudget(monthOrNull: string | null): BudgetData {
       moves,
       notes,
       transfers,
-      resolutions: settled.map((x) => ({ id: x.id, fromId: x.fromWalletId, toId: x.toWalletId, amount: x.amount })),
+      resolutions: settled,
       items: cur.itemsByBucket as Record<string, BasketItemSource[]>,
       buckets: cur.buckets,
       wallets,

@@ -17,7 +17,7 @@ export interface LedgerRow extends RecentRow {
   categoryId: string | null;
   /** Transfers: "MTN Mobile Money to Everyday". */
   route: string;
-  /** Transfers: what the move cost on top, display currency. */
+  /** What it cost on top, display currency: a move's charge, or a Mobile Money fee. */
   charge: number;
   /** An expense that can still be added to a basket. */
   assignable: boolean;
@@ -40,6 +40,8 @@ export interface LedgerTx {
   investment?: { id: string; part: InvestmentPart } | null;
   /** Dredda's own: a not planned expense that was an emergency. */
   emergency?: boolean;
+  /** Taken on top of the amount, such as a Mobile Money fee. */
+  charges?: number;
 }
 
 export interface LedgerTransfer {
@@ -99,7 +101,7 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       toWallet: '',
       inBasket: Boolean(t.bucketItem),
       emergency: kind === 'expense' && !t.bucketItem && Boolean(t.emergency),
-      charge: 0,
+      charge: names.display(t.charges ?? 0, t.accountId, t),
       assignable: kind === 'expense' && !t.bucketItem && !t.fixed && Boolean(t.categoryId),
       investment: t.investment ?? null,
     };
@@ -193,6 +195,8 @@ export function ledgerTotals(rows: LedgerRow[]): LedgerTotals {
   let moneyOut = 0;
   let moved = 0;
   for (const row of rows) {
+    // Charges left a wallet for good, whatever they were for.
+    moneyOut += row.charge;
     if (row.kind === 'transfer') moved += Math.abs(row.amount);
     else if (row.amount > 0) moneyIn += row.amount;
     else moneyOut -= row.amount;

@@ -709,6 +709,11 @@ export function buildMonthBudget(input: MonthBudgetInput): MonthBudget {
   }
 
   let actualTransferCharges = 0;
+  // Charges on spending, such as a Mobile Money fee: a cost of the month, and never part of what the line paid.
+  for (const t of new Map(input.transactions.map((x) => [x.id, x])).values()) {
+    const fee = (t as { charges?: number }).charges;
+    if (fee && t.month === month) actualTransferCharges += toDisplay(fee, accountCurrency.get(t.accountId) ?? baseCurrency);
+  }
   let transferredTotal = 0;
   let savedByTransfer = 0;
   const seenTransfers = new Set<string>();

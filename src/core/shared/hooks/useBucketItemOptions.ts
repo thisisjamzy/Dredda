@@ -10,16 +10,13 @@
 // "Not planned for <Month>" after. Whatever the record is linked to now is
 // always listed, so an existing link never silently disappears.
 
+import { useRecords } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { query, where } from 'firebase/firestore';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { bucketsRef } from '@/src/core/shared/firestore/refs';
-import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
 import { itemOccurrence } from '@/src/core/shared/budget/monthBudget';
 import { isRetiredBy } from '@/src/core/shared/budget/itemLife';
 import { notPlannedNote as noteFor, plannedGroups, type PickerGroup } from '@/src/core/shared/budget/pickerGroups';
-import type { BucketItemLink, FirestoreBucket } from '@/src/core/shared/firestore/types';
+import type { BucketItemLink } from '@/src/core/shared/firestore/types';
 
 export interface BucketItemOption {
   key: string; // the item id
@@ -60,11 +57,7 @@ export function useBucketItemOptions({
   dateValue: string; // yyyy-MM-dd
   current: BucketItemLink | null | undefined;
 }): BucketItemOption[] {
-  const { user } = useFirebaseUser();
-  const uid = user?.uid;
-  const { data: buckets } = useFirestoreCollection<FirestoreBucket>(
-    useMemo(() => (uid ? query(bucketsRef(uid), where('archived', '==', false)) : null), [uid])
-  );
+  const { data: buckets } = useRecords('buckets', (b) => !b.archived);
   const { itemsByBucket } = useBucketLineItemsByBucket(buckets);
 
   return useMemo(() => {

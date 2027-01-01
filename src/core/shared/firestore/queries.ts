@@ -20,60 +20,20 @@
 // empty) before their uid was even known.
 
 import { useMemo } from 'react';
-import { query, where } from 'firebase/firestore';
-import { useFirestoreCollection, useFirestoreDoc } from './hooks';
-import { accountsRef, categoriesRef, settingsRef, exchangeRatesRef, rateHistoryCol, sectionsRef } from './refs';
-import { buildCurrencyContext } from './currency';
+import { useFirestoreDoc } from './hooks';
+import { settingsRef } from './refs';
+import { currencyContextOf } from './currency';
+import { useLedgerData, useRecords } from '@/src/core/ledger/client';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
-import type { FirestoreAccount, FirestoreCategory, FirestoreSettings, FirestoreExchangeRate, FirestoreSection } from './types';
+import type { FirestoreSettings } from './types';
 
+/** The wallets in use. */
 export function useAccounts() {
-  const { user, loading: authLoading } = useFirebaseUser();
-  const uid = user?.uid;
-  const q = useMemo(() => (uid ? query(accountsRef(uid), where('archived', '==', false)) : null), [uid]);
-  const state = useFirestoreCollection<FirestoreAccount>(q);
-  // The Unjustified wallet (PRD-AUDIT-RECONCILIATION.md section 2.2) is a
-  // real accounts/{id} document so it can move money through the ordinary
-  // transfer mechanism, but it's never a real, spendable wallet, filtered
-  // out here, once, so every screen built on this hook (Wallets, Home,
-  // every account picker) never needs its own check. The Reconciliation
-  // screens that DO need its balance read it directly via
-  // unjustifiedWalletRef, bypassing this hook entirely.
-  const data = useMemo(() => state.data.filter((account) => !account.isSystemWallet), [state.data]);
-  return { ...state, data, loading: authLoading || state.loading };
-}
-
-// Scoped to one area when given (every screen that needs buckets already
-// knows which area it's working in), the default bucket sorts first via
-// isDefault, so callers never have to special-case finding it.
-export function useSections(areaId?: string) {
-  const { user, loading: authLoading } = useFirebaseUser();
-  const uid = user?.uid;
-  const q = useMemo(() => {
-    if (!uid) return null;
-    return areaId
-      ? query(sectionsRef(uid), where('areaId', '==', areaId), where('archived', '==', false))
-      : query(sectionsRef(uid), where('archived', '==', false));
-  }, [uid, areaId]);
-  const state = useFirestoreCollection<FirestoreSection>(q);
-  const data = useMemo(
-    () => [...state.data].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name)),
-    [state.data]
-  );
-  return { ...state, data, loading: authLoading || state.loading };
+  return useRecords('accounts', (a) => !a.archived);
 }
 
 export function useCategories(transactionType?: 'Expense' | 'Income' | 'Savings') {
-  const { user, loading: authLoading } = useFirebaseUser();
-  const uid = user?.uid;
-  const q = useMemo(() => {
-    if (!uid) return null;
-    return transactionType
-      ? query(categoriesRef(uid), where('archived', '==', false), where('transactionType', '==', transactionType))
-      : query(categoriesRef(uid), where('archived', '==', false));
-  }, [uid, transactionType]);
-  const state = useFirestoreCollection<FirestoreCategory>(q);
-  return { ...state, loading: authLoading || state.loading };
+  return useRecords('categories', (c) => !c.archived && (!transactionType || c.transactionType === transactionType), [transactionType]);
 }
 
 export function useSettings() {
@@ -84,37 +44,14 @@ export function useSettings() {
   return { ...state, loading: authLoading || state.loading };
 }
 
-export function useExchangeRates() {
-  const { user, loading: authLoading } = useFirebaseUser();
-  const uid = user?.uid;
-  const q = useMemo(() => (uid ? query(exchangeRatesRef(uid)) : null), [uid]);
-  const state = useFirestoreCollection<FirestoreExchangeRate>(q);
-  return { ...state, loading: authLoading || state.loading };
-}
-
-/** Dredda's own (build brief D4): each day's market rates, by day. */
-export function useRateHistory() {
-  const { user, loading: authLoading } = useFirebaseUser();
-  const uid = user?.uid;
-  const q = useMemo(() => (uid ? query(rateHistoryCol(uid)) : null), [uid]);
-  const state = useFirestoreCollection<{ id: string; rates?: Record<string, number> }>(q);
-  return { ...state, loading: authLoading || state.loading };
-}
-
+/** Today's rates, each day's, the home currency and the one shown. */
 export function useCurrencyContext() {
   const { data: settings, loading: settingsLoading } = useSettings();
-  const { data: rates, loading: ratesLoading } = useExchangeRates();
-  const { data: days } = useRateHistory();
-  const ctx = useMemo(
-    () => ({
-      ...buildCurrencyContext(
-        rates,
-        settings?.defaultCurrency || 'XAF',
-        settings?.displayCurrency || settings?.defaultCurrency || 'XAF'
-      ),
-      history: Object.fromEntries(days.map((d) => [d.id, d.rates ?? {}])),
-    }),
-    [rates, settings, days]
-  );
-  return { ctx, loading: settingsLoading || ratesLoading };
+  const l = useLedgerData();
+  const ready = l.status === 'ready' ? l : null;
+  const home = ready?.ledger.homeCurrency ?? 'XAF';
+  const rates = ready?.rates;
+  const shown = settings?.displayCurrency || home;
+  const ctx = useMemo(() => currencyContextOf(rates ?? [], home, shown), [rates, home, shown]);
+  return { ctx, loading: settingsLoading || l.status === 'loading' };
 }

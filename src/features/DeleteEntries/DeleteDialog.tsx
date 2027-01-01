@@ -3,6 +3,7 @@
 import { PieChart, Trash2, TrendingUp, WalletCards } from 'lucide-react';
 import { amount, deleteEffects, fcfa, joinNames, type LedgerRow } from '@/src/entities/Money';
 import { Button, Dialog } from '@/src/shared/ui';
+import { showDeleted } from './DeletedToast';
 import { useDeleteEntries } from './useDeleteEntries';
 import styles from './DeleteDialog.module.css';
 
@@ -72,12 +73,12 @@ export function DeleteDialog({ rows, open, onClose, onDeleted }: Props) {
               <TrendingUp size={20} aria-hidden className={styles.icon} />
               <div>
                 <p className={styles.effectTitle}>Your investments change</p>
-                <p className={styles.effectText}>{amount(invested)} less is put in. An investment with nothing left in it goes too, unless you have filled it in.</p>
+                <p className={styles.effectText}>{amount(invested)} less is put in.</p>
               </div>
             </li>
           )}
         </ul>
-        <p className={styles.note}>This can&apos;t be undone.</p>
+        <p className={styles.note}>You can undo it straight after.</p>
         {error && (
           <p className={styles.error} role="alert">
             {error}
@@ -91,7 +92,10 @@ export function DeleteDialog({ rows, open, onClose, onDeleted }: Props) {
             loading={busy}
             className={styles.delete}
             onClick={async () => {
-              if (await run(rows)) onDeleted();
+              const undo = await run(rows);
+              if (!undo) return;
+              showDeleted(one ? `${rows[0].title} deleted` : `${rows.length} transactions deleted`, undo);
+              onDeleted();
             }}
           >
             Delete

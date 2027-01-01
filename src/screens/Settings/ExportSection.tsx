@@ -3,8 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Download, FileArchive, FileText } from 'lucide-react';
 import {
-  buildTransfer,
-  fullBackup,
+  ledgerBackup,
   EXPORT_RANGES,
   EXPORT_SETS,
   exportCounts,
@@ -21,6 +20,7 @@ import {
   type ExportRange,
   type ExportSet,
 } from '@/src/entities/Money';
+import { useLedgerData } from '@/src/core/ledger/client';
 import { useProfile } from '@/src/entities/Session';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useSettings } from '@/src/core/shared/firestore/queries';
@@ -34,7 +34,7 @@ const FORMATS: { id: ExportFormat; label: string }[] = [
   { id: 'pdf', label: 'PDF' },
 ];
 /** Written into a Full backup's manifest (package.json's version). */
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '1.0.0';
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function countLine(s: ExportSet, c: ExportCounts | null): string {
@@ -59,6 +59,7 @@ export function ExportSection() {
   const profile = useProfile();
   const { data: settings } = useSettings();
   const { run, busy, error, preview } = useWalletWriter();
+  const l = useLedgerData();
   const [sets, setSets] = useState<ExportSet[]>(['transactions', 'baskets', 'wallets']);
   const [range, setRange] = useState<ExportRange>('all');
   const [format, setFormat] = useState<ExportFormat>('csv');
@@ -106,14 +107,10 @@ export function ExportSection() {
   };
 
   const backup = async () => {
-    // The sample has no records to read: its backup is the format with nothing in it.
-    const made = preview
-      ? { ok: true, value: await buildTransfer({ docs: [], exportId: crypto.randomUUID(), exportedAt: new Date(), appVersion: APP_VERSION, dredda: true }) }
-      : await run((u) => fullBackup(u, APP_VERSION));
-    if (!made.ok || !made.value) return;
-    const b = made.value;
-    const records = b.manifest.files.reduce((n, f) => n + f.count, 0);
-    setReady({ name: b.fileName, line: `${plural(records, 'record')} in ${plural(b.manifest.files.length, 'file')}, ` + sizeWords(b.zip.length), blob: new Blob([b.zip as BlobPart], { type: 'application/zip' }) });
+    // The sample has no records to read.
+    if (preview || l.status !== 'ready') return;
+    const { value: b } = await run((u) => ledgerBackup(u, l.ledger, APP_VERSION));
+    if (b) setReady({ name: b.name, line: `${plural(b.records, 'record')}, ${sizeWords(b.bytes.length)}`, blob: new Blob([b.bytes as BlobPart], { type: 'application/zip' }) });
   };
 
   const download = () => {
@@ -194,7 +191,7 @@ export function ExportSection() {
         <h3 id="full-backup" className={styles.h3}>
           Full backup
         </h3>
-        <p className={styles.muted}>Every money record you have, all time, in one zip: wallets, entries, baskets, debts, investments, exchanges and the rest, each with its ID. Bring it back with Import data, Your Dreda data.</p>
+        <p className={styles.muted}>Everything in Dredda, all time, in one zip: wallets, entries, baskets, debts, investments, balance checks and the history of what was changed, with your settings, check-ins and feature requests. Your PIN is never in it. Import data brings it into an empty Dredda.</p>
         <Button variant="secondary" block={false} loading={busy} onClick={() => void backup()}>
           <FileArchive size={18} aria-hidden /> Make a full backup
         </Button>

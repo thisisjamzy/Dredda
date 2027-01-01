@@ -1,35 +1,27 @@
-// What people do with an investment. The record says what it is and what it
-// should pay (users/{uid}/investments); the money is ordinary transactions
-// pointing at it, written through Dreda's own contribution code so wallets
-// and monthly figures stay right. Each write gives back what Undo needs.
+'use client';
 
-import { arrayRemove, arrayUnion, deleteDoc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc, type Transaction } from 'firebase/firestore';
-import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
-import { createTransactionWithAggregation, deleteTransactionWithAggregation, updateTransactionWithAggregation, writeTransactionContribution, type CreateTransactionInput } from '@/src/core/shared/firestore/aggregation';
+// Investments. Each one is a basket: a line for what goes in, and a line for
+// what should come back, with the days it is due. Money is always entries,
+// so what it made is never stored.
+
+import { ALWAYS, byMonth, monthOf, type Every } from '@/src/core/ledger';
+import { Refused } from '@/src/core/ledger/store';
 import { convert, type CurrencyContext } from '@/src/core/shared/firestore/currency';
-import { accountRef, bucketLineItemRef, categoryRef, investmentRef, transactionRef } from '@/src/core/shared/firestore/refs';
-import type { FirestoreInvestmentPlan, InvestmentPart } from '@/src/core/shared/firestore/types';
 import { guardWrite } from '@/src/core/shared/firestore/writeGuard';
-import { runRefTransaction, setDocWithRef } from '@/src/core/shared/refs/registry';
+import type { InvestmentPart } from '@/src/core/shared/firestore/types';
 import { firstPutIn, type CloseInvestmentWay, type InvestmentPlan, type InvestmentSource } from '../model/investments';
 import type { PaymentPeriod, PutPlan } from '../model/investmentDays';
-
-type Undo = (uid: string) => Promise<void>;
+import { dayFromDate, Draft, inCurrency, repeatFrom, sideLine, todayHere, when, type Day, type Undo } from './ledgerDraft';
 
 /** Returns are income in their own category; what goes in is money out in another. Made the first time. */
 export const RETURNS_CATEGORY_ID = 'investment-returns';
 const PUT_IN_CATEGORY_ID = 'investments';
 
-async function ensureCategory(uid: string, part: InvestmentPart): Promise<string> {
-  const out = part === 'put_in' || part === 'reinvested';
+function categoryFor(d: Draft, out: boolean): string {
   const id = out ? PUT_IN_CATEGORY_ID : RETURNS_CATEGORY_ID;
-  const ref = categoryRef(uid, id);
-  if (!(await getDoc(ref)).exists()) await saveCategory(uid, id, out);
+  if (!d.ledger.categories.some((c) => c.id === id)) d.addCategory({ id, name: out ? 'Investments' : 'Investment returns', type: out ? 'Expense' : 'Income' });
   return id;
 }
-
-const saveCategory = (uid: string, id: string, out: boolean) =>
-  setDocWithRef(uid, 'category', categoryRef(uid, id), { name: out ? 'Investments' : 'Investment returns', transactionType: out ? 'Expense' : 'Income', group: null, archived: false });
 
 export interface InvestmentMove {
   amount: number;
@@ -38,23 +30,30 @@ export interface InvestmentMove {
   note: string;
 }
 
-async function entryOf(uid: string, investment: { id: string; name: string }, part: InvestmentPart, m: InvestmentMove & { due?: string | null; occurredAt?: Date; timeSource?: 'user' | 'recorded' }): Promise<CreateTransactionInput> {
+const WORDS: Record<InvestmentPart, string> = { put_in: 'Put into', reinvested: 'Reinvested in', return: 'Return from', closing: 'Came back from' };
+
+/** The line money goes in on: the one it is planned as, or its own. */
+const putLine = (d: Draft, id: string) => d.itemsIn(id).filter((i) => i.direction === 'out').sort((a, b) => Number(a.id.endsWith(':out')) - Number(b.id.endsWith(':out')))[0]?.id ?? sideLine(d, id, 'out');
+
+function addMoney(d: Draft, investment: { id: string; name: string }, part: InvestmentPart, m: InvestmentMove & { due?: string | null; occurredAt?: Date; covers?: string[]; charge?: number }): string {
   const out = part === 'put_in' || part === 'reinvested';
-  const words: Record<InvestmentPart, string> = { put_in: 'Put into', reinvested: 'Reinvested in', return: 'Return from', closing: 'Came back from' };
-  return {
-    id: crypto.randomUUID(),
-    date: m.date,
-    ...(m.occurredAt ? { occurredAt: m.occurredAt, timeSource: m.timeSource } : {}),
-    type: out ? 'Expense' : 'Income',
-    description: m.note.trim() || `${words[part]} ${investment.name}`,
-    accountId: m.walletId,
-    categoryId: await ensureCategory(uid, part),
+  const line = out ? putLine(d, investment.id) : sideLine(d, investment.id, 'in');
+  const at = when(m.date, m.occurredAt);
+  const periods = [...new Set([...(m.covers ?? []), ...(m.due ? [m.due] : [])])].sort();
+  return d.addEntry({
+    type: out ? 'out' : 'in',
+    ...at,
     amount: m.amount,
-    direction: out ? 'Outflow' : 'Inflow',
-    incomeSubtype: out ? null : 'other',
-    investment: { id: investment.id, part, due: m.due ?? null },
-    createdBy: uid,
-  };
+    fee: out ? (m.charge ?? 0) : 0,
+    [out ? 'fromWalletId' : 'toWalletId']: m.walletId,
+    [out ? 'forItemId' : 'sourceItemId']: line,
+    [out ? 'forPeriods' : 'sourcePeriods']: periods,
+    // Its own returns going back in.
+    ...(part === 'reinvested' ? { sourceItemId: sideLine(d, investment.id, 'in'), sourceHow: 'chosen' as const } : {}),
+    categoryId: (out && d.itemOf(line).categoryId) || categoryFor(d, out),
+    description: m.note.trim() || `${WORDS[part]} ${investment.name}`,
+    ...inCurrency(d, { walletId: m.walletId, itemId: line, amount: m.amount, day: at.day }),
+  }).id;
 }
 
 export interface InvestmentDraft {
@@ -77,73 +76,105 @@ export interface InvestmentDraft {
 /** A past return already in the wallets' balances, or (0) covered by a bigger one. */
 export type SettledReturn = { due: string; amount: number };
 
-const stamp = (d: Date | null) => (d ? Timestamp.fromDate(d) : null);
-const storedPlan = (p: InvestmentPlan | null): FirestoreInvestmentPlan | null => p && { mode: p.mode, value: p.value, every: p.every, first: Timestamp.fromDate(p.first), from: Timestamp.fromDate(p.from), walletId: p.walletId };
+const dayOrNull = (x: Date | null) => (x ? dayFromDate(x) : null);
 
-const fieldsOf = (d: InvestmentDraft) => ({
-  name: d.name.trim(),
-  runBy: d.runBy.trim(),
-  notes: d.notes.trim(),
-  startDate: Timestamp.fromDate(d.startDate),
-  endDate: stamp(d.endDate),
-  capitalBackOn: stamp(d.capitalBackOn),
-  opening: d.already ? { putIn: d.amount, returned: d.already.returned, walletId: d.walletId } : null,
-  plan: storedPlan(d.plan),
-  updatedAt: serverTimestamp() as Timestamp,
-});
+/** What it should bring back, and when. A percentage is worked out from what was put in, and kept as an amount. */
+function setReturns(d: Draft, id: string, plan: InvestmentPlan | null, putIn: number, ends: (Day | null)[]): void {
+  const line = sideLine(d, id, 'in');
+  const i = d.itemOf(line);
+  if (!plan) return void d.setItem(line, { repeat: [], amounts: i.amounts });
+  const amount = plan.mode === 'fixed' ? plan.value : Math.round(putIn * plan.value) / 100;
+  const first = dayFromDate(plan.first);
+  const from = dayFromDate(plan.from);
+  const until = ends.filter((x): x is Day => Boolean(x)).sort()[0] ?? null;
+  const every: Every = plan.every;
+  const r = { ...repeatFrom(first, every, until), from: from > first ? from : first };
+  const was = i.repeat?.at(-1);
+  const now = i.amounts.at(-1)?.amount;
+  const recorded = (d.book.entriesFrom.get(line) ?? []).some((e) => e.sourcePeriods.length);
+  // What it paid before today stays as it was planned then.
+  const today = todayHere();
+  const changed = !was || was.every !== r.every || was.days.join() !== r.days.join() || (now ?? amount) !== amount;
+  if (recorded && was && changed && r.from <= today) {
+    const start = byMonth(every) ? `${monthOf(today)}-01` : today;
+    d.setItem(line, { repeat: [...i.repeat!.filter((x) => x.from < start).map((x) => ({ ...x, until: null })), { ...r, from: start }], amounts: [...i.amounts.filter((a) => a.from < start), { from: start, amount }], toWalletId: plan.walletId });
+  } else d.setItem(line, { repeat: [r], amounts: [{ from: ALWAYS, amount }], toWalletId: plan.walletId });
+}
 
-/** A new investment, and the money leaving its wallet when it starts now, together. */
-async function addInvestmentWrite(uid: string, d: InvestmentDraft, ctx: CurrencyContext): Promise<string> {
+const settle = (d: Draft, id: string, list: SettledReturn[]) => {
+  const line = sideLine(d, id, 'in');
+  for (const s of list) {
+    if (!(s.amount > 0)) continue;
+    const key = `had:${id}:${s.due}`;
+    if (d.book.entries.some((e) => e.id === key)) d.setEntry(key, { status: 'active', amount: s.amount });
+    else d.addEntry({ id: key, type: 'off_book', day: s.due, amount: s.amount, sourceItemId: line, sourcePeriods: [s.due], reason: 'before_dredda', description: 'Already in your wallets' });
+  }
+};
+const miss = (d: Draft, id: string, days: string[]) => {
+  for (const due of days) d.setChange({ kind: 'missed', itemId: sideLine(d, id, 'in'), from: due });
+};
+
+/** A new investment in what the action saves. `inside`: the basket it sits in. */
+export function makeInvestment(d: Draft, v: InvestmentDraft, currency: string, inside: string | null = null): string {
   const id = crypto.randomUUID();
-  if (!d.already && !d.walletId) throw new Error('Choose the wallet it is paid from.');
-  const money = d.already ? null : await entryOf(uid, { id, name: d.name.trim() }, 'put_in', { amount: d.amount, date: d.startDate, walletId: d.walletId!, note: '' });
-  await withEntry(uid, money, ctx, (tx) => tx.set(investmentRef(uid, id), { ...fieldsOf(d), currency: ctx.base, missed: d.missed ?? [], settled: d.settled ?? [], closed: null, createdAt: serverTimestamp() as Timestamp }));
+  if (!v.already && !v.walletId && v.amount > 0) throw new Refused('Choose the wallet it is paid from.');
+  d.addBasket({ id, type: 'investment', name: v.name.trim(), currency, insideId: inside, startsOn: dayFromDate(v.startDate), endsOn: dayOrNull(v.endDate), notes: v.notes.trim() || null, investment: { runBy: v.runBy.trim() || null, capitalBackOn: dayOrNull(v.capitalBackOn), closed: null } });
+  sideLine(d, id, 'in');
+  sideLine(d, id, 'out');
+  setReturns(d, id, v.plan, v.amount, [dayOrNull(v.endDate), dayOrNull(v.capitalBackOn)]);
+  if (v.already) before(d, id, dayFromDate(v.startDate), v.amount, v.already.returned);
+  else if (v.amount > 0) addMoney(d, { id, name: v.name.trim() }, 'put_in', { amount: v.amount, date: v.startDate, walletId: v.walletId!, note: '' });
+  settle(d, id, v.settled ?? []);
+  miss(d, id, v.missed ?? []);
+  return id;
+}
+
+/** What went in and came back before Dredda. No wallet moves. */
+function before(d: Draft, id: string, day: Day, putIn: number, returned: number): void {
+  const set = (key: string, amount: number, link: object, words: string) => {
+    const had = d.book.entries.find((e) => e.id === key);
+    if (amount > 0 && had) d.setEntry(key, { status: 'active', amount, day, month: monthOf(day) });
+    else if (amount > 0) d.addEntry({ id: key, type: 'off_book', day, amount, ...link, reason: 'before_dredda', description: words });
+    else if (had?.status === 'active') d.setEntry(key, { status: 'deleted' });
+  };
+  set(`start:${id}`, putIn, { forItemId: sideLine(d, id, 'out') }, 'Put in before Dredda');
+  set(`had:${id}`, returned, { sourceItemId: sideLine(d, id, 'in') }, 'Returns before Dredda');
+}
+
+async function addInvestmentWrite(_uid: string, v: InvestmentDraft, ctx: CurrencyContext): Promise<string> {
+  const d = new Draft();
+  const id = makeInvestment(d, v, ctx.base);
+  await d.save();
   return id;
 }
 export const addInvestment = guardWrite('addInvestment', addInvestmentWrite);
 
-/** An entry and a change to the investment in one go: both are saved, or neither. */
-async function withEntry(uid: string, money: CreateTransactionInput | null, ctx: CurrencyContext, change: (tx: Transaction) => void): Promise<void> {
-  await runRefTransaction(getFirebaseFirestore(), async (tx) => {
-    const account = money ? await tx.get(accountRef(uid, money.accountId)) : null;
-    if (money) writeTransactionContribution(tx, uid, money, account!.data(), ctx);
-    change(tx);
-  });
-}
-
 /** Saves an edited investment. Its first money in follows when the amount, day or wallet changed. */
-export async function editInvestment(uid: string, before: InvestmentSource, d: InvestmentDraft, ctx: CurrencyContext): Promise<void> {
-  const first = before.opening ? null : firstPutIn(before);
-  if (first && d.walletId && (Math.abs(first.amount - d.amount) > 0.005 || first.walletId !== d.walletId || first.date.toDateString() !== d.startDate.toDateString())) {
-    const note = first.note === `Put into ${before.name}` ? `Put into ${d.name.trim()}` : first.note;
-    // An expense of an investment basket keeps the category its item gave it.
-    const saved = first.paid?.item ? (await getDoc(transactionRef(uid, first.id))).data() : undefined;
-    await updateTransactionWithAggregation(uid, { id: first.id, date: d.startDate, type: 'Expense', description: note, accountId: d.walletId, categoryId: saved ? (saved.categoryId ?? null) : await ensureCategory(uid, 'put_in'), amount: d.amount, direction: 'Outflow' }, ctx);
+export async function editInvestment(_uid: string, was: InvestmentSource, v: InvestmentDraft, _ctx?: CurrencyContext): Promise<void> {
+  const d = new Draft();
+  const b = d.basketOf(was.id);
+  d.setBasket(was.id, { name: v.name.trim(), notes: v.notes.trim() || null, startsOn: dayFromDate(v.startDate), endsOn: dayOrNull(v.endDate), investment: { ...b.investment!, runBy: v.runBy.trim() || null, capitalBackOn: dayOrNull(v.capitalBackOn) } });
+  const first = was.opening ? null : firstPutIn(was);
+  if (v.already) before(d, was.id, dayFromDate(v.startDate), v.amount, v.already.returned);
+  else if (first && v.walletId && d.book.entries.some((e) => e.id === first.id)) {
+    const day = dayFromDate(v.startDate);
+    const note = first.note === `Put into ${was.name}` ? `Put into ${v.name.trim()}` : first.note;
+    d.setEntry(first.id, { amount: v.amount, fromWalletId: v.walletId, day, month: monthOf(day), description: note });
+  } else if (!first && !was.entries.some((e) => e.part === 'put_in' || e.part === 'reinvested') && v.amount > 0.004) {
+    // Nothing was put in yet: the amount typed now is the money put in. With no wallet it went in before Dredda.
+    if (v.walletId) addMoney(d, { id: was.id, name: v.name.trim() }, 'put_in', { amount: v.amount, date: v.startDate, walletId: v.walletId, note: '' });
+    else before(d, was.id, dayFromDate(v.startDate), v.amount, 0);
   }
-  // Nothing was put in yet (James, 25 December 2026): the amount typed now is
-  // the money put in. From a wallet it is an entry; with no wallet it went in
-  // before Dredda, and no wallet moves.
-  const nothingYet = !before.opening && !first && !before.entries.some((e) => e.part === 'put_in' || e.part === 'reinvested');
-  if (nothingYet && d.amount > 0.004 && !d.already) {
-    if (d.walletId) await putMoreIn(uid, { id: before.id, name: d.name.trim(), basketItem: before.basketItem }, 'put_in', { amount: d.amount, date: d.startDate, walletId: d.walletId, note: '' }, ctx);
-    else {
-      await updateDoc(investmentRef(uid, before.id), { ...fieldsOf(d), opening: { putIn: d.amount, returned: 0, walletId: null } });
-      return;
-    }
-  }
-  await updateDoc(investmentRef(uid, before.id), fieldsOf(d));
+  const putIn = was.entries.filter((e) => e.part === 'put_in' || e.part === 'reinvested').reduce((n, e) => n + e.amount, 0) || v.amount;
+  setReturns(d, was.id, v.plan, putIn, [dayOrNull(v.endDate), dayOrNull(v.capitalBackOn)]);
+  await d.save();
 }
-
-const takeBack =
-  (id: string, ctx: CurrencyContext): Undo =>
-  (uid) =>
-    deleteTransactionWithAggregation(uid, id, ctx);
 
 /** Money that came back, against the day it was expected (or none, for an extra one). */
-export async function recordReturn(uid: string, investment: { id: string; name: string }, m: InvestmentMove & { due: string | null; occurredAt?: Date; timeSource?: 'user' | 'recorded' }, ctx: CurrencyContext): Promise<Undo> {
-  const money = await entryOf(uid, investment, 'return', m);
-  await createTransactionWithAggregation(money, ctx);
-  return takeBack(money.id, ctx);
+export async function recordReturn(_uid: string, investment: { id: string; name: string }, m: InvestmentMove & { due: string | null; occurredAt?: Date; timeSource?: 'user' | 'recorded' }, _ctx?: CurrencyContext): Promise<Undo> {
+  const d = new Draft();
+  addMoney(d, investment, 'return', m);
+  return d.save();
 }
 
 export interface PastReturn {
@@ -153,156 +184,155 @@ export interface PastReturn {
   walletId: string;
 }
 
+/** One return, in what the action saves. */
+export const returnIn = (d: Draft, investment: { id: string; name: string }, r: PastReturn): string => addMoney(d, investment, 'return', { ...r, note: '' });
+
 /** Past returns that came in and were never recorded, each as its own entry on its own day. */
-export async function recordPastReturns(uid: string, investment: { id: string; name: string }, list: PastReturn[], ctx: CurrencyContext): Promise<Undo> {
-  const made: string[] = [];
-  const undo: Undo = async (u) => {
-    for (const id of [...made].reverse()) await deleteTransactionWithAggregation(u, id, ctx);
-  };
-  try {
-    for (let i = 0; i < list.length; i += 40) {
-      const entries: CreateTransactionInput[] = [];
-      for (const r of list.slice(i, i + 40)) entries.push(await entryOf(uid, investment, 'return', { ...r, note: '' }));
-      await runRefTransaction(getFirebaseFirestore(), async (tx) => {
-        const ids = [...new Set(entries.map((e) => e.accountId))];
-        const wallets = new Map(await Promise.all(ids.map(async (id) => [id, (await tx.get(accountRef(uid, id))).data()] as const)));
-        for (const e of entries) writeTransactionContribution(tx, uid, e, wallets.get(e.accountId), ctx);
-      });
-      made.push(...entries.map((e) => e.id));
-    }
-  } catch (caught) {
-    await undo(uid);
-    throw caught;
-  }
-  return undo;
+export async function recordPastReturns(_uid: string, investment: { id: string; name: string }, list: PastReturn[], _ctx?: CurrencyContext): Promise<Undo> {
+  const d = new Draft();
+  for (const r of list) addMoney(d, investment, 'return', { ...r, note: '' });
+  return d.save();
 }
 
 /** Sorts out an investment's late returns in one go: the ones that came in, and the ones that never will. */
-export async function catchUpReturns(uid: string, investment: { id: string; name: string }, past: { add: PastReturn[]; settled: SettledReturn[]; missed: string[] }, ctx: CurrencyContext): Promise<Undo> {
-  const undo = await recordPastReturns(uid, investment, past.add, ctx);
-  const change = (u: string, way: typeof arrayUnion) =>
-    updateDoc(investmentRef(u, investment.id), {
-      ...(past.missed.length ? { missed: way(...past.missed) } : {}),
-      ...(past.settled.length ? { settled: way(...past.settled) } : {}),
-      updatedAt: serverTimestamp(),
-    });
-  await change(uid, arrayUnion);
-  return async (u) => {
-    await change(u, arrayRemove);
-    await undo(u);
-  };
+export async function catchUpReturns(_uid: string, investment: { id: string; name: string }, past: { add: PastReturn[]; settled: SettledReturn[]; missed: string[] }, _ctx?: CurrencyContext): Promise<Undo> {
+  const d = new Draft();
+  const by = (due: string) => [...past.add].filter((r) => r.due > due).sort((a, b) => (a.due < b.due ? -1 : 1))[0];
+  // A day covered by a bigger return is a day that return answers.
+  const covered = new Map<string, string[]>();
+  for (const s of past.settled) if (!(s.amount > 0) && by(s.due)) covered.set(by(s.due).due, [...(covered.get(by(s.due).due) ?? []), s.due]);
+  for (const r of past.add) addMoney(d, investment, 'return', { ...r, note: '', covers: covered.get(r.due) });
+  settle(d, investment.id, past.settled);
+  miss(d, investment.id, past.missed);
+  return d.save();
 }
 
 /** A past return settled without an entry is expected again. */
-export async function unsettleReturn(uid: string, id: string, due: string): Promise<void> {
-  const settled = (await getDoc(investmentRef(uid, id))).data()?.settled ?? [];
-  await updateDoc(investmentRef(uid, id), { settled: settled.filter((s) => s.due !== due), updatedAt: serverTimestamp() });
+export async function unsettleReturn(_uid: string, id: string, due: string): Promise<void> {
+  const d = new Draft();
+  const line = sideLine(d, id, 'in');
+  for (const e of d.book.entriesFrom.get(line) ?? []) if (e.type === 'off_book' && e.sourcePeriods.includes(due)) d.setEntry(e.id, e.sourcePeriods.length > 1 ? { sourcePeriods: e.sourcePeriods.filter((p) => p !== due) } : { status: 'deleted' });
+  await d.save();
 }
 
-/** More money in: fresh from a wallet, or its own returns going back in. Fresh money for a basket's investment counts in its basket item.
+/** More money in: fresh from a wallet, or its own returns going back in.
  *  `covers`: the due days one payment pays for (Payments over time). */
-export async function putMoreIn(uid: string, investment: { id: string; name: string; basketItem?: { bucketId: string; itemId: string } | null }, part: 'put_in' | 'reinvested', m: InvestmentMove, ctx: CurrencyContext, covers?: string[]): Promise<Undo> {
-  const money = await entryOf(uid, investment, part, m);
-  const link = part === 'put_in' ? investment.basketItem : null;
-  const item = link ? (await getDoc(bucketLineItemRef(uid, link.bucketId, link.itemId))).data() : undefined;
-  await createTransactionWithAggregation(link && item ? { ...money, categoryId: item.categoryId || money.categoryId, bucketItem: link } : money, ctx);
-  if (covers?.length) await updateDoc(investmentRef(uid, investment.id), { covers: arrayUnion({ entryId: money.id, days: covers }), updatedAt: serverTimestamp() });
-  return takeBack(money.id, ctx);
+export async function putMoreIn(_uid: string, investment: { id: string; name: string; basketItem?: { bucketId: string; itemId: string } | null }, part: 'put_in' | 'reinvested', m: InvestmentMove, _ctx?: CurrencyContext, covers?: string[]): Promise<Undo> {
+  const d = new Draft();
+  addMoney(d, investment, part, { ...m, covers });
+  return d.save();
 }
 
 // ---- Payments over time (design: Investments, section 6) ----
 
+function setPeriods(d: Draft, id: string, periods: PaymentPeriod[]): void {
+  const lines = { return: sideLine(d, id, 'in'), put: putLine(d, id) };
+  const keep = new Set(periods.map((p) => p.id));
+  for (const line of Object.values(lines)) for (const c of d.book.changesOf.get(line) ?? []) if ((c.kind === 'missed' || c.kind === 'before_dredda') && (c.from !== c.to || line === lines.put || c.kind === 'before_dredda') && !keep.has(c.id)) d.undoChange(c.id);
+  for (const p of periods) if (!d.changeOf(p.id)) d.setChange({ kind: p.kind, itemId: lines[p.side], from: p.from, to: p.to, note: p.note || null });
+}
+
 /** The schedule money goes in on, and every stretch marked, saved together. Null stops the schedule. */
-export async function saveSchedule(uid: string, id: string, plan: PutPlan | null, periods: PaymentPeriod[], ctx: CurrencyContext, currency: string): Promise<void> {
+export async function saveSchedule(_uid: string, id: string, plan: PutPlan | null, periods: PaymentPeriod[], ctx: CurrencyContext, currency: string): Promise<void> {
   // Amounts are typed in the currency shown; the record keeps its own.
   const back = (n: number) => (currency === ctx.display ? n : convert(n, ctx.display, currency, ctx.rates));
-  await updateDoc(investmentRef(uid, id), {
-    putPlan: plan ? { amounts: plan.amounts.map((a) => ({ from: a.from, amount: back(a.amount) })), every: plan.every, first: Timestamp.fromDate(plan.first), walletId: plan.walletId } : null,
-    periods,
-    updatedAt: serverTimestamp(),
-  });
+  const d = new Draft();
+  const line = putLine(d, id);
+  const ends = d.basketOf(id).endsOn;
+  if (plan) d.setItem(line, { amounts: plan.amounts.map((a, n) => ({ from: n ? a.from : ALWAYS, amount: back(a.amount) })), repeat: [repeatFrom(dayFromDate(plan.first), plan.every, ends)], dueDate: null, fromWalletId: plan.walletId });
+  else d.setItem(line, { repeat: [] });
+  setPeriods(d, id, periods);
+  await d.save();
 }
 
 /** Marks a stretch as missed or paid before Dredda. Where it overlaps an older one, it wins. */
-export async function addPeriod(uid: string, id: string, period: PaymentPeriod): Promise<Undo> {
-  const ref = investmentRef(uid, id);
-  const periods = ((await getDoc(ref)).data()?.periods ?? []).filter((p) => p.id !== period.id);
-  await updateDoc(ref, { periods: [...periods, period], updatedAt: serverTimestamp() });
-  return (u) => removePeriod(u, id, period.id);
+export async function addPeriod(_uid: string, id: string, p: PaymentPeriod): Promise<Undo> {
+  const d = new Draft();
+  d.setChange({ kind: p.kind, itemId: p.side === 'put' ? putLine(d, id) : sideLine(d, id, 'in'), from: p.from, to: p.to, note: p.note || null });
+  return d.save();
 }
 
-export async function removePeriod(uid: string, id: string, periodId: string): Promise<void> {
-  const ref = investmentRef(uid, id);
-  const periods = (await getDoc(ref)).data()?.periods ?? [];
-  await updateDoc(ref, { periods: periods.filter((p) => p.id !== periodId), updatedAt: serverTimestamp() });
+export async function removePeriod(_uid: string, _id: string, periodId: string): Promise<void> {
+  const d = new Draft();
+  d.undoChange(periodId);
+  await d.save();
 }
 
 /** Takes one of its entries back; the wallet follows. */
-export const removeInvestmentEntry = deleteTransactionWithAggregation;
-
-/** A return that will not come: it stops showing as overdue. */
-export async function markMissed(uid: string, id: string, due: string): Promise<Undo> {
-  await updateDoc(investmentRef(uid, id), { missed: arrayUnion(due), updatedAt: serverTimestamp() });
-  return (u) => unmarkMissed(u, id, due);
+export async function removeInvestmentEntry(_uid: string, entryId: string, _ctx?: CurrencyContext): Promise<void> {
+  const d = new Draft();
+  d.removeEntry(entryId);
+  await d.save();
 }
 
-export async function unmarkMissed(uid: string, id: string, due: string): Promise<void> {
-  await updateDoc(investmentRef(uid, id), { missed: arrayRemove(due), updatedAt: serverTimestamp() });
+/** A return that will not come: it stops showing as overdue. */
+export async function markMissed(_uid: string, id: string, due: string): Promise<Undo> {
+  const d = new Draft();
+  miss(d, id, [due]);
+  return d.save();
+}
+
+export async function unmarkMissed(_uid: string, id: string, due: string): Promise<void> {
+  const d = new Draft();
+  d.clearState(sideLine(d, id, 'in'), due, ['missed']);
+  await d.save();
 }
 
 /** Closes it, with what came back going into a wallet. Undo puts it back. */
-export async function closeInvestment(uid: string, investment: { id: string; name: string }, c: { way: CloseInvestmentWay; amount: number; date: Date; walletId: string | null }, ctx: CurrencyContext): Promise<Undo> {
-  const money = c.amount > 0 && c.walletId ? await entryOf(uid, investment, 'closing', { amount: c.amount, date: c.date, walletId: c.walletId, note: '' }) : null;
-  await withEntry(uid, money, ctx, (tx) => tx.update(investmentRef(uid, investment.id), { closed: { way: c.way, date: Timestamp.fromDate(c.date) }, updatedAt: serverTimestamp() }));
-  return async (u) => {
-    if (money) await deleteTransactionWithAggregation(u, money.id, ctx);
-    await updateDoc(investmentRef(u, investment.id), { closed: null, updatedAt: serverTimestamp() });
-  };
+export async function closeInvestment(_uid: string, investment: { id: string; name: string }, c: { way: CloseInvestmentWay; amount: number; date: Date; walletId: string | null }, _ctx?: CurrencyContext): Promise<Undo> {
+  const d = new Draft();
+  const on = dayFromDate(c.date);
+  if (c.amount > 0 && c.walletId) addMoney(d, investment, 'closing', { amount: c.amount, date: c.date, walletId: c.walletId, note: '' });
+  const b = d.basketOf(investment.id);
+  d.setBasket(investment.id, { status: 'closed', investment: { ...b.investment!, closed: { on, how: ({ out: 'money_taken_out', sold: 'share_sold', failed: 'failed' } as const)[c.way], note: null } } });
+  // Nothing more is due from it.
+  const line = d.itemOf(sideLine(d, investment.id, 'in'));
+  if (line.repeat?.length) d.setItem(line.id, { repeat: line.repeat.map((r, n) => (n === line.repeat!.length - 1 ? { ...r, until: r.until && r.until < on ? r.until : on } : r)) });
+  return d.save();
 }
 
-/** Deletes the investment and its plan. Every entry stays in Transactions. */
-export const removeInvestment = (uid: string, id: string) => deleteDoc(investmentRef(uid, id));
+/** Takes an investment and its plan off every page. Its entries stay in Transactions. */
+export async function removeInvestment(_uid: string, id: string): Promise<void> {
+  const d = new Draft();
+  d.setBasket(id, { visibility: 'deleted' });
+  await d.save();
+}
 
-// ---- From an expense already recorded (James, 25 December 2026) ----
+// ---- From an expense already recorded ----
 
 /** Counts an expense already recorded as money put into an investment. No wallet moves: the money left when it was recorded. */
-export async function linkExpenseToInvestment(uid: string, investmentId: string, transactionId: string): Promise<Undo> {
-  await updateDoc(transactionRef(uid, transactionId), { linkedInvestmentId: investmentId, investmentPart: 'put_in', investmentDue: null, updatedAt: serverTimestamp() } as never);
-  return (u) => unlinkExpense(u, transactionId);
+export async function linkExpenseToInvestment(_uid: string, investmentId: string, entryId: string): Promise<Undo> {
+  const d = new Draft();
+  d.setEntry(entryId, { forItemId: putLine(d, investmentId), unplannedWhy: null });
+  return d.save();
 }
 
-export async function unlinkExpense(uid: string, transactionId: string): Promise<void> {
-  await updateDoc(transactionRef(uid, transactionId), { linkedInvestmentId: null, investmentPart: null, investmentDue: null, updatedAt: serverTimestamp() } as never);
+export async function unlinkExpense(_uid: string, entryId: string): Promise<void> {
+  const d = new Draft();
+  d.setEntry(entryId, { forItemId: null });
+  await d.save();
 }
 
 /** A new investment whose money put in is an expense already recorded. */
 export async function investmentFromExpense(
-  uid: string,
+  _uid: string,
   expense: { id: string; date: Date },
-  d: { name: string; runBy: string; notes: string; plan: InvestmentPlan | null },
+  v: { name: string; runBy: string; notes: string; plan: InvestmentPlan | null },
   ctx: CurrencyContext,
 ): Promise<{ id: string; undo: Undo }> {
-  const id = crypto.randomUUID();
-  const draft: InvestmentDraft = { name: d.name, runBy: d.runBy, notes: d.notes, amount: 0, startDate: expense.date, walletId: null, endDate: null, capitalBackOn: null, already: null, plan: d.plan };
-  await setDoc(investmentRef(uid, id), { ...fieldsOf(draft), currency: ctx.base, missed: [], settled: [], closed: null, createdAt: serverTimestamp() as Timestamp } as never);
-  await linkExpenseToInvestment(uid, id, expense.id);
-  return {
-    id,
-    undo: async (u) => {
-      await unlinkExpense(u, expense.id);
-      await deleteDoc(investmentRef(u, id));
-    },
-  };
+  const d = new Draft();
+  const e = d.entryOf(expense.id);
+  const id = makeInvestment(d, { name: v.name, runBy: v.runBy, notes: v.notes, amount: 0, startDate: expense.date, walletId: null, endDate: null, capitalBackOn: null, already: null, plan: null }, ctx.base);
+  setReturns(d, id, v.plan, e.amount, []);
+  d.setEntry(expense.id, { forItemId: putLine(d, id), unplannedWhy: null });
+  return { id, undo: await d.save() };
 }
 
-/** An investment's entry changed in place (James, 27 December 2026): its
- *  amount, day, wallet or note. Wallets and months follow, as for any edit. */
-export async function editInvestmentEntry(uid: string, entryId: string, m: { amount: number; date: Date; walletId: string; note: string }, ctx: CurrencyContext): Promise<void> {
-  const saved = (await getDoc(transactionRef(uid, entryId))).data();
-  if (!saved) throw new Error('This entry is not there any more.');
-  await updateTransactionWithAggregation(
-    uid,
-    { id: entryId, date: m.date, type: saved.type, description: m.note.trim(), accountId: m.walletId, categoryId: saved.categoryId ?? null, amount: m.amount, direction: saved.direction },
-    ctx,
-  );
+/** An investment's entry changed in place: its amount, day, wallet or note. */
+export async function editInvestmentEntry(_uid: string, entryId: string, m: { amount: number; date: Date; walletId: string; note: string }, _ctx?: CurrencyContext): Promise<void> {
+  const d = new Draft();
+  const e = d.entryOf(entryId);
+  const day = dayFromDate(m.date);
+  d.setEntry(entryId, { amount: m.amount, description: m.note.trim(), [e.type === 'out' ? 'fromWalletId' : 'toWalletId']: m.walletId, ...(day === e.day ? {} : { ...when(m.date), month: monthOf(day) }) });
+  await d.save();
 }

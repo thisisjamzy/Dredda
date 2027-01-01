@@ -6,6 +6,7 @@ import type { Book } from '../book';
 import { dayFromDate } from '../days';
 import { Refused, type LedgerStore } from '../store';
 import type { Category, Day, Ledger } from '../types';
+import type { PageRecords } from '../view/records';
 
 export interface OpenLedger {
   store: LedgerStore;
@@ -13,6 +14,8 @@ export interface OpenLedger {
   uid: string;
   ledger: Ledger;
   categories: Category[];
+  /** The same records, in the shapes the page models read. */
+  records: PageRecords;
   db: Firestore;
 }
 
@@ -24,6 +27,12 @@ export const setOpenLedger = (l: OpenLedger | null) => {
 export function openLedger(): OpenLedger {
   if (!open) throw new Refused('Your records are still loading. Try again in a moment.');
   return open;
+}
+
+/** The open ledger, once it is: a page opened straight from a link asks before the records are in. */
+export async function ledgerOpened(wait = 20_000): Promise<OpenLedger> {
+  for (const end = Date.now() + wait; !open && Date.now() < end; ) await new Promise((done) => setTimeout(done, 100));
+  return openLedger();
 }
 
 export const todayHere = (): Day => dayFromDate(new Date());

@@ -9,7 +9,7 @@ import type {
   FirestoreAccount, FirestoreAllocation, FirestoreBucket, FirestoreBucketLineItem, FirestoreCategory, FirestoreDebt, FirestoreIncomeLine, FirestoreInvestment, FirestoreOverspendJustification, FirestoreReconciliation, FirestoreRepayment, FirestoreTransaction, FirestoreTransfer, FundingEntry, ItemKind, Frequency,
 } from '@/src/core/shared/firestore/types';
 import { basketOfItem, bookOf, type Book } from '../book';
-import { dayIn, localDate, monthOf } from '../days';
+import { dayIn, lastDay, localDate, monthOf } from '../days';
 import { debtFigures, heldBy, unexplainedIn } from '../figures';
 import { ALWAYS, round } from '../make';
 import { OTHER_INCOME, QUICK_ENTRIES, UNACCOUNTED } from '../move/convert';
@@ -106,7 +106,7 @@ export function pageRecords(data: Parameters<typeof bookOf>[0] & { categories: C
 
   // ---- entries
 
-  const transactions: (FirestoreTransaction & { charges?: number })[] = [];
+  const transactions: (FirestoreTransaction & { charges?: number; unplannedWhy?: Entry['unplannedWhy']; explains?: boolean })[] = [];
   const transfers: FirestoreTransfer[] = [];
   const closedOn = new Map(book.baskets.filter((b) => b.investment?.closed).map((b) => [b.id, b.investment!.closed!.on]));
   const common = (e: Entry) => ({
@@ -129,13 +129,15 @@ export function pageRecords(data: Parameters<typeof bookOf>[0] & { categories: C
     const bucketId = item ? shownIn(book, item) : null;
     return bucketId && bucketId !== OTHER_INCOME ? { bucketId, itemId: item!.id, month } : null;
   };
+  const saves = (id: string | null) => Boolean(id && (book.wallet.get(id)?.type === 'savings' || book.wallet.get(id)?.blocked));
+  const toSavings = (e: Entry) => book.item.get(e.forItemId ?? '')?.direction === 'hold' || (saves(e.toWalletId) && !saves(e.fromWalletId));
   for (const e of book.active) {
     if (e.type === 'adjustment' || e.type === 'off_book') continue;
     const forB = basketOfItem(book, e.forItemId);
     const fromB = basketOfItem(book, e.sourceItemId);
     const funding = e.type !== 'in' && e.sourceItemId && fromB && fromB.type !== 'savings' ? { fundingLineId: fundingOf(book, [{ itemId: e.sourceItemId, amount: null }])[0]?.lineId ?? null, fundingSource: e.sourceHow === 'chosen' ? ('user' as const) : (e.sourceHow ?? null) } : {};
     if (e.type === 'transfer') {
-      transfers.push({ ...common(e), ...funding, forMonth: e.month === monthOf(e.day) ? null : e.month, fromAccountId: e.fromWalletId!, toAccountId: e.toWalletId!, amount: e.amount, charges: e.fee, kind: 'Wallet to wallet', notes: '', bucketItem: linkTo(e.forItemId, e.month), ...(e.toAmount == null ? {} : { toAmount: e.toAmount, toCurrency: book.wallet.get(e.toWalletId!)?.currency }) });
+      transfers.push({ ...common(e), ...funding, forMonth: e.month === monthOf(e.day) ? null : e.month, fromAccountId: e.fromWalletId!, toAccountId: e.toWalletId!, amount: e.amount, charges: e.fee, kind: toSavings(e) ? 'Wallet to savings' : 'Wallet to wallet', goalId: forB?.type === 'savings' ? forB.id : null, notes: '', bucketItem: linkTo(e.forItemId, e.month), ...(e.toAmount == null ? {} : { toAmount: e.toAmount, toCurrency: book.wallet.get(e.toWalletId!)?.currency }) });
       continue;
     }
     const coming = e.type === 'in';
@@ -153,11 +155,15 @@ export function pageRecords(data: Parameters<typeof bookOf>[0] & { categories: C
       accountId: (coming ? e.toWalletId : e.fromWalletId)!,
       categoryId: e.categoryId,
       amount: e.amount,
+      // What the wallet really gave: the charges went with it.
+      signedAmount: coming ? e.amount : -(e.amount + e.fee),
       charges: e.fee,
       month: e.month,
       forMonth: e.month === monthOf(e.day) ? null : e.month,
       importId: e.importId,
       emergency: e.unplannedWhy === 'emergency',
+      unplannedWhy: e.unplannedWhy,
+      explains: e.explainsIds.length > 0,
       bucketItem: linkTo(itemId, e.month),
       incomeLineId: coming && b?.id === OTHER_INCOME ? itemId : null,
       incomeSubtype: coming && !e.refund ? (debt ? 'debt_financing' : e.incomeKind === 'other' ? 'other' : 'earned') : null,
@@ -298,6 +304,17 @@ function lineItemOf(book: Book, i: Item, b: Basket, bucketId: string): Firestore
     behaviour: i.behaviour.at(-1)?.is ?? 'at_once',
   };
   if (Object.keys(changesFrom).length) out.changesFrom = changesFrom;
+  // A line due more often than monthly is changed day by day. A month with any changed is that month's own total.
+  const days = (book.changesOf.get(i.id) ?? []).filter((c) => c.from.length === 10 && (c.kind === 'changed' || c.kind === 'skipped' || c.kind === 'closed'));
+  if (first && days.length) {
+    for (const m of new Set(days.map((c) => monthOf(c.from)))) {
+      const all = duesOf(book, i, lastDay(m)).dues.filter((x) => x.period?.startsWith(m));
+      const on = all.filter((x) => x.state !== 'skipped');
+      if (!on.length) (out.excludedMonths ??= []).push(m);
+      else if (on.every((x) => x.state === 'closed')) (out.closedFor ??= {})[m] = { closedAt: days[0].createdAt, leftover: 0 };
+      else (out.monthOverrides ??= {})[m] = { amount: round(on.reduce((n, x) => n + (x.state === 'closed' ? x.paid : x.plan), 0)), dueDate: null };
+    }
+  }
   for (const c of book.changesOf.get(i.id) ?? []) {
     if (c.from.length !== 7) continue;
     if (c.kind === 'skipped') (out.excludedMonths ??= []).push(c.from);
@@ -429,8 +446,12 @@ function debtOf(book: Book, b: Basket, today: Day, now: Timestamp): { debt: Fire
           : {}),
         scheduled: dated.map((i) => {
           const one = duesOf(book, i, '2100-12-31').dues[0];
-          const paid = entriesOf(i)[0];
-          return { id: i.id, date: at(one.due!), amountMode: 'set', amount: i.amounts.at(-1)?.amount ?? 0, paidFrom: paidFrom(i), automation: i.remind ? 'remind' : 'off', note: i.description ?? '', itemId: i.id, repaymentId: paid?.id ?? (one.state === 'planned' ? null : i.id) };
+          const paid = entriesOf(i).at(-1);
+          const all = !i.amounts.length;
+          const done = left <= 0.5 || one.state !== 'planned' || (all ? Boolean(paid) && one.paid >= left : one.paid >= one.plan - 0.5);
+          // One paid in part stays planned, for what is left of it. No amount: everything left that day.
+          const amount = all ? null : done ? one.plan : round(one.plan - one.paid);
+          return { id: i.id, date: at(one.due!), amountMode: all ? ('everything' as const) : ('set' as const), amount, paidFrom: paidFrom(i), automation: i.remind ? 'remind' : 'off', note: i.description ?? '', itemId: i.id, repaymentId: done ? (paid?.id ?? i.id) : null };
         }),
       },
       notes: b.notes ?? '',
@@ -499,11 +520,13 @@ function allocationsOf(book: Book): FirestoreAllocation[] {
     const bucketId = i ? (shownIn(book, i) ?? i.basketId) : null;
     return bucketId ? { kind: 'item' as const, bucketId, itemId: itemId!, month } : { kind: 'pool' as const };
   };
+  // Counted on from a wallet, which a plan only names.
+  const wallet = (c: Change) => (c.answers as { walletId?: string } | null)?.walletId ?? null;
   return book.changes.filter((c) => c.kind === 'plan_moved').map((c) => ({
     id: c.id,
     month: c.from,
     months: [...new Set([c.from, c.toPeriod ?? c.from])],
-    from: end(c.itemId, c.from),
+    from: !c.itemId && wallet(c) ? { kind: 'savings' as const, accountId: wallet(c)! } : end(c.itemId, c.from),
     to: end(c.toItemId, c.toPeriod ?? c.from),
     amount: c.amount ?? 0,
     currency: book.ledger.homeCurrency,
@@ -555,7 +578,7 @@ function justificationsOf(book: Book): FirestoreOverspendJustification[] {
 
 /** Balance checks are read only where they are shown, so they come apart from the rest. */
 export function checkRecords(checks: Check[], uid: string): FirestoreReconciliation[] {
-  return checks.map((c) => {
+  return checks.filter((c) => !c.undoneAt).map((c) => {
     const gaps = Object.fromEntries(Object.entries(c.wallets).map(([w, x]) => [w, round(x.held - x.dredda)]));
     const total = round(-Object.values(gaps).reduce((n, x) => n + x, 0));
     return {

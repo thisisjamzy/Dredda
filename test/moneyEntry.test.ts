@@ -19,7 +19,7 @@ import {
   withItem,
   withType,
   entryWalletName,
-  UNACCOUNTED_WALLET,
+  gapId,
   type EntryItem,
   type EntryLookups,
 } from '../src/entities/Money/model/entry';
@@ -192,11 +192,23 @@ test('salary that comes early counts for the next month', async () => {
   assert.equal(countsFor({ day: '2026-12-24', forMonth: null }), '2026-12');
 });
 
-test('an expense can be paid from Unaccounted money, with no balance to check', () => {
-  const d = { ...withBasket({ ...emptyEntry(NOW), amount: '900000', fromId: UNACCOUNTED_WALLET.id }, null), categoryId: 'eating' };
-  assert.equal(entryProblem(d, LOOK), null);
-  assert.equal(entryWalletName(LOOK, UNACCOUNTED_WALLET.id), 'Unaccounted money');
-  assert.equal(balanceAfter(d, LOOK), null);
-  const moved = { ...emptyEntry(NOW, 'transfer'), amount: '5000', fromId: UNACCOUNTED_WALLET.id, toId: 'mtn' };
-  assert.equal(entryProblem(moved, LOOK), 'Unaccounted money can only pay an expense.');
+const LOOK_GAP: EntryLookups = { ...LOOK, unexplained: [{ id: gapId('mtn'), walletId: 'mtn', name: 'Unexplained in MTN', amount: -7000 }] };
+
+test('spending can explain money a balance check found missing, up to what is missing', () => {
+  const d = { ...withBasket({ ...emptyEntry(NOW), amount: '7000', fromId: gapId('mtn') }, null), categoryId: 'eating' };
+  assert.equal(entryProblem(d, LOOK_GAP), null);
+  assert.equal(entryWalletName(LOOK_GAP, gapId('mtn')), 'Unexplained in MTN');
+  // The wallet keeps what was counted.
+  assert.equal(balanceAfter(d, LOOK_GAP), null);
+  assert.equal(entryProblem({ ...d, amount: '7100' }, LOOK_GAP), 'Only 7 000 FCFA is missing there. Record the rest from the wallet itself.');
+  const moved = { ...emptyEntry(NOW, 'transfer'), amount: '5000', fromId: gapId('mtn'), toId: 'mtn' };
+  assert.equal(entryProblem(moved, LOOK_GAP), 'Unexplained money can only be explained by spending or income.');
+});
+
+test('charges come out of the wallet on top of the amount, on money going out only', () => {
+  const d = { ...withBasket({ ...emptyEntry(NOW), amount: '1000', charge: '50', fromId: 'mtn' }, null), categoryId: 'eating' };
+  const mtn = LOOK.wallets.find((w) => w.id === 'mtn')!.balance;
+  assert.equal(balanceAfter(d, LOOK)!.balance, mtn - 1050);
+  assert.equal(balanceAfter({ ...withType(d, 'income'), toId: 'mtn', charge: '50', amount: '1000' }, LOOK)!.balance, mtn + 1000);
+  assert.match(entryProblem({ ...d, amount: String(mtn) }, LOOK) ?? '', /has only/);
 });

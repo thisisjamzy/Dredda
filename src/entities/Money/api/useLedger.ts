@@ -6,13 +6,12 @@
 // for the window a date filter asks for. As in Dreda, the open list reads
 // the newest PAGE_SIZE of each; a date filter reads its whole window.
 
+import { newest, useRecords } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { limit, orderBy, query, Timestamp, where, type CollectionReference, type Query } from 'firebase/firestore';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { bucketsRef, investmentsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
+import { Timestamp } from 'firebase/firestore';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
 import { toDisplay, toDisplayAt } from '@/src/core/shared/firestore/currency';
-import { countsInFigures, type FirestoreBucket, type FirestoreInvestment, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
+import { countsInFigures, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
 import { recordedAt } from '@/src/core/shared/time/recordedAt';
@@ -42,12 +41,10 @@ export function useLedgerLookups() {
   const { data: accounts, loading: accountsLoading } = useAccounts();
   const { data: categories, loading: categoriesLoading } = useCategories();
   const { ctx, loading: ctxLoading } = useCurrencyContext();
-  const { data: buckets, loading: bucketsLoading } = useFirestoreCollection<FirestoreBucket>(
-    // Archived ones too, so an old payment still shows the basket it paid.
-    useMemo(() => (uid ? query(bucketsRef(uid)) : null), [uid]),
-  );
+  // Archived ones too, so an old payment still shows the basket it paid.
+  const { data: buckets, loading: bucketsLoading } = useRecords('buckets', null, [], !uid);
   const { itemsByBucket } = useBucketLineItemsByBucket(buckets);
-  const { data: investments } = useFirestoreCollection<FirestoreInvestment>(useMemo(() => (uid ? query(investmentsRef(uid)) : null), [uid]));
+  const { data: investments } = useRecords('investments', null, [], !uid);
 
   return useMemo(() => {
     if (preview) {
@@ -105,9 +102,10 @@ export function ledgerTransferOf(t: FirestoreTransfer): LedgerTransfer {
   return { ...t, date: recordedAt(t).date };
 }
 
-function recordsQuery<T>(ref: CollectionReference<T>, from: number | null, to: number | null): Query<T> {
-  if (from === null || to === null) return query(ref, orderBy('date', 'desc'), limit(PAGE_SIZE));
-  return query(ref, where('date', '>=', Timestamp.fromMillis(from)), where('date', '<=', Timestamp.fromMillis(to)), orderBy('date', 'desc'), limit(WINDOW_CAP));
+/** The newest PAGE_SIZE, or everything in the window. In memory now, so a long list costs nothing to read. */
+function inWindow<T extends { date: Timestamp }>(list: T[], from: number | null, to: number | null): T[] {
+  if (from === null || to === null) return newest(list, PAGE_SIZE);
+  return newest(list.filter((x) => x.date.toMillis() >= from && x.date.toMillis() <= to), WINDOW_CAP);
 }
 
 /** The rows for a date window (null: the newest PAGE_SIZE). */
@@ -118,10 +116,10 @@ export function useLedger(window: { from: number; to: number } | null, names: Le
   const from = window?.from ?? null;
   const to = window?.to ?? null;
 
-  const txQuery = useMemo(() => (uid ? recordsQuery(transactionsRef(uid), from, to) : null), [uid, from, to]);
-  const trQuery = useMemo(() => (uid ? recordsQuery(transfersRef(uid), from, to) : null), [uid, from, to]);
-  const { data: txDocs, loading: txLoading, error: txError } = useFirestoreCollection<FirestoreTransaction>(txQuery);
-  const { data: trDocs, loading: trLoading, error: trError } = useFirestoreCollection<FirestoreTransfer>(trQuery);
+  const { data: txAll, loading: txLoading, error: txError } = useRecords('transactions', null, [], !uid);
+  const { data: trAll, loading: trLoading, error: trError } = useRecords('transfers', null, [], !uid);
+  const txDocs = useMemo(() => inWindow(txAll, from, to), [txAll, from, to]);
+  const trDocs = useMemo(() => inWindow(trAll, from, to), [trAll, from, to]);
 
   return useMemo((): { rows: LedgerRow[]; loading: boolean; capped: boolean; error: Error | null } => {
     if (preview) return { rows: sampleLedger(), loading: false, capped: false, error: null };

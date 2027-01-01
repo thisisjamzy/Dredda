@@ -4,7 +4,7 @@
 // of listeners; every page reads from it with useLedgerData().
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { bookOf, dayFromDate, wrongBalances, type Book, type Category, type Ledger, type Role } from '@/src/core/ledger';
+import { bookOf, dayFromDate, wrongBalances, type Book, type Category, type Ledger, type Rates, type Role } from '@/src/core/ledger';
 import { listenLedger, listenLedgerId, openStore, type LedgerNow, type LedgerStore } from '@/src/core/ledger/store';
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
@@ -22,6 +22,7 @@ export type LedgerState =
       /** The same, in the shapes the page models read. */
       records: PageRecords;
       categories: Category[];
+      rates: Rates[];
       store: LedgerStore;
       /** Wallets whose balance is not what their entries add up to. Say so; never correct it in silence. */
       wrong: ReturnType<typeof wrongBalances>;
@@ -67,16 +68,16 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const records = useMemo(() => (now && uid ? pageRecords(now, { uid, today: dayFromDate(new Date()) }) : null), [now, uid]);
   // Saves need what is on screen, and are called from outside React too.
   useEffect(() => {
-    setOpenLedger(store && book && now && uid && now.ledger.status === 'active' ? { store, book, uid, ledger: now.ledger, categories: now.categories, db: getFirebaseFirestore() } : null);
+    setOpenLedger(store && book && now && uid && records && now.ledger.status === 'active' ? { store, book, uid, ledger: now.ledger, categories: now.categories, records, db: getFirebaseFirestore() } : null);
     return () => setOpenLedger(null);
-  }, [store, book, now, uid]);
+  }, [store, book, now, uid, records]);
 
   const wrong = checked?.wrong;
   const state = useMemo<LedgerState>(() => {
     if (loading || !uid) return { status: 'loading' };
     if (now && book && store && records) {
       if (now.ledger.status === 'moving') return { status: 'moving' };
-      return { status: 'ready', ledger: now.ledger, role: now.ledger.members[uid]?.role ?? 'viewer', book, records, categories: now.categories, store, wrong: wrong ?? [] };
+      return { status: 'ready', ledger: now.ledger, role: now.ledger.members[uid]?.role ?? 'viewer', book, records, categories: now.categories, rates: now.rates, store, wrong: wrong ?? [] };
     }
     if (failed === uid) return { status: 'error' };
     return { status: ledgerId === null ? 'none' : 'loading' };

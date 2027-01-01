@@ -1,21 +1,20 @@
 'use client';
 
+import { useLedgerData, useRecords } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { query, where } from 'firebase/firestore';
+import { unexplainedIn } from '@/src/core/ledger';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { useCategories, useSettings } from '@/src/core/shared/firestore/queries';
-import { debtsRef, savingsGoalsRef } from '@/src/core/shared/firestore/refs';
 import { fundingView, isDebtKey } from '@/src/core/shared/budget/funding';
 import { investmentIdOfKey } from '@/src/core/shared/budget/otherIncome';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
 import type { RepaymentDebt } from '@/src/core/shared/firestore/aggregation';
 import type { MonthBudget } from '@/src/core/shared/budget/monthBudget';
-import type { FirestoreDebt, FirestoreGoal, FirestoreTransaction } from '@/src/core/shared/firestore/types';
+import type { FirestoreTransaction } from '@/src/core/shared/firestore/types';
 import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
 import { usePreview } from '@/src/shared/lib/usePreview';
-import { monthOfDay, type EntryLookups } from '../model/entry';
+import { gapId, monthOfDay, type EntryLookups } from '../model/entry';
 import { countsAsSavings } from '../model/wallets';
 import { investmentChoices } from '../model/investments';
 import { SAMPLE_ENTRY_LOOKUPS } from './sampleEntry';
@@ -45,9 +44,10 @@ export function useEntryOptions(day: string) {
   const cur = useMonthBudget(preview ? null : monthOfDay(day));
   const { data: categories } = useCategories();
   const { data: settings } = useSettings();
-  const { data: goals } = useFirestoreCollection<FirestoreGoal>(useMemo(() => (uid ? query(savingsGoalsRef(uid)) : null), [uid]));
   const invest = useInvestments();
-  const { data: debts } = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid), where('archivedAt', '==', null)) : null), [uid]));
+  const l = useLedgerData();
+  const book = l.status === 'ready' ? l.book : null;
+  const { data: debts } = useRecords('debts', (d) => !d.archivedAt, [], !uid);
 
   return useMemo((): { loading: boolean; look: EntryLookups; debtFor: (id: string) => RepaymentDebt | null; timeZone: string } => {
     if (preview) return { loading: false, look: SAMPLE_ENTRY_LOOKUPS, debtFor: () => null, timeZone: DEFAULT_TIME_ZONE };
@@ -60,7 +60,8 @@ export function useEntryOptions(day: string) {
       loading: cur.loading,
       timeZone: settings?.timezone || DEFAULT_TIME_ZONE,
       look: {
-        wallets: views.map((w, i) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen, locked: w.locked, currency: accounts[i].currency ?? ctx.base })),
+        wallets: views.map((w, i) => ({ id: w.id, name: w.name, balance: w.balance, savings: countsAsSavings(w), frozen: w.frozen, locked: w.locked, currency: accounts[i].currency ?? ctx.base, charges: accounts[i].type === 'Mobile Money' })),
+        unexplained: book ? [...unexplainedIn(book)].filter(([, n]) => Math.abs(n) > 0.5).map(([walletId, n]) => ({ id: gapId(walletId), walletId, name: `Unexplained in ${book.wallet.get(walletId)?.name ?? 'a wallet'}`, amount: toDisplay(ctx, n, book.wallet.get(walletId)?.currency ?? ctx.base) })) : [],
         items: cur.budget.items
           // Loans and returns are recorded as what they are, not against an item.
           .filter((i) => !i.archived && !i.closed && i.type !== 'Transfer' && !isDebtKey(i.itemId) && !investmentIdOfKey(i.itemId))
@@ -86,7 +87,7 @@ export function useEntryOptions(day: string) {
             .filter((t) => t.emergency && !t.bucketItem && t.type === 'Expense')
             .reduce((sum, t) => sum + toDisplay(ctx, t.amount, accounts.find((a) => a.id === t.accountId)?.currency ?? ctx.base), 0),
         },
-        goals: goals.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name })),
+        goals: cur.buckets.filter((b) => b.type === 'Savings' && !b.archived).map((b) => ({ id: b.id, name: b.name })),
         investments: investmentChoices(invest.investments, invest.now),
         ...incomesOf(cur.budget, [...cur.transactionsById.values()], (n, walletId) => toDisplay(ctx, n, accounts.find((a) => a.id === walletId)?.currency ?? ctx.base)),
         incomeWindows: Object.fromEntries(cur.buckets.filter((b) => b.incomeWindow).map((b) => [b.id, b.incomeWindow!])),
@@ -107,5 +108,5 @@ export function useEntryOptions(day: string) {
         return d ? { id: d.id, name: d.name, debtType: d.debtType, principalAmount: d.principalAmount, paymentPlan: d.paymentPlan } : null;
       },
     };
-  }, [preview, cur.ctx, cur.accounts, cur.loading, cur.budget, cur.buckets, cur.transactionsById, categories, goals, debts, settings, invest.investments, invest.now]);
+  }, [preview, book, cur.ctx, cur.accounts, cur.loading, cur.budget, cur.buckets, cur.transactionsById, categories, debts, settings, invest.investments, invest.now]);
 }

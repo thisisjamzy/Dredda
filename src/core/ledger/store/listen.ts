@@ -11,6 +11,7 @@ import { ledgerRef, ledgersRef, listRef, personRef, type Kind, type Records } fr
 export interface LedgerNow extends LedgerData {
   ledger: Ledger;
   categories: Category[];
+  rates: Rates[];
 }
 
 /** Looks a little further back than the newest entry kept, in case two saves reached the server close together. */
@@ -41,7 +42,7 @@ export function listenLedger(db: Firestore, ledgerId: string, onData: (data: Led
       waiting = false;
       const { ledger, entries, rates, wallets, baskets, items, changes, categories, months } = has;
       if (stopped || !ledger || !entries || !rates || !wallets || !baskets || !items || !changes || !categories || !months) return;
-      onData({ ledger, entries: [...entries.values()], wallets, baskets, items, changes, categories, months, rateOn: rateOnFrom(rates) });
+      onData({ ledger, entries: [...entries.values()], wallets, baskets, items, changes, categories, months, rates, rateOn: rateOnFrom(rates) });
     });
   };
   const withId = <K extends Kind>(d: { id: string; data: () => Records[K] }) => ({ ...d.data(), id: d.id });

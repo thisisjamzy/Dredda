@@ -1,88 +1,74 @@
-// What the Payments calendar saves, on Dreda's own writes: closing one item
-// for a month, moving a payment to another day, and paying several at once.
-// Each gives back what Undo needs.
+// What the Payments calendar saves: closing one line for a month, moving a
+// payment to another day, and paying several at once. Each gives back Undo.
 
-import { deleteField, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { deleteBucketLineItem, deleteTransactionWithAggregation, recalcBucketTotals, recordBucketLineItemPayment } from '@/src/core/shared/firestore/aggregation';
-import { closeItemMonth, reopenItemMonth } from '@/src/core/shared/firestore/bucketBudget';
+import { ALWAYS, duesOf, monthOf } from '@/src/core/ledger';
+import { Refused } from '@/src/core/ledger/store';
 import { convert, round2, type CurrencyContext } from '@/src/core/shared/firestore/currency';
-import { movePayment } from '@/src/core/shared/firestore/movePayment';
-import { accountRef, bucketLineItemRef, bucketRef } from '@/src/core/shared/firestore/refs';
-import { UNACCOUNTED, type PlannedPayment } from '../model/payments';
+import type { PlannedPayment } from '../model/payments';
+import { investedLine } from './basketWrites';
 import { moveDue, payDebt } from './debtWrites';
+import { dayFromDate, Draft, inCurrency, when, type Undo } from './ledgerDraft';
+import { repeats, skip } from './planDraft';
+import { receivedIn } from './budgetWrites';
 
-type Undo = (uid: string) => Promise<void>;
-
-async function readItem(uid: string, bucketId: string, itemId: string) {
-  const data = (await getDoc(bucketLineItemRef(uid, bucketId, itemId))).data();
-  if (!data) throw new Error('This item is not there any more.');
-  return data;
+/** Closes one line for the month, at what is paid so far. */
+export async function closePayment(_uid: string, p: PlannedPayment, _ctx?: CurrencyContext): Promise<Undo> {
+  if (!p.itemId) throw new Refused('Only a basket item can be closed for a month.');
+  const d = new Draft();
+  const due = duesOf(d.book, d.itemOf(p.itemId), `${p.month}-31`).dues.filter((x) => x.period?.slice(0, 7) === p.month);
+  for (const period of due.length ? due.map((x) => x.period!) : [p.month]) d.setChange({ kind: 'closed', itemId: p.itemId, from: period });
+  return d.save();
 }
 
-/** Closes one item for the month, at what is paid so far. */
-export async function closePayment(uid: string, p: PlannedPayment, ctx: CurrencyContext): Promise<Undo> {
-  const { bucketId, itemId, month } = p;
-  if (!bucketId || !itemId || !p.item) throw new Error('Only a basket item can be closed for a month.');
-  const [item, basket] = await Promise.all([readItem(uid, bucketId, itemId), getDoc(bucketRef(uid, bucketId))]);
-  const own = item.currency ?? basket.data()?.currency ?? ctx.base;
-  await closeItemMonth(uid, bucketId, itemId, month, convert(Math.max(0, p.item.available - p.item.actual), ctx.display, own, ctx.rates));
-  return (u) => reopenItemMonth(u, bucketId, itemId, month);
+/** Moves one payment to another day, in what the action saves. Into another month, that month's budget takes it. */
+function postpone(d: Draft, p: PlannedPayment, to: Date): void {
+  const day = dayFromDate(to);
+  const i = d.itemOf(p.itemId!);
+  if (!repeats(d, i)) return void d.setItem(i.id, { dueDate: day });
+  const from = dayFromDate(p.date!);
+  const due = duesOf(d.book, i, `${p.month}-31`).dues.find((x) => x.due === from) ?? duesOf(d.book, i, `${p.month}-31`).dues.find((x) => x.period?.slice(0, 7) === p.month);
+  if (monthOf(day) === p.month || !due) return void d.setChange({ kind: 'changed', itemId: i.id, from: due?.period ?? p.month, due: day });
+  // Another month: that one time of it goes there, on its own, and this month lets it go.
+  if (due.period!.length === 7) skip(d, i.id, p.month);
+  else d.setChange({ kind: 'skipped', itemId: i.id, from: due.period! });
+  d.addItem({ ...i, id: crypto.randomUUID(), repeat: [], dueDate: day, amounts: [{ from: ALWAYS, amount: Math.max(0, Math.round((due.plan - due.paid) * 100) / 100) }], behaviour: [{ from: ALWAYS, is: i.behaviour.at(-1)?.is ?? 'at_once' }], paidBy: due.paidBy.length ? [{ from: ALWAYS, by: due.paidBy }] : [] });
 }
 
-/** Moves one payment to another day. Into another month, that month's budget takes it. */
 export async function postponePayment(uid: string, p: PlannedPayment, to: Date): Promise<Undo> {
-  const from = p.date!;
   if (p.kind === 'debt') {
     const due = { scheduledId: p.scheduledId, amount: p.amount };
     await moveDue(uid, p.debtId!, due, to);
-    return (u) => moveDue(u, p.debtId!, due, from);
+    return () => moveDue(uid, p.debtId!, due, p.date!);
   }
-  const { month } = p;
-  const bucketId = p.bucketId!;
-  const itemId = p.itemId!;
-  const before = await readItem(uid, bucketId, itemId);
-  const { copyId } = await movePayment(uid, bucketId, itemId, { name: p.name, month, due: from, recurring: p.recurring, amount: p.amount }, to, 'month', p.kind === 'move' ? 'Savings' : 'Expense');
-  return async (u) => {
-    // The copy goes first: if this stops halfway the month is skipped, never planned twice.
-    if (copyId) await deleteBucketLineItem(u, bucketId, copyId);
-    const restore: Record<string, unknown> = {
-      dueDate: before.dueDate ?? null,
-      excludedMonths: before.excludedMonths ?? [],
-      activeFrom: before.activeFrom ?? deleteField(),
-      [`monthOverrides.${month}`]: before.monthOverrides?.[month] ?? deleteField(),
-      [`scheduleOverrides.${month}`]: before.scheduleOverrides?.[month] ?? deleteField(),
-      updatedAt: serverTimestamp(),
-    };
-    await updateDoc(bucketLineItemRef(u, bucketId, itemId), restore);
+  const d = new Draft();
+  postpone(d, p, to);
+  return d.save();
+}
+
+/** Several at once, all of them or none. */
+export async function postponeAll(uid: string, moves: { payment: PlannedPayment; to: Date }[]): Promise<Undo> {
+  const undos: Undo[] = [];
+  for (const m of moves.filter((x) => x.payment.kind === 'debt')) undos.push(await postponePayment(uid, m.payment, m.to));
+  const d = new Draft();
+  for (const m of moves.filter((x) => x.payment.kind !== 'debt')) postpone(d, m.payment, m.to);
+  undos.push(await d.save());
+  return async () => {
+    for (const undo of undos.reverse()) await undo();
   };
 }
 
-/** One basket item paid, as its own expense. */
-async function payItem(uid: string, p: PlannedPayment, walletId: string, date: Date, ctx: CurrencyContext): Promise<Undo> {
-  const bucketId = p.bucketId!;
-  const itemId = p.itemId!;
-  const [before, wallet] = await Promise.all([readItem(uid, bucketId, itemId), getDoc(accountRef(uid, walletId))]);
-  const own = round2(convert(p.amount, ctx.display, wallet.data()?.currency ?? ctx.base, ctx.rates));
-  const clears = p.item ? p.item.available - p.item.actual - p.amount < 0.5 : true;
-  await recordBucketLineItemPayment(
-    uid,
-    bucketId,
-    itemId,
-    own,
-    clears,
-    { accountId: walletId, categoryId: p.categoryId, date, description: p.name, categoryType: 'Expense', occurrenceMonth: p.month, ...(walletId === UNACCOUNTED ? { fromUnaccounted: true } : {}) },
-    ctx,
-  );
-  // Dreda keeps the last entry's id on the item.
-  const after = await readItem(uid, bucketId, itemId);
-  return async (u) => {
-    if (after.expenseId) await deleteTransactionWithAggregation(u, after.expenseId, ctx);
-    // A one-off item was finished by this payment: open it again.
-    if (after.completed && !before.completed) {
-      await updateDoc(bucketLineItemRef(u, bucketId, itemId), { completed: false, completedAt: null, updatedAt: serverTimestamp() });
-      await recalcBucketTotals(u, bucketId);
-    }
-  };
+/** One line paid: an expense, or money kept or moved for it. */
+async function payItem(p: PlannedPayment, walletId: string, date: Date, ctx: CurrencyContext): Promise<Undo> {
+  const d = new Draft();
+  const i = d.itemOf(p.itemId!);
+  const at = when(date);
+  const amount = round2(convert(p.amount, ctx.display, d.currencyOf(walletId), ctx.rates));
+  const into = i.toWalletId && i.toWalletId !== walletId ? i.toWalletId : walletId;
+  const type = i.direction === 'out' ? 'out' : into === walletId ? 'set_aside' : 'transfer';
+  if (i.direction === 'move' && type !== 'transfer') throw new Refused('Choose the wallet this money goes to first.');
+  investedLine(d, i.id);
+  d.addEntry({ type, ...at, month: p.month, amount, fee: type === 'transfer' ? (i.fee ?? 0) : 0, fromWalletId: walletId, toWalletId: type === 'out' ? null : into, toAmount: type === 'transfer' ? receivedIn(d, walletId, into, amount, at.day) : null, forItemId: i.id, categoryId: p.categoryId, description: p.name, ...inCurrency(d, { walletId, itemId: i.id, amount, day: at.day }) });
+  return d.save();
 }
 
 export interface PayResult {
@@ -102,15 +88,9 @@ export async function payAll(uid: string, rows: { payment: PlannedPayment; walle
   const undos: Undo[] = [];
   const paid: string[] = [];
   let problem: string | null = null;
-  for (const [n, { payment: p, walletId }] of rows.entries()) {
-    // A moment apart, so two payments of the same item are never taken for a double tap.
-    const date = new Date(now.getTime() + n);
+  for (const { payment: p, walletId } of rows) {
     try {
-      undos.push(
-        p.kind === 'debt'
-          ? await payDebt(uid, p.debtId!, { amount: p.amount, date, walletId, note: '', scheduledId: p.scheduledId, planned: !p.scheduledId }, ctx)
-          : await payItem(uid, p, walletId, date, ctx),
-      );
+      undos.push(p.kind === 'debt' ? await payDebt(uid, p.debtId!, { amount: p.amount, date: now, walletId, note: '', scheduledId: p.scheduledId, planned: !p.scheduledId }, ctx) : await payItem(p, walletId, now, ctx));
       paid.push(p.key);
     } catch (caught) {
       problem = caught instanceof Error ? caught.message : 'Something went wrong.';
@@ -120,11 +100,8 @@ export async function payAll(uid: string, rows: { payment: PlannedPayment; walle
   return {
     paid,
     problem,
-    undo: async (u) => {
-      while (undos.length) {
-        await undos[undos.length - 1](u);
-        undos.pop();
-      }
+    undo: async () => {
+      while (undos.length) await undos.pop()!();
     },
   };
 }

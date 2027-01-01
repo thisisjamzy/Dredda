@@ -1,12 +1,10 @@
 'use client';
 
+import { newest, useAllRecords, useRecords } from '@/src/core/ledger/client';
 import { useMemo, useState } from 'react';
-import { limit, orderBy, query } from 'firebase/firestore';
-import { useFirestoreCollection, useFirestoreDoc } from '@/src/core/shared/firestore/hooks';
-import { transactionsRef, transfersRef, unjustifiedWalletRef } from '@/src/core/shared/firestore/refs';
 import { useCategories } from '@/src/core/shared/firestore/queries';
 import { toDisplay, toDisplayAt } from '@/src/core/shared/firestore/currency';
-import { countsInFigures, type FirestoreAccount, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
+import { countsInFigures } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { monthKeyOf, type ItemMonth } from '@/src/core/shared/budget/monthBudget';
@@ -48,15 +46,13 @@ export function useHome() {
   const { ctx } = cur;
   const { data: categories } = useCategories();
 
-  const { data: txDocs, loading: txLoading } = useFirestoreCollection<FirestoreTransaction>(
-    useMemo(() => (uid ? query(transactionsRef(uid), orderBy('date', 'desc'), limit(RECENT * 2)) : null), [uid]),
-  );
-  const { data: trDocs, loading: trLoading } = useFirestoreCollection<FirestoreTransfer>(
-    useMemo(() => (uid ? query(transfersRef(uid), orderBy('date', 'desc'), limit(RECENT)) : null), [uid]),
-  );
+  const { data: txAll, loading: txLoading } = useRecords('transactions');
+  const { data: trAll, loading: trLoading } = useRecords('transfers');
+  const txDocs = useMemo(() => newest(txAll, RECENT * 2), [txAll]);
+  const trDocs = useMemo(() => newest(trAll, RECENT), [trAll]);
 
   // What balance checks found missing and no entry has explained yet.
-  const { data: gap } = useFirestoreDoc<FirestoreAccount>(useMemo(() => (uid ? unjustifiedWalletRef(uid) : null), [uid]));
+  const gap = useAllRecords().records?.unaccounted ?? null;
 
   const preview = usePreview();
   const live = useMemo(() => {

@@ -3,17 +3,15 @@
 // The Income pages' data: Budget's month, with every loan and investment
 // beside it, and one income's whole history.
 
+import { useRecords } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { query, where } from 'firebase/firestore';
 import { debtIdOfKey, isDebtKey } from '@/src/core/shared/budget/funding';
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import { monthTotals } from '@/src/core/shared/budget/monthTotals';
 import { investmentIdOfKey, investmentLineKey, withOtherIncome } from '@/src/core/shared/budget/otherIncome';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { useAccounts, useCurrencyContext } from '@/src/core/shared/firestore/queries';
-import { transactionsRef } from '@/src/core/shared/firestore/refs';
-import { countsInFigures, type FirestoreTransaction } from '@/src/core/shared/firestore/types';
+import { countsInFigures } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import type { DebtSource } from '../model/debts';
@@ -69,10 +67,8 @@ export function useIncomeReceipts(id: string, investments: InvestmentSource[]): 
   const { ctx } = useCurrencyContext();
   const invested = investmentIdOfKey(id);
   const debt = isDebtKey(id) ? debtIdOfKey(id) : null;
-  const byItem = useFirestoreCollection<FirestoreTransaction>(useMemo(() => (uid && !invested && !debt ? query(transactionsRef(uid), where('bucketItem.itemId', '==', id)) : null), [uid, id, invested, debt]));
-  const byLine = useFirestoreCollection<FirestoreTransaction>(
-    useMemo(() => (uid && !invested ? (debt ? query(transactionsRef(uid), where('linkedDebtId', '==', debt)) : query(transactionsRef(uid), where('incomeLineId', '==', id))) : null), [uid, id, invested, debt]),
-  );
+  const byItem = useRecords('transactions', (t) => t.bucketItem?.itemId === id, [id], !(uid && !invested && !debt));
+  const byLine = useRecords('transactions', (t) => (debt ? t.linkedDebtId === debt : t.incomeLineId === id), [id, debt], !(uid && !invested));
   return useMemo(() => {
     const newest = (list: IncomeReceipt[]) => list.sort((a, b) => b.date.getTime() - a.date.getTime());
     if (invested) {

@@ -4,11 +4,8 @@
 // made or explained here are kept in memory for the visit, so every picker
 // and Settings show them at once.
 
+import { useRecords } from '@/src/core/ledger/client';
 import { useMemo, useSyncExternalStore } from 'react';
-import { query } from 'firebase/firestore';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { categoriesRef } from '@/src/core/shared/firestore/refs';
-import type { FirestoreCategory } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import type { CategoryChoice, CategoryType } from '../model/categories';
@@ -51,7 +48,7 @@ export function useCategoryRows(): { loading: boolean; failed: boolean; preview:
   const preview = usePreview();
   const { user } = useFirebaseUser();
   const uid = preview === false ? user?.uid : undefined;
-  const { data, loading, error } = useFirestoreCollection<FirestoreCategory>(useMemo(() => (uid ? query(categoriesRef(uid)) : null), [uid]));
+  const { data, loading, error } = useRecords('categories', null, [], !uid);
   const kept = useSyncExternalStore(subscribe, snapshot, () => null);
   const rows = useMemo(
     () => (preview ? (kept ?? sampleRows()) : data.map((c) => ({ id: c.id, name: c.name, type: c.transactionType, notes: c.notes ?? '', archived: Boolean(c.archived) }))),

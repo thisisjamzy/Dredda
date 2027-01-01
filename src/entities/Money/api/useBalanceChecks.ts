@@ -2,11 +2,8 @@
 
 // Every balance check, newest first, live (Dreda's users/{uid}/reconciliations).
 
+import { useChecks } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { limit, orderBy, query } from 'firebase/firestore';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { reconciliationsRef } from '@/src/core/shared/firestore/refs';
-import type { FirestoreReconciliation } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { checkSummary, type CheckSummary } from '../model/balanceChecks';
@@ -16,7 +13,7 @@ export function useBalanceChecks(): { loading: boolean; failed: boolean; checks:
   const preview = usePreview();
   const { user } = useFirebaseUser();
   const uid = preview === false ? user?.uid : undefined;
-  const { data, loading, error } = useFirestoreCollection<FirestoreReconciliation>(useMemo(() => (uid ? query(reconciliationsRef(uid), orderBy('performedAt', 'desc'), limit(100)) : null), [uid]));
+  const { data, loading, error } = useChecks(!uid);
   return useMemo(() => {
     if (preview) return { loading: false, failed: false, checks: SAMPLE_STORED_CHECKS.map(checkSummary) };
     return {

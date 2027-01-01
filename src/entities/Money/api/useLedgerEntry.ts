@@ -5,13 +5,11 @@
 // far its basket is paid in that month, and what its wallet held right
 // after it (the balance now, less everything recorded on that wallet since).
 
+import { useOne, useRecords } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { query, where } from 'firebase/firestore';
-import { useFirestoreCollection, useFirestoreDoc } from '@/src/core/shared/firestore/hooks';
-import { transactionRef, transactionsRef, transferRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import { useAccounts, useCurrencyContext } from '@/src/core/shared/firestore/queries';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
-import type { FirestoreTransaction, FirestoreTransfer } from '@/src/core/shared/firestore/types';
+import type { FirestoreTransaction } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
@@ -55,8 +53,8 @@ export function useLedgerEntry(id: string, names: LedgerNames) {
   const { user, loading: authLoading } = useFirebaseUser();
   const uid = user?.uid;
   const preview = usePreview();
-  const { data: tx, loading: txLoading } = useFirestoreDoc<FirestoreTransaction>(useMemo(() => (uid ? transactionRef(uid, id) : null), [uid, id]));
-  const { data: tr, loading: trLoading } = useFirestoreDoc<FirestoreTransfer>(useMemo(() => (uid ? transferRef(uid, id) : null), [uid, id]));
+  const { data: tx, loading: txLoading } = useOne('transactions', id, !uid);
+  const { data: tr, loading: trLoading } = useOne('transfers', id, !uid);
   const { data: accounts } = useAccounts();
   const { ctx } = useCurrencyContext();
 
@@ -67,15 +65,9 @@ export function useLedgerEntry(id: string, names: LedgerNames) {
   // Everything recorded on the same wallet after it.
   const walletId = tx?.accountId ?? null;
   const since = tx?.date ?? null;
-  const laterTx = useFirestoreCollection<FirestoreTransaction>(
-    useMemo(() => (uid && walletId && since ? query(transactionsRef(uid), where('accountId', '==', walletId), where('date', '>', since)) : null), [uid, walletId, since]),
-  );
-  const laterOut = useFirestoreCollection<FirestoreTransfer>(
-    useMemo(() => (uid && walletId && since ? query(transfersRef(uid), where('fromAccountId', '==', walletId), where('date', '>', since)) : null), [uid, walletId, since]),
-  );
-  const laterIn = useFirestoreCollection<FirestoreTransfer>(
-    useMemo(() => (uid && walletId && since ? query(transfersRef(uid), where('toAccountId', '==', walletId), where('date', '>', since)) : null), [uid, walletId, since]),
-  );
+  const laterTx = useRecords('transactions', (t) => t.accountId === walletId && t.date.toMillis() > since!.toMillis(), [walletId, since], !(uid && walletId && since));
+  const laterOut = useRecords('transfers', (t) => t.fromAccountId === walletId && t.date.toMillis() > since!.toMillis(), [walletId, since], !(uid && walletId && since));
+  const laterIn = useRecords('transfers', (t) => t.toAccountId === walletId && t.date.toMillis() > since!.toMillis(), [walletId, since], !(uid && walletId && since));
 
   return useMemo((): { entry: LedgerEntry | null; loading: boolean; missing: boolean } => {
     if (preview) {

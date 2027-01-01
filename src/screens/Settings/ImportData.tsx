@@ -2,18 +2,18 @@
 
 import { useState } from 'react';
 import { FileSpreadsheet, PackageOpen } from 'lucide-react';
+import { BringBackup } from '@/src/features/MoveRecords';
 import { PressButton } from '@/src/shared/ui';
-import { DredaImport } from './DredaImport';
 import { ImportSection } from './ImportSection';
 import styles from './Settings.module.css';
 
-type Source = 'statement' | 'dreda';
+type Source = 'statement' | 'backup';
 const SOURCES: { id: Source; label: string; line: string; icon: typeof FileSpreadsheet }[] = [
   { id: 'statement', label: 'A bank or mobile money statement (CSV)', line: 'Entries from a spreadsheet, matched column by column.', icon: FileSpreadsheet },
-  { id: 'dreda', label: 'Your Dreda data', line: 'Everything from Dreda, from the zip its Move to Dredda makes.', icon: PackageOpen },
+  { id: 'backup', label: 'A full backup', line: 'Everything from a Dredda backup, or from the zip Dreda makes.', icon: PackageOpen },
 ];
 
-/** Import data: a statement, or everything from Dreda. */
+/** Import data: a statement, or a full backup. */
 export function ImportData() {
   const [source, setSource] = useState<Source>('statement');
   return (
@@ -29,7 +29,7 @@ export function ImportData() {
           </PressButton>
         ))}
       </div>
-      {source === 'statement' ? <ImportSection /> : <DredaImport />}
+      {source === 'statement' ? <ImportSection /> : <BringBackup />}
     </div>
   );
 }

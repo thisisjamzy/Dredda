@@ -46,14 +46,36 @@ export const SAVED_TITLE: Record<EntryType, string> = {
 /** The basket item type each entry type pays. */
 const ITEM_TYPE: Partial<Record<EntryType, 'Expense' | 'Income' | 'Savings'>> = { expense: 'Expense', income: 'Income' };
 
-/** Money that cannot be traced to a wallet (core refs.ts UNJUSTIFIED_WALLET_ID).
- *  Not in the wallet list: New entry offers it at the foot of From wallet for
- *  an expense (James, 26 December 2026), as Ready to pay does. */
-export const UNACCOUNTED_WALLET = { id: 'unjustified', name: 'Unaccounted money', note: 'For money you cannot trace' } as const;
+/**
+ * Money a balance check found missing (or extra) in a wallet, which an entry
+ * can explain. It is offered beside the wallets, by wallet: the wallet keeps
+ * the balance that was counted, and what is unexplained goes down.
+ */
+export interface EntryGap {
+  /** unexplained:{wallet} */
+  id: string;
+  walletId: string;
+  name: string;
+  /** Below 0 is missing, above 0 is extra. */
+  amount: number;
+}
+const GAP = 'unexplained:';
+export const gapId = (walletId: string) => `${GAP}${walletId}`;
+/** The wallet an unexplained choice stands for, or null for an ordinary wallet. */
+export const gapWallet = (id: string | null | undefined): string | null => (id?.startsWith(GAP) ? id.slice(GAP.length) : null);
+export const gapOfWallet = (look: Pick<EntryLookups, 'unexplained'>, id: string | null): EntryGap | null => (look.unexplained ?? []).find((g) => g.id === id) ?? null;
 
-/** A wallet's name, Unaccounted money included. */
+/** A wallet's name, unexplained money included. */
 export const entryWalletName = (look: EntryLookups, id: string | null): string | null =>
-  id === UNACCOUNTED_WALLET.id ? UNACCOUNTED_WALLET.name : id ? (look.wallets.find((w) => w.id === id)?.name ?? null) : null;
+  gapWallet(id) ? (gapOfWallet(look, id)?.name ?? 'Unexplained money') : id ? (look.wallets.find((w) => w.id === id)?.name ?? null) : null;
+
+export type UnplannedWhy = 'emergency' | 'necessary' | 'could_have_waited';
+/** "What kind was it?" on spending that was not planned. */
+export const UNPLANNED_WHY: { value: UnplannedWhy; label: string; note: string }[] = [
+  { value: 'emergency', label: 'An emergency', note: 'It could not wait and could not be foreseen' },
+  { value: 'necessary', label: 'Necessary', note: 'Needed, and worth planning next time' },
+  { value: 'could_have_waited', label: 'Could have waited', note: 'A choice, not a need' },
+];
 
 export interface EntryWallet {
   id: string;
@@ -67,6 +89,8 @@ export interface EntryWallet {
   locked?: number;
   /** Its one currency (Import data asks for both amounts when two differ). */
   currency?: string;
+  /** A Mobile Money wallet: it usually charges. */
+  charges?: boolean;
 }
 
 export interface EntryItem {
@@ -121,6 +145,8 @@ export interface EntryInvestment {
 
 export interface EntryLookups {
   wallets: EntryWallet[];
+  /** What balance checks found and nothing has explained, by wallet. */
+  unexplained?: EntryGap[];
   items: EntryItem[];
   categories: EntryCategory[];
   goals: EntryGoal[];
@@ -155,12 +181,14 @@ export interface EntryDraft {
   notPlanned: boolean;
   /** A not planned expense that was an emergency (build brief B2). */
   emergency: boolean;
+  /** What kind of unplanned spending it was. Left out or null: not said. */
+  why?: UnplannedWhy | null;
   categoryId: string | null;
   fromId: string | null;
   toId: string | null;
   /** A not planned expense: the income it was paid from, or null for none. Left out, the likeliest one. */
   incomeId?: string | null;
-  /** Transfers: what the move cost, as typed. */
+  /** What was taken on top, as typed: a transfer's cost, or a Mobile Money charge. */
   charge: string;
   goalId: string | null;
   debtId: string | null;
@@ -194,7 +222,7 @@ const dateOfDay = (day: string) => {
 };
 
 export function emptyEntry(now: Date, type: EntryType = 'expense'): EntryDraft {
-  return { type, amount: '', note: '', bucketId: null, itemId: null, notPlanned: false, emergency: false, categoryId: null, fromId: null, toId: null, charge: '', goalId: null, debtId: null, borrowed: false, investmentId: null, investmentDue: null, lender: '', repayBy: '', planEach: '', planOften: 'monthly', day: dayOf(now), time: null };
+  return { type, amount: '', note: '', bucketId: null, itemId: null, notPlanned: false, emergency: false, why: null, categoryId: null, fromId: null, toId: null, charge: '', goalId: null, debtId: null, borrowed: false, investmentId: null, investmentDue: null, lender: '', repayBy: '', planEach: '', planOften: 'monthly', day: dayOf(now), time: null };
 }
 
 // ---- The amount ----
@@ -257,20 +285,20 @@ export function withType(d: EntryDraft, type: EntryType): EntryDraft {
 export function withBasket(d: EntryDraft, bucketId: string | null): EntryDraft {
   d = { ...d, investmentId: null, investmentDue: null };
   if (bucketId === null) return { ...d, bucketId: null, itemId: null, notPlanned: true, categoryId: d.notPlanned ? d.categoryId : null };
-  return { ...d, bucketId, itemId: d.bucketId === bucketId ? d.itemId : null, notPlanned: false, emergency: false, categoryId: d.bucketId === bucketId ? d.categoryId : null };
+  return { ...d, bucketId, itemId: d.bucketId === bucketId ? d.itemId : null, notPlanned: false, emergency: false, why: null, categoryId: d.bucketId === bucketId ? d.categoryId : null };
 }
 
 /** "Was it planned?" or "Did you expect it?": Planned (Expected) asks for the
  *  basket and item; Not planned (Unexpected) for what it was and a category. */
 export function withPlanned(d: EntryDraft, planned: boolean): EntryDraft {
   if (planned === !d.notPlanned) return d;
-  return planned ? { ...d, notPlanned: false, emergency: false, categoryId: null, bucketId: null, itemId: null } : withBasket(d, null);
+  return planned ? { ...d, notPlanned: false, emergency: false, why: null, categoryId: null, bucketId: null, itemId: null } : withBasket(d, null);
 }
 
 /** Choosing an item sets its category, and its wallet when none is chosen yet. */
 export function withItem(d: EntryDraft, item: EntryItem): EntryDraft {
   const walletKey = d.type === 'income' ? 'toId' : 'fromId';
-  return { ...d, bucketId: item.bucketId, itemId: item.itemId, notPlanned: false, emergency: false, categoryId: item.categoryId, [walletKey]: d[walletKey] ?? item.accountId, amount: d.amount || (item.left > 0 ? String(Math.round(item.left)) : '') };
+  return { ...d, bucketId: item.bucketId, itemId: item.itemId, notPlanned: false, emergency: false, why: null, categoryId: item.categoryId, [walletKey]: d[walletKey] ?? item.accountId, amount: d.amount || (item.left > 0 ? String(Math.round(item.left)) : '') };
 }
 
 /** A return from an investment: its own category, and the amount expected when none is typed. */
@@ -324,7 +352,7 @@ export function summaryOf(d: EntryDraft, look: EntryLookups): string {
     const inv = investmentOf(d, look);
     if (inv) return `Return from ${inv.name}`;
     if (item) return `${item.name}, in ${item.bucketName}`;
-    if (d.notPlanned) return `${d.type === 'income' ? 'Unexpected' : d.emergency ? 'Not planned, an emergency' : 'Not planned'}, ${nameIn(look.categories, d.categoryId) ?? 'no category yet'}`;
+    if (d.notPlanned) return `${d.type === 'income' ? 'Unexpected' : UNPLANNED_WHY.find((w) => w.value === d.why) ? `Not planned, ${UNPLANNED_WHY.find((w) => w.value === d.why)!.label.toLowerCase()}` : d.emergency ? 'Not planned, an emergency' : 'Not planned'}, ${nameIn(look.categories, d.categoryId) ?? 'no category yet'}`;
     return 'Choose what it is for';
   }
   if (d.type === 'savings') {
@@ -383,12 +411,18 @@ export function entryProblem(d: EntryDraft, look: EntryLookups): string | null {
   if ((d.type === 'transfer' || d.type === 'savings') && d.fromId === d.toId) return 'Choose two different wallets.';
   if (!comesIn(d, look)) {
     const from = wallet(d.fromId);
-    const charge = d.type === 'transfer' ? amountOfEntry(d.charge) : 0;
+    const charge = chargeOf(d, look);
     if (from && amount + charge > from.balance + 0.5) return `${from.name} has only ${fcfa(from.balance)}.`;
-    if (d.fromId === UNACCOUNTED_WALLET.id && d.type !== 'expense') return 'Unaccounted money can only pay an expense.';
+    if (gapWallet(d.fromId) && d.type !== 'expense') return 'Unexplained money can only be explained by spending or income.';
   }
+  const gap = gapOfWallet(look, d[fromKey]);
+  if (gap && amount + chargeOf(d, look) > Math.abs(gap.amount) + 0.5) return `Only ${fcfa(Math.abs(gap.amount))} is ${gap.amount < 0 ? 'missing' : 'extra'} there. Record the rest from the wallet itself.`;
   return null;
 }
+
+/** What is taken on top of the amount: on money going out, never on money coming in. */
+export const canCharge = (d: EntryDraft, look: Pick<EntryLookups, 'debts'>): boolean => d.type === 'transfer' || d.type === 'expense' || (d.type === 'debt' && look.debts.find((x) => x.id === d.debtId)?.side !== 'owed');
+export const chargeOf = (d: EntryDraft, look: Pick<EntryLookups, 'debts'>): number => (canCharge(d, look) ? amountOfEntry(d.charge) : 0);
 
 /** The figure "MTN Mobile Money now has 33 000 FCFA" uses after saving. */
 export function balanceAfter(d: EntryDraft, look: EntryLookups): { walletId: string; balance: number } | null {
@@ -396,7 +430,7 @@ export function balanceAfter(d: EntryDraft, look: EntryLookups): { walletId: str
   const id = d.type === 'income' ? d.toId : d.fromId;
   const w = look.wallets.find((x) => x.id === id);
   if (!w) return null;
-  const charge = d.type === 'transfer' ? amountOfEntry(d.charge) : 0;
+  const charge = chargeOf(d, look);
   return { walletId: w.id, balance: comesIn(d, look) ? w.balance + amount : w.balance - amount - charge };
 }
 
@@ -452,6 +486,9 @@ export interface StoredEntry {
   description?: string;
   /** Dredda's own: a not planned expense that was an emergency. */
   emergency?: boolean;
+  unplannedWhy?: UnplannedWhy | null;
+  /** The unexplained money it explains. */
+  explains?: boolean;
   // A transaction
   type?: string;
   direction?: 'Inflow' | 'Outflow';
@@ -512,6 +549,8 @@ export function draftOfStored(s: StoredEntry, time: number | null): EntryDraft {
     notPlanned: !link,
     incomeId: s.fundingLineId ?? null,
     emergency: !income && !link && Boolean(s.emergency),
+    why: !income && !link ? (s.unplannedWhy ?? (s.emergency ? 'emergency' : null)) : null,
+    charge: s.charges ? String(s.charges) : '',
   };
 }
 

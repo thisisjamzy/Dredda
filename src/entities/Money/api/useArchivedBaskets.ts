@@ -1,14 +1,10 @@
 'use client';
 
-// Every archived basket, live (Dreda's buckets where archived == true), and
-// Dreda's restore and delete (aggregation.ts).
+// Every archived basket, and bringing one back or deleting it.
 
+import { openLedger, useRecords } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { getCountFromServer, query, where } from 'firebase/firestore';
-import { deleteBucket, restoreBucket } from '@/src/core/shared/firestore/aggregation';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { bucketsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
-import type { FirestoreBucket } from '@/src/core/shared/firestore/types';
+import { deleteEmptyBasket, undoDeleteBasket } from './basketWrites';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { byArchived, repeatsOf, type ArchivedBasket } from '../model/archivedBaskets';
@@ -26,7 +22,7 @@ export function useArchivedBaskets(): { loading: boolean; failed: boolean; baske
   const preview = usePreview();
   const { user } = useFirebaseUser();
   const uid = preview === false ? user?.uid : undefined;
-  const { data, loading, error } = useFirestoreCollection<FirestoreBucket>(useMemo(() => (uid ? query(bucketsRef(uid), where('archived', '==', true)) : null), [uid]));
+  const { data, loading, error } = useRecords('buckets', (b) => b.archived, [], !uid);
   return useMemo(() => {
     if (preview) return { loading: false, failed: false, baskets: SAMPLE_ARCHIVED };
     return {
@@ -43,13 +39,11 @@ export function useArchivedBaskets(): { loading: boolean; failed: boolean; baske
 /** Payments (transactions and transfers) linked to the basket's items. */
 export async function linkedPayments(uid: string | null, basketId: string): Promise<number> {
   if (!uid) return SAMPLE_LINKED[basketId] ?? 0;
-  const [tx, tr] = await Promise.all([
-    getCountFromServer(query(transactionsRef(uid), where('bucketItem.bucketId', '==', basketId))),
-    getCountFromServer(query(transfersRef(uid), where('bucketItem.bucketId', '==', basketId))),
-  ]);
-  return tx.data().count + tr.data().count;
+  const { book } = openLedger();
+  const items = new Set(book.items.filter((i) => i.basketId === basketId).map((i) => i.id));
+  return book.active.filter((e) => items.has(e.forItemId ?? '') || items.has(e.sourceItemId ?? '')).length;
 }
 
-export const restoreBasket = (uid: string, id: string) => restoreBucket(uid, id);
-/** Dreda's delete: refused while payments or budget moves point at its items. */
-export const deleteArchivedBasket = (uid: string, id: string) => deleteBucket(uid, id);
+export const restoreBasket = undoDeleteBasket;
+/** Refused while money is recorded in it. */
+export const deleteArchivedBasket = deleteEmptyBasket;

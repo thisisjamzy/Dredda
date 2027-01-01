@@ -1,8 +1,8 @@
 'use client';
 
 // Preferences in Dreda's settings/preferences (each field optional, the
-// defaults filled in on read) and the cushion in Dreda's settings/planDraft,
-// which Forecast reads.
+// defaults filled in on read) and the cushion, which the ledger keeps and
+// Forecast reads.
 
 import { useEffect, useMemo } from 'react';
 import { doc, setDoc, type DocumentReference } from 'firebase/firestore';
@@ -11,7 +11,8 @@ import { useFirestoreDoc } from '@/src/core/shared/firestore/hooks';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { useHiddenAmounts } from '../model/hiddenAmounts';
-import { planDraftRef, saveCushion } from './forecastWrites';
+import { useLedgerData } from '@/src/core/ledger/client';
+import { saveCushion } from './forecastWrites';
 
 interface StoredPreferences {
   hideAmounts?: boolean;
@@ -31,9 +32,9 @@ export function usePreferences(): PreferencesData {
   const { user } = useFirebaseUser();
   const uid = preview === false ? user?.uid : undefined;
   const prefs = useFirestoreDoc<StoredPreferences>(useMemo(() => (uid ? preferencesRef(uid) : null), [uid]));
-  const draft = useFirestoreDoc<{ cushion?: number | null }>(useMemo(() => (uid ? planDraftRef(uid) : null), [uid]));
+  const l = useLedgerData();
   if (preview) return { loading: false, hideAmounts: false, cushion: 100000 };
-  return { loading: preview === null || !uid || prefs.loading || draft.loading, hideAmounts: prefs.data?.hideAmounts ?? false, cushion: draft.data?.cushion ?? null };
+  return { loading: preview === null || !uid || prefs.loading || l.status === 'loading', hideAmounts: prefs.data?.hideAmounts ?? false, cushion: l.status === 'ready' ? l.ledger.cushion : null };
 }
 
 export async function savePreferences(uid: string, p: { hideAmounts: boolean; cushion: number | null }): Promise<void> {

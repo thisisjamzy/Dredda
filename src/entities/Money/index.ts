@@ -26,7 +26,7 @@ export { handOverDelete, takeDelete, handOverBasketDelete, takeBasketDelete, han
 export * from './model/entry';
 export * from './model/entryPreview';
 export * from './model/itemFromEntry';
-export { linkEntryToItem, readEntry, saveEdit, saveEntry, storedTime, undoItemFromEntry } from './api/entryWrites';
+export { deleteEntries, justSaved, linkEntryToItem, readEntry, saveEdit, saveEntry, storedTime, undoItemFromEntry } from './api/entryWrites';
 export { useEntryOptions } from './api/useEntryOptions';
 export * from './model/baskets';
 export { useBaskets, linkedPayments, type BasketsData } from './api/useBaskets';
@@ -34,7 +34,6 @@ export * from './model/basketForm';
 export * from './api/basketWrites';
 export * from './api/joinWrites';
 export * from './api/itemVisibility';
-export { useDebtPlanCheck } from './api/useDebtPlanCheck';
 export type { PlanCheck, PlanCheckRow } from '@/src/core/shared/firestore/debtPlanItems';
 export { ItemFields } from './ui/ItemFields';
 export * from './model/budget';
@@ -83,7 +82,7 @@ export { NUMBER_STYLES, readNumberStyle, chooseNumberStyle } from './model/numbe
 export { usePreferences, savePreferences, useHideOnOpen, type PreferencesData } from './api/preferences';
 export * from './model/balanceChecks';
 export { useBalanceChecks } from './api/useBalanceChecks';
-export { reconcileWallets, revertCheck, revertPreview, type RevertWords } from './api/checkWrites';
+export { acceptUnexplained, reconcileWallets, revertCheck, revertPreview, type RevertWords } from './api/checkWrites';
 export * from './model/archivedBaskets';
 export { useArchivedBaskets, restoreBasket, deleteArchivedBasket, linkedPayments as linkedBasketPayments } from './api/useArchivedBaskets';
 export * from './model/csvImport';
@@ -101,5 +100,7 @@ export { CATEGORY_TYPES, categoryGroups, typeWord, type CategoryType, type Categ
 // Bring your Dreda data (dreda-transfer v1).
 export { buildTransfer, readTransferPackage, checkImport, planWrites, proveImport, proofCsv, decodeRows, encodeValue as encodeTransferValue, COLLECTION_LABEL, WRITE_ORDER } from './model/dredaTransfer';
 export type { ImportCheck, Proof, ProofLine, TransferPackage, DreddaHolds, HeldDoc, WritePlan } from './model/dredaTransfer';
-export { readDreddaHolds, readImportRecord, fullBackup, decodeForFirestore, bringIn, rebuildStats, finishImport, keepImport, undoImport as undoDredaImport, firestoreMakers, type ImportRecord } from './api/dredaTransferWrites';
+export { prepareAccount, prepareFile, fillLedger, ledgerBackup, type FileMade, type MoveStage, type Prepared } from './api/moveWrites';
+export type { MoveAnswers } from '@/src/core/ledger/move';
+export { saveFile } from './model/saveFile';
 export * from './model/moveDates';

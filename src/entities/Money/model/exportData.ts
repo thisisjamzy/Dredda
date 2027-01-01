@@ -12,7 +12,7 @@ export const EXPORT_SETS: { id: ExportSet; label: string }[] = [
   { id: 'baskets', label: 'Baskets and items' },
   { id: 'wallets', label: 'Wallets' },
   { id: 'budgets', label: 'Budgets' },
-  { id: 'unaccounted', label: 'Unaccounted money' },
+  { id: 'unaccounted', label: 'Unexplained money' },
 ];
 
 export type ExportRange = 'all' | 'thisMonth' | 'lastMonth' | 'last12' | 'thisYear' | 'lastYear';
@@ -87,10 +87,10 @@ export function transactionsTable(rows: LedgerRow[], timeZone: string = DEFAULT_
   return {
     name: 'transactions',
     title: 'Transactions',
-    headers: ['ID', 'Date', 'Name', 'Money out', 'Money in', 'Wallet', 'Category', 'Basket', 'Note'],
+    headers: ['ID', 'Date', 'Name', 'Money out', 'Money in', 'Wallet', 'Category', 'Basket', 'Note', 'Charge'],
     rows: rows
       .filter((r) => r.record === 'transaction')
-      .map((r) => [r.id, stamp(r.date, timeZone), r.title, r.amount < 0 ? r2(-r.amount) : '', r.amount > 0 ? r2(r.amount) : '', r.wallet, r.category, r.basket, r.note]),
+      .map((r) => [r.id, stamp(r.date, timeZone), r.title, r.amount < 0 ? r2(-r.amount) : '', r.amount > 0 ? r2(r.amount) : '', r.wallet, r.category, r.basket, r.note, r.charge ? r2(r.charge) : '']),
   };
 }
 

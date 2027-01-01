@@ -134,3 +134,11 @@ export function exchangeRateToBase(ctx: CurrencyContext, x: { fromAmount: number
 export function againstMarket(rateToBase: number, market: number | null): number | null {
   return market && market > 0 ? rateToBase / market - 1 : null;
 }
+
+/** From the ledger's days of rates: the last one known of each, and every day's. */
+export function currencyContextOf(days: { id: string; rates: Record<string, number> }[], home: string, shown: string): CurrencyContext {
+  const rates: Record<string, number> = { [home]: 1 };
+  for (const d of [...days].sort((a, b) => (a.id < b.id ? -1 : 1))) Object.assign(rates, d.rates);
+  rates[home] = 1;
+  return { base: home, display: shown || home, rates, history: Object.fromEntries(days.map((d) => [d.id, d.rates])) };
+}

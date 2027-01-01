@@ -5,10 +5,8 @@
 // item (plus the payments older items recorded on themselves), so a basket
 // can show any month, past or coming.
 
+import { useRecords } from '@/src/core/ledger/client';
 import { useMemo, useState } from 'react';
-import { query, where } from 'firebase/firestore';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { bucketsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
 import { toDisplay, type CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
@@ -102,10 +100,10 @@ export function useBaskets(): BasketsData {
   const { user, loading: authLoading } = useFirebaseUser();
   const uid = preview === false ? user?.uid : undefined;
 
-  const { data: buckets, loading: bucketsLoading } = useFirestoreCollection<FirestoreBucket>(useMemo(() => (uid ? query(bucketsRef(uid)) : null), [uid]));
+  const { data: buckets, loading: bucketsLoading } = useRecords('buckets', null, [], !uid);
   const { itemsByBucket, loading: itemsLoading } = useBucketLineItemsByBucket(uid ? buckets : []);
-  const { data: txs, loading: txLoading } = useFirestoreCollection<FirestoreTransaction>(useMemo(() => (uid ? query(transactionsRef(uid), where('bucketItem', '!=', null)) : null), [uid]));
-  const { data: moves, loading: moveLoading } = useFirestoreCollection<FirestoreTransfer>(useMemo(() => (uid ? query(transfersRef(uid), where('bucketItem', '!=', null)) : null), [uid]));
+  const { data: txs, loading: txLoading } = useRecords('transactions', (x) => Boolean(x.bucketItem), [], !uid);
+  const { data: moves, loading: moveLoading } = useRecords('transfers', (x) => Boolean(x.bucketItem), [], !uid);
   const { data: accounts, loading: accountsLoading } = useAccounts();
   const { data: categories } = useCategories();
   const { ctx, loading: ctxLoading } = useCurrencyContext();

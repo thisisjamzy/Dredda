@@ -129,7 +129,7 @@ export function reconciliationAdjustments(
 export function walletFlows(
   walletId: string,
   transactions: { accountId: string; date: Date; amount: number; direction: string; signedAmount?: number; excluded?: boolean; isFrozenSavings?: boolean }[],
-  transfers: { fromAccountId: string; toAccountId: string; date: Date; amount: number; charges?: number }[]
+  transfers: { fromAccountId: string; toAccountId: string; date: Date; amount: number; charges?: number; toAmount?: number | null }[]
 ): WalletFlow[] {
   const flows: WalletFlow[] = [];
   for (const t of transactions) {
@@ -138,7 +138,7 @@ export function walletFlows(
   }
   for (const t of transfers) {
     if (t.fromAccountId === walletId) flows.push({ date: t.date, amount: -(t.amount + (t.charges ?? 0)) });
-    if (t.toAccountId === walletId) flows.push({ date: t.date, amount: t.amount });
+    if (t.toAccountId === walletId) flows.push({ date: t.date, amount: t.toAmount ?? t.amount });
   }
   return flows;
 }

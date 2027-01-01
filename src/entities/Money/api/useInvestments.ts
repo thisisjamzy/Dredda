@@ -3,11 +3,9 @@
 // Every investment, live: the records (users/{uid}/investments, Dredda's
 // own) and the transactions that point at them, which hold the money.
 
+import { useRecords } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { query, where } from 'firebase/firestore';
 import { toDisplay, type CurrencyContext } from '@/src/core/shared/firestore/currency';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { investmentsRef, transactionsRef } from '@/src/core/shared/firestore/refs';
 import { countsInFigures, type FirestoreInvestment, type FirestoreTransaction } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
@@ -57,9 +55,9 @@ export function useInvestments(): InvestmentsData {
   const { user } = useFirebaseUser();
   const uid = preview === false ? user?.uid : undefined;
   const { wallets, accounts, now, ctx, loading: walletsLoading } = useWallets();
-  const { data: docs, loading: docsLoading, error: docsError } = useFirestoreCollection<FirestoreInvestment>(useMemo(() => (uid ? query(investmentsRef(uid)) : null), [uid]));
+  const { data: docs, loading: docsLoading, error: docsError } = useRecords('investments', null, [], !uid);
   // Any id at all: only an investment's entries have the field.
-  const { data: txs, loading: txsLoading, error: txsError } = useFirestoreCollection<FirestoreTransaction>(useMemo(() => (uid ? query(transactionsRef(uid), where('linkedInvestmentId', '>', '')) : null), [uid]));
+  const { data: txs, loading: txsLoading, error: txsError } = useRecords('transactions', (t) => Boolean(t.linkedInvestmentId), [], !uid);
 
   return useMemo((): InvestmentsData => {
     const walletName = (id: string | null) => wallets.find((w) => w.id === id)?.name ?? accounts.find((a) => a.id === id)?.name ?? 'A closed wallet';

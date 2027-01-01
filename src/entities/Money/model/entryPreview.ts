@@ -3,7 +3,7 @@
 // Built from the same models Home uses (paymentsLeft's bills, moneyToMove).
 // Pure, tested in test/moneyEntryPreview.test.ts.
 
-import { amountOfEntry, comesIn, debtOf, ENTRY_TITLE, investmentOf, itemOf, SAVE_LABEL, UNACCOUNTED_WALLET, whenLabel, type EntryDraft, type EntryItem, type EntryLookups, type EntryWallet } from './entry';
+import { amountOfEntry, chargeOf, comesIn, debtOf, ENTRY_TITLE, investmentOf, itemOf, SAVE_LABEL, gapOfWallet, gapWallet, UNPLANNED_WHY, whenLabel, type EntryDraft, type EntryItem, type EntryLookups, type EntryWallet } from './entry';
 import { amount as fmt } from './format';
 import { moneyToMove, type HomeWallet, type Payment } from './home';
 import { rowBudget, rowChip, type RowChip } from './entryRow';
@@ -41,7 +41,7 @@ export interface EntryPreview {
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = (day: string) => MONTHS[Number(day.slice(5, 7)) - 1];
-const nameOf = (wallets: EntryWallet[], id: string | null) => (id === UNACCOUNTED_WALLET.id ? UNACCOUNTED_WALLET.name : (wallets.find((w) => w.id === id)?.name ?? ''));
+const nameOf = (wallets: EntryWallet[], id: string | null) => (gapWallet(id) ? 'Unexplained money' : (wallets.find((w) => w.id === id)?.name ?? ''));
 
 /** The wallets as Home's money-to-move reads them. */
 const homeWallets = (wallets: EntryWallet[]): HomeWallet[] =>
@@ -62,12 +62,12 @@ export function lookAfter(d: EntryDraft, look: EntryLookups): EntryLookups {
 /** The entry's effect added (1) or taken back (-1): an edit takes back the saved entry, then adds the new one. */
 export function applyEntry(d: EntryDraft, look: EntryLookups, sign: 1 | -1): EntryLookups {
   const amount = sign * amountOfEntry(d.amount);
-  const charge = sign * (d.type === 'transfer' ? amountOfEntry(d.charge) : 0);
+  const charge = sign * chargeOf(d, look);
   const delta = new Map<string, number>();
   const add = (id: string | null, n: number) => id && delta.set(id, (delta.get(id) ?? 0) + n);
   if (d.type === 'income') add(d.toId, amount);
-  else if (d.type === 'expense') add(d.fromId, -amount);
-  else if (d.type === 'debt') add(d.fromId, comesIn(d, look) ? amount : -amount);
+  else if (d.type === 'expense') add(d.fromId, -amount - charge);
+  else if (d.type === 'debt') add(d.fromId, comesIn(d, look) ? amount : -amount - charge);
   else {
     add(d.fromId, -amount - charge);
     add(d.toId, amount);
@@ -144,6 +144,10 @@ function changesOf(d: EntryDraft, look: EntryLookups): PreviewChange[] {
     const field = d.type === 'transfer' || d.type === 'savings' ? (w.id === d.toId ? 'to' : 'from') : 'wallet';
     changes.push({ key: `wallet:${w.id}`, field, label: w.name, note: '', before: w.balance, after: next.balance });
   }
+
+  // Unexplained money it explains: the wallet keeps what was counted.
+  const gap = gapOfWallet(look, d.type === 'income' ? d.toId : d.fromId);
+  if (gap && amount > 0) changes.push({ key: gap.id, field: 'wallet', label: gap.name, note: 'The wallet keeps its balance', before: Math.abs(gap.amount), after: Math.max(0, Math.abs(gap.amount) - amount - chargeOf(d, look)) });
 
   // The basket item it pays, or the income it brings in.
   const item = itemOf(d, look.items);
@@ -243,7 +247,9 @@ export function editChanges(original: EntryDraft, d: EntryDraft, look: EntryLook
   push('item', 'Item', itemName(original), itemName(d));
   const category = (x: EntryDraft) => look.categories.find((c) => c.id === x.categoryId)?.name ?? '';
   if (d.notPlanned || original.notPlanned) push('category', 'Category', category(original), category(d));
-  push('emergency', 'An emergency', original.emergency ? 'Yes' : 'No', d.emergency ? 'Yes' : 'No');
+  const why = (x: EntryDraft) => UNPLANNED_WHY.find((w) => w.value === (x.why ?? (x.emergency ? 'emergency' : null)))?.label ?? 'Not said';
+  if (d.type === 'expense') push('emergency', 'What kind it was', why(original), why(d));
+  push('charge', 'Charges', amountOfEntry(original.charge) ? fmt(amountOfEntry(original.charge)) : '', chargeOf(d, look) ? fmt(chargeOf(d, look)) : '');
   push('date', 'Date', longDayOf(original.day), longDayOf(d.day));
   if (original.time !== d.time && d.time !== null) push('time', 'Time', original.time === null ? '' : clockOfMinutes(original.time), clockOfMinutes(d.time));
   push('note', d.notPlanned ? 'What it was' : 'Note', original.note.trim(), d.note.trim());

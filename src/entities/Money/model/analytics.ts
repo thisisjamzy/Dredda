@@ -706,12 +706,12 @@ function chargesCard(input: AnalyticsInput, s: AnalyticsScope, p: AnalyticsPerio
   const name = from.length === 1 ? input.wallets.find((w) => w.id === from[0])?.name : null;
   return {
     id: 'charges',
-    title: 'What did moving money cost?',
+    title: 'What did charges cost?',
     figure: now,
     unit: 'in charges',
     change: moreOrLess(now, inRange(p.previousSoFar), p, 'less', hasPrevious(input.txs, p)),
     chart: { kind: 'bars', names: ['Charges'], tones: ['grey'], slots: fromFirst(slotsOf(p).map((x) => ({ label: x.label, long: x.long, current: x.current, values: [inRange(x)] })), p) },
-    sentence: here.length ? `${count(here.length, 'transfer')} with a charge this ${PERIOD_WORD[p.kind]}${name ? `, ${here.length === 1 ? '' : 'all '}from ${name}` : ''}. These are the charges you entered.` : 'Charges you enter on a transfer add up here.',
+    sentence: here.length ? `${count(here.length, 'entry', 'entries')} with a charge this ${PERIOD_WORD[p.kind]}${name ? `, ${here.length === 1 ? '' : 'all '}from ${name}` : ''}. These are the charges you entered.` : 'Charges you enter on a transfer or an expense add up here.',
     link: null,
   };
 }

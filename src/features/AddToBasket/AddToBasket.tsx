@@ -3,12 +3,10 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Search, ShoppingBasket } from 'lucide-react';
-import { assignTransactionToItem } from '@/src/core/shared/firestore/aggregation';
-import { useCurrencyContext } from '@/src/core/shared/firestore/queries';
 import type { FirestoreTransaction } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { useBucketItemOptions, type BucketItemOption } from '@/src/core/shared/hooks/useBucketItemOptions';
-import { amount, monthName, type LedgerRow } from '@/src/entities/Money';
+import { amount, linkEntryToItem, monthName, type LedgerRow } from '@/src/entities/Money';
 import { dayKey } from '@/src/shared/lib/dates';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { AnchoredMenu, Button } from '@/src/shared/ui';
@@ -24,7 +22,6 @@ const SAMPLE_OPTIONS: BucketItemOption[] = [
  *  counts as planned there for its month. */
 export function AddToBasket({ row, doc, onDone }: { row: LedgerRow; doc: FirestoreTransaction | null; onDone?: () => void }) {
   const { user } = useFirebaseUser();
-  const { ctx } = useCurrencyContext();
   const preview = usePreview();
   const [open, setOpen] = useState(false);
   const [words, setWords] = useState('');
@@ -50,7 +47,7 @@ export function AddToBasket({ row, doc, onDone }: { row: LedgerRow; doc: Firesto
     setBusy(true);
     setProblem(null);
     try {
-      await assignTransactionToItem(user.uid, doc, option.link, ctx);
+      await linkEntryToItem(user.uid, doc.id, option.link);
       onDone?.();
     } catch (caught) {
       setProblem(caught instanceof Error ? caught.message : 'It could not be added. Try again.');

@@ -301,13 +301,15 @@ export interface Category {
   updatedAt: Timestamp;
 }
 
-/** Never changed after it is made. */
+/** Never changed after it is made, except to take it back. */
 export interface Check {
   id: string;
   at: Timestamp;
   from: Day | null;
   to: Day;
   wallets: Record<string, { held: number; dredda: number }>;
+  /** Taken back by the person: what it found no longer counts. */
+  undoneAt?: Timestamp | null;
   notes: string | null;
 }
 
@@ -319,6 +321,8 @@ export interface MonthRecord {
   /** Only once closed: planned, actual and, for debts, savings and investments, the running total at month end. */
   baskets: Record<string, { planned: number; actual: number; total: number | null }> | null;
   snoozed: string[];
+  /** Money to move between wallets that was done another way, or left. */
+  settled?: { id: string; fromId: string; toId: string; amount: number; how: string }[];
   reviewedAt: Timestamp | null;
   closedAt: Timestamp | null;
 }

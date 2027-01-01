@@ -3,15 +3,13 @@
 // Every debt, live from the same Firestore data as Dreda: the debts, and
 // each one's repayments (its interest is worked out from them).
 
-import { useEffect, useMemo, useState } from 'react';
-import { onSnapshot, query, where } from 'firebase/firestore';
+import { useAllRecords, useRecords } from '@/src/core/ledger/client';
+import { useMemo } from 'react';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { debtsRef, repaymentsRef, transactionsRef } from '@/src/core/shared/firestore/refs';
 import { toDisplay, type CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { planLikeOf, scheduledLikeOf } from '@/src/core/shared/firestore/debtSchedule';
 import { interestTermsOf } from '@/src/core/shared/debt/interest';
-import type { DebtPaidFrom, FirestoreDebt, FirestoreRepayment, FirestoreTransaction } from '@/src/core/shared/firestore/types';
+import type { DebtPaidFrom, FirestoreDebt, FirestoreRepayment } from '@/src/core/shared/firestore/types';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import type { DebtSource } from '../model/debts';
 import { SAMPLE_DEBTS } from './sampleDebts';
@@ -60,35 +58,12 @@ export function debtSourceOf(d: FirestoreDebt, repayments: FirestoreRepayment[],
   };
 }
 
-/** Each debt's repayments, one listener a debt, as Dreda's debts list does. */
-function useRepayments(uid: string | undefined, ids: string) {
-  const [byDebt, setByDebt] = useState<{ key: string; lists: Record<string, FirestoreRepayment[]> }>({ key: '', lists: {} });
-  const [failed, setFailed] = useState(false);
-  const key = uid && ids ? `${uid}:${ids}` : '';
-  useEffect(() => {
-    if (!uid || !ids) return;
-    const stops = ids.split(',').map((id) =>
-      onSnapshot(
-        repaymentsRef(uid, id),
-        (snap) => {
-          const list = snap.docs.map((x) => ({ ...(x.data() as FirestoreRepayment), id: x.id }));
-          setByDebt((now) => ({ key, lists: { ...(now.key === key ? now.lists : {}), [id]: list } }));
-        },
-        () => setFailed(true),
-      ),
-    );
-    return () => stops.forEach((stop) => stop());
-  }, [uid, ids, key]);
-  const lists = byDebt.key === key ? byDebt.lists : {};
-  return { lists, loaded: !key || ids.split(',').every((id) => id in lists), failed };
-}
-
 /** Which wallet each of a debt's entries used, for "from Cash bag" on its page. */
 export function useDebtWallets(debtId: string): (transactionId: string | null) => string | null {
   const preview = usePreview();
   const { user } = useFirebaseUser();
   const uid = preview === false ? user?.uid : undefined;
-  const { data } = useFirestoreCollection<FirestoreTransaction>(useMemo(() => (uid ? query(transactionsRef(uid), where('linkedDebtId', '==', debtId)) : null), [uid, debtId]));
+  const { data } = useRecords('transactions', (t) => t.linkedDebtId === debtId, [debtId], !uid);
   return useMemo(() => {
     const byId = new Map(data.map((t) => [t.id, t.accountId]));
     return (id) => (id ? (byId.get(id) ?? null) : null);
@@ -109,23 +84,23 @@ export function useDebts(txWallet?: (id: string | null) => string | null): Debts
   const { user } = useFirebaseUser();
   const uid = preview === false ? user?.uid : undefined;
   const { wallets, accounts, now, ctx, loading: walletsLoading } = useWallets();
-  const { data: docs, loading: debtsLoading, error } = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid)) : null), [uid]));
-  const ids = useMemo(() => docs.map((d) => d.id).sort().join(','), [docs]);
-  const repayments = useRepayments(uid, ids);
+  const { data: docs, loading: debtsLoading, error } = useRecords('debts', null, [], !uid);
+  const { records } = useAllRecords();
+  const repayments = records?.repayments;
 
   return useMemo((): DebtsData => {
     const name = (id: string | null) => wallets.find((w) => w.id === id)?.name ?? accounts.find((a) => a.id === id)?.name ?? 'A closed wallet';
     const choices = wallets.map((w) => ({ id: w.id, name: w.name, balance: w.balance, frozen: w.frozen }));
     if (preview) return { loading: false, failed: false, now, debts: SAMPLE_DEBTS, wallets: choices, walletName: name };
-    const loading = preview === null || !uid || walletsLoading || debtsLoading || !repayments.loaded;
-    const failed = Boolean(error) || repayments.failed;
+    const loading = preview === null || !uid || walletsLoading || debtsLoading;
+    const failed = Boolean(error);
     return {
       loading: loading && !failed,
       failed,
       now,
-      debts: ctx && !loading ? docs.map((d) => debtSourceOf(d, repayments.lists[d.id] ?? [], txWallet ?? (() => null), ctx)) : [],
+      debts: ctx && !loading ? docs.map((d) => debtSourceOf(d, repayments?.[d.id] ?? [], txWallet ?? (() => null), ctx)) : [],
       wallets: choices,
       walletName: name,
     };
-  }, [preview, uid, wallets, accounts, now, ctx, walletsLoading, debtsLoading, docs, error, repayments.loaded, repayments.failed, repayments.lists, txWallet]);
+  }, [preview, uid, wallets, accounts, now, ctx, walletsLoading, debtsLoading, docs, error, repayments, txWallet]);
 }

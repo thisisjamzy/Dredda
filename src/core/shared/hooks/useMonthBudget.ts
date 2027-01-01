@@ -11,9 +11,7 @@
 // no stored `month`, hence the date range.
 
 import { useMemo } from 'react';
-import { query, where, limit, Timestamp } from 'firebase/firestore';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { allocationsRef, bucketsRef, debtsRef, incomeLinesRef, investmentsRef, overspendJustificationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
+import { useRecords } from '@/src/core/ledger/client';
 import { incomeLineView } from '@/src/core/shared/firestore/incomeLines';
 import { withDebtPlan } from '@/src/core/shared/firestore/debtPlanItems';
 import { dueMonths, monthEntries } from '@/src/core/shared/budget/paidEarly';
@@ -29,24 +27,8 @@ import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLin
 import { buildMonthBudget, monthKeyOf, setAsideHistory } from '@/src/core/shared/budget/monthBudget';
 import { monthTotals } from '@/src/core/shared/budget/monthTotals';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
-import type {
-  FirestoreAccount,
-  FirestoreBucketLineItem,
-  FirestoreCategory,
-  FirestoreDebt,
-  FirestoreIncomeLine,
-  FirestoreInvestment,
-  FirestoreAllocation,
-  FirestoreBucket,
-  FirestoreOverspendJustification,
-  FirestoreTransaction,
-  FirestoreTransfer,
-} from '@/src/core/shared/firestore/types';
+import type { FirestoreAccount, FirestoreBucketLineItem, FirestoreCategory, FirestoreIncomeLine, FirestoreInvestment, FirestoreAllocation, FirestoreBucket, FirestoreOverspendJustification, FirestoreTransaction, FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { countsInFigures } from '@/src/core/shared/firestore/types';
-
-// Generous for a household's real monthly volume, same order of magnitude
-// the old Budget screen's month query used.
-const MONTH_TRANSACTIONS_CAP = 1000;
 
 // `month: null` switches every query off (hooks can't be called
 // conditionally), for a screen that only sometimes needs a month's budget.
@@ -55,66 +37,38 @@ export function useMonthBudget(monthOrNull: string | null) {
   const uid = monthOrNull ? user?.uid : undefined;
   const month = monthOrNull ?? '';
 
-  const { data: buckets, loading: bucketsLoading } = useFirestoreCollection<FirestoreBucket>(
-    // Archived ones too: buildMonthBudget keeps their items only where
-    // something was recorded that month, so archiving hides no real money.
-    useMemo(() => (uid ? query(bucketsRef(uid)) : null), [uid])
-  );
+  const off = !uid;
+  // Archived baskets too: buildMonthBudget keeps their items only where
+  // something was recorded that month, so archiving hides no real money.
+  const { data: buckets, loading: bucketsLoading } = useRecords('buckets', null, [], off);
   const { itemsByBucket, loading: itemsLoading } = useBucketLineItemsByBucket(buckets);
-
-  const { data: datedAll, loading: datedLoading } = useFirestoreCollection<FirestoreTransaction>(
-    useMemo(
-      () => (uid ? query(transactionsRef(uid), where('month', '==', month), limit(MONTH_TRANSACTIONS_CAP)) : null),
-      [uid, month]
-    )
-  );
+  const { data: datedAll, loading: datedLoading } = useRecords('transactions', (t) => t.month === month, [month], off);
   // Excluded transactions (a debt changed to record only) count nowhere;
   // the Transactions page lists them under "Show excluded".
   const datedTransactions = useMemo(() => datedAll.filter(countsInFigures), [datedAll]);
   const excludedTransactions = useMemo(() => datedAll.filter((t) => !countsInFigures(t)), [datedAll]);
 
-  const { data: datedTransfers, loading: datedTransfersLoading } = useFirestoreCollection<FirestoreTransfer>(
-    useMemo(() => {
-      if (!uid) return null;
-      const [year, monthNum] = month.split('-').map(Number);
-      const start = new Date(year, monthNum - 1, 1);
-      const end = new Date(year, monthNum, 0, 23, 59, 59, 999);
-      return query(transfersRef(uid), where('date', '>=', Timestamp.fromDate(start)), where('date', '<=', Timestamp.fromDate(end)));
-    }, [uid, month])
-  );
+  const { data: datedTransfers, loading: datedTransfersLoading } = useRecords('transfers', (t) => monthKeyOf(t.date.toDate()) === month, [month], off);
 
-  // Set asides add up across months: every linked transaction (the same
-  // query useBucketProgress reads, so the listener is shared), for what
-  // was put away and used before this month.
-  const { data: linkedEver, loading: linkedEverLoading } = useFirestoreCollection<FirestoreTransaction>(
-    useMemo(() => (uid ? query(transactionsRef(uid), where('bucketItem', '!=', null)) : null), [uid])
-  );
-
-  const { data: allocations, loading: allocationsLoading } = useFirestoreCollection<FirestoreAllocation>(
-    useMemo(() => (uid ? query(allocationsRef(uid), where('months', 'array-contains', month)) : null), [uid, month])
-  );
-
-  const { data: justifications, loading: justificationsLoading } = useFirestoreCollection<FirestoreOverspendJustification>(
-    useMemo(() => (uid ? query(overspendJustificationsRef(uid), where('month', '==', month)) : null), [uid, month])
-  );
+  // Set asides add up across months: every linked transaction, for what was
+  // put away and used before this month.
+  const { data: linkedEver, loading: linkedEverLoading } = useRecords('transactions', (t) => Boolean(t.bucketItem), [], off);
+  const { data: allocations, loading: allocationsLoading } = useRecords('allocations', (a) => a.months.includes(month), [month], off);
+  const { data: justifications, loading: justificationsLoading } = useRecords('justifications', (j) => j.month === month, [month], off);
 
   // Income lines (money planning 3.1): the month budget's Income items for
   // lines with no live basket item (shared/budget/incomeLineItems.ts).
-  const { data: incomeLineDocsAll, loading: incomeLinesLoading } = useFirestoreCollection<FirestoreIncomeLine>(
-    useMemo(() => (uid ? query(incomeLinesRef(uid)) : null), [uid])
-  );
+  const { data: incomeLineDocsAll, loading: incomeLinesLoading } = useRecords('incomeLines', null, [], off);
   // A deleted line is never shown or counted (James, 28 December 2026).
   const incomeLineDocs = useMemo(() => incomeLineDocsAll.filter((l) => l.visibility !== 'deleted'), [incomeLineDocsAll]);
 
   // Investments and the money in and out of them: their returns join the
   // month's income once something is planned from them (otherIncome.ts).
-  const { data: investments, loading: investmentsLoading } = useFirestoreCollection<FirestoreInvestment>(useMemo(() => (uid ? query(investmentsRef(uid)) : null), [uid]));
-  const { data: invested } = useFirestoreCollection<FirestoreTransaction>(
-    useMemo(() => (uid && investments.length ? query(transactionsRef(uid), where('linkedInvestmentId', '>', '')) : null), [uid, investments.length])
-  );
+  const { data: investments, loading: investmentsLoading } = useRecords('investments', null, [], off);
+  const { data: invested } = useRecords('transactions', (t) => Boolean(t.linkedInvestmentId), [], off);
 
   // Loans still expected: what waits for them is not in the month's plan.
-  const { data: debts, loading: debtsLoading } = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid)) : null), [uid]));
+  const { data: debts, loading: debtsLoading } = useRecords('debts', null, [], off);
 
   const { data: accounts, loading: accountsLoading } = useAccounts();
   const { data: categoryDocs, loading: categoriesLoading } = useCategories();

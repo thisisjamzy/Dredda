@@ -6,11 +6,8 @@
 // balance checks. Reads match Dreda's indexes (accountId, fromAccountId and
 // toAccountId each with date descending).
 
+import { useChecks, useRecords } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { limit, orderBy, query, where } from 'firebase/firestore';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
-import { reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
-import type { FirestoreReconciliation, FirestoreTransaction, FirestoreTransfer } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { usePreview } from '@/src/shared/lib/usePreview';
 import { ledgerRows, type LedgerNames, type LedgerRow, type LedgerTx } from '../model/ledger';
@@ -33,18 +30,10 @@ export function useWalletActivity(walletId: string, names: LedgerNames, items: H
   const uid = user?.uid;
   const preview = usePreview();
 
-  const tx = useFirestoreCollection<FirestoreTransaction>(
-    useMemo(() => (uid && !preview ? query(transactionsRef(uid), where('accountId', '==', walletId), orderBy('date', 'desc'), limit(HISTORY_CAP)) : null), [uid, preview, walletId]),
-  );
-  const out = useFirestoreCollection<FirestoreTransfer>(
-    useMemo(() => (uid && !preview ? query(transfersRef(uid), where('fromAccountId', '==', walletId), orderBy('date', 'desc'), limit(HISTORY_CAP)) : null), [uid, preview, walletId]),
-  );
-  const into = useFirestoreCollection<FirestoreTransfer>(
-    useMemo(() => (uid && !preview ? query(transfersRef(uid), where('toAccountId', '==', walletId), orderBy('date', 'desc'), limit(HISTORY_CAP)) : null), [uid, preview, walletId]),
-  );
-  const checks = useFirestoreCollection<FirestoreReconciliation>(
-    useMemo(() => (uid && !preview ? query(reconciliationsRef(uid), orderBy('performedAt', 'desc'), limit(30)) : null), [uid, preview]),
-  );
+  const tx = useRecords('transactions', (t) => t.accountId === walletId, [walletId], !(uid && !preview));
+  const out = useRecords('transfers', (t) => t.fromAccountId === walletId, [walletId], !(uid && !preview));
+  const into = useRecords('transfers', (t) => t.toAccountId === walletId, [walletId], !(uid && !preview));
+  const checks = useChecks(!uid || Boolean(preview));
 
   return useMemo((): { rows: LedgerRow[]; checks: CheckDoc[]; payments: DuePayment[]; loading: boolean; capped: boolean; error: Error | null } => {
     if (preview) return { rows: rowsFor(sampleWalletRows(), walletId), checks: SAMPLE_CHECKS, payments: samplePayments(walletId), loading: false, capped: false, error: null };

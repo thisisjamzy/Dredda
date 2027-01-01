@@ -7,7 +7,7 @@ import { withDebtPlan } from '../../src/core/shared/firestore/debtPlanItems';
 import { dueMonths, monthEntries } from '../../src/core/shared/budget/paidEarly';
 import { monthBudgetFrom } from '../../src/core/shared/hooks/useMonthBudget';
 import { monthTotals } from '../../src/core/shared/budget/monthTotals';
-import type { FirestoreBucket, FirestoreBucketLineItem, FirestoreDebt, FirestoreRepayment, FirestoreTransaction } from '../../src/core/shared/firestore/types';
+import type { FirestoreBucket, FirestoreBucketLineItem, FirestoreDebt, FirestoreRepayment } from '../../src/core/shared/firestore/types';
 import { debtSourceOf } from '../../src/entities/Money/api/useDebts';
 import { investmentSourceOf } from '../../src/entities/Money/api/useInvestments';
 import { investmentView } from '../../src/entities/Money/model/investments';

@@ -20,7 +20,7 @@ export function Sums({ lines }: { lines: [label: string, value: number | string]
 }
 
 /** What went wrong, then Cancel and the action. */
-export function Actions({ onCancel, onSave, busy, error, disabled = false, children }: { onCancel: () => void; onSave: () => void; busy: boolean; error: string | null; disabled?: boolean; children: ReactNode }) {
+export function Actions({ onCancel, onSave, busy, error, disabled = false, cancel = 'Cancel', children }: { onCancel: () => void; onSave: () => void; busy: boolean; error: string | null; disabled?: boolean; cancel?: string; children: ReactNode }) {
   return (
     <>
       {error && (
@@ -30,7 +30,7 @@ export function Actions({ onCancel, onSave, busy, error, disabled = false, child
       )}
       <div className={styles.actions}>
         <Button variant="secondary" onClick={onCancel} disabled={busy}>
-          Cancel
+          {cancel}
         </Button>
         <Button onClick={onSave} loading={busy} disabled={disabled}>
           {children}

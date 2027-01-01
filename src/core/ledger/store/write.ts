@@ -62,6 +62,17 @@ export async function createLedger(db: Firestore, uid: string, g: Pick<Ledger, '
   });
 }
 
+/** What one action changes. `before` is the entry as the person saw it, or null for a new one. */
+export interface Together {
+  baskets?: Basket[];
+  items?: Item[];
+  changes?: Change[];
+  categories?: Category[];
+  /** Details of wallets already there. Their balances only follow entries. */
+  wallets?: Wallet[];
+  entries?: { before: Entry | null; after: Entry }[];
+}
+
 export function openStore({ db, ledgerId, uid }: StoreFor) {
   const ref = <K extends Kind>(kind: K, id: string) => recordRef(db, ledgerId, kind, id);
   const newId = () => doc(listRef(db, ledgerId, 'history')).id;
@@ -229,19 +240,24 @@ export function openStore({ db, ledgerId, uid }: StoreFor) {
     if (diff) past(t, `${kind}/${next.id}`, (next as { visibility?: string }).visibility === 'deleted' ? 'deleted' : 'edited', diff);
   }
 
-  /** `seen` is what the phone has: it knows what is in the basket and beside it. */
-  async function saveBasket(basket: Basket, seen: Book): Promise<void> {
-    const book = bookOf({ ...seen, baskets: [...seen.baskets.filter((b) => b.id !== basket.id), basket] });
-    if (!basket.name.trim()) throw new Refused('Give it a name.');
-    for (const i of book.itemsIn.get(basket.id) ?? []) {
-      const no = itemRefusal(basket, i.direction);
-      if (no) throw new Refused(`"${i.name}" does not fit in this kind of basket.`);
-    }
+  /** Why a basket cannot be saved as it is, given everything beside it. */
+  function basketRefusal(basket: Basket, book: Book): string | null {
+    if (!basket.name.trim()) return 'Give it a name.';
+    if (basket.visibility === 'deleted') return null;
+    for (const i of book.itemsIn.get(basket.id) ?? []) if (itemRefusal(basket, i.direction)) return `"${i.name}" does not fit in this kind of basket.`;
     const share = basket.savings?.share;
     if (share) {
       const all = book.baskets.filter((b) => b.visibility !== 'deleted' && b.savings?.share?.walletId === share.walletId).reduce((n, b) => n + b.savings!.share!.percent, 0);
-      if (!(share.percent > 0) || all > 100) throw new Refused('The shares of this wallet come to more than 100 %.');
+      if (!(share.percent > 0) || all > 100) return 'The shares of this wallet come to more than 100 %.';
     }
+    return basket.insideId ? insideRefusal(book, basket.id, basket.insideId) : null;
+  }
+
+  /** `seen` is what the phone has: it knows what is in the basket and beside it. */
+  async function saveBasket(basket: Basket, seen: Book): Promise<void> {
+    const book = bookOf({ ...seen, baskets: [...seen.baskets.filter((b) => b.id !== basket.id), basket] });
+    const wrong = basketRefusal({ ...basket, insideId: null }, book);
+    if (wrong) throw new Refused(wrong);
     const going = basket.visibility === 'deleted';
     const inner = going ? (seen.inside.get(basket.id) ?? []) : [];
     await save(db, async (t) => {
@@ -265,6 +281,75 @@ export function openStore({ db, ledgerId, uid }: StoreFor) {
       const no = item.visibility === 'deleted' ? null : itemRefusal(basket, item.direction);
       if (no) throw new Refused(no);
       put(t, 'items', there.get(item.id), item);
+    });
+  }
+
+  /**
+   * Everything one action changes, in one save: lines and baskets with the
+   * entries that go with them. `seen` is what the phone has.
+   */
+  async function commit(all: Together, seen: Book, today: Day): Promise<void> {
+    const over = <T extends { id: string }>(list: T[], more: T[] = []) => [...list.filter((x) => !more.some((y) => y.id === x.id)), ...more];
+    const after = bookOf({ ...seen, baskets: over(seen.baskets, all.baskets), items: over(seen.items, all.items), changes: over(seen.changes, all.changes) });
+    for (const b of all.baskets ?? []) {
+      const no = basketRefusal(b, after);
+      if (no) throw new Refused(no);
+    }
+    for (const i of all.items ?? []) {
+      if (!i.name.trim()) throw new Refused('Give it a name.');
+      const b = after.basket.get(i.basketId);
+      const no = i.visibility === 'deleted' ? null : !b || b.visibility === 'deleted' ? 'That basket no longer exists.' : itemRefusal(b, i.direction);
+      if (no) throw new Refused(no);
+    }
+    const pick = (e: Entry, itemId: string | null, set: string[]) => {
+      const i = itemId && !set.length ? after.item.get(itemId) : null;
+      return i ? choosePeriods(after, i, e.day, e.month) : set;
+    };
+    const withPeriods = (e: Entry): Entry => settle({ ...e, forPeriods: pick(e, e.forItemId, e.forPeriods), sourcePeriods: e.type === 'in' || e.type === 'off_book' ? pick(e, e.sourceItemId, e.sourcePeriods) : e.sourcePeriods });
+
+    await save(db, async (t) => {
+      const wanted = all.entries ?? [];
+      const [there, baskets, items, changes, categories, wallets] = await Promise.all([
+        read(t, 'entries', wanted.map((m) => m.after.id)),
+        read(t, 'baskets', (all.baskets ?? []).map((x) => x.id)),
+        read(t, 'items', (all.items ?? []).map((x) => x.id)),
+        read(t, 'changes', (all.changes ?? []).map((x) => x.id)),
+        read(t, 'categories', (all.categories ?? []).map((x) => x.id)),
+        read(t, 'wallets', (all.wallets ?? []).map((x) => x.id)),
+      ]);
+      // The same save sent twice.
+      const fresh = wanted.filter((m) => !m.before);
+      if (fresh.length && fresh.every((m) => there.has(m.after.id))) return;
+      const moves = wanted.map((m) => {
+        const now = there.get(m.after.id) ?? null;
+        if (m.before ? !now : now) throw new Refused(m.before ? 'This is no longer there. Look again.' : 'Part of this is already saved. Look again.');
+        if (now && m.before && now.version !== m.before.version) throw new Refused('Someone else changed this. Look again.');
+        return { before: now, after: withPeriods({ ...m.after, version: now ? now.version + 1 : 1, createdBy: now?.createdBy ?? uid, createdAt: now?.createdAt ?? m.after.createdAt, updatedBy: uid }) };
+      });
+      if (moves.length) {
+        const gaps = await gapsOf(t, moves.flatMap((m) => [...(m.before ? [m.before] : []), m.after]));
+        const found = await around(t, [...moves.flatMap((m) => [...(m.before ? [m.before] : []), m.after]), ...gaps.values()]);
+        const book = bookOf({ ...found, baskets: over(found.baskets, all.baskets), items: over(found.items, all.items), entries: [], changes: [] });
+        for (const { before, after: e } of moves) {
+          if (before?.checkId && (e.status === 'deleted' || gapOf(e) !== gapOf(before))) throw new Refused('A balance check found this. Explain it or accept it instead.');
+          const no = before ? editRefusal(book, before, before.version, e) : refusal(book, e);
+          if (no) throw new Refused(no);
+        }
+        saveEntries(t, book, moves, gaps, today);
+      }
+      for (const w of all.wallets ?? []) {
+        const now = wallets.get(w.id);
+        if (!now) throw new Refused('This wallet no longer exists.');
+        const { balance: _b, lastEntryId: _l, createdAt: _c, updatedAt: _u, currency: _k, ...rest } = w;
+        const diff = changed(now, { ...now, ...rest });
+        if (!diff) continue;
+        t.update(ref('wallets', w.id), { ...rest, updatedAt: serverNow() });
+        past(t, `wallets/${w.id}`, w.visibility === 'deleted' ? 'deleted' : 'edited', diff);
+      }
+      for (const b of all.baskets ?? []) put(t, 'baskets', baskets.get(b.id), b);
+      for (const i of all.items ?? []) put(t, 'items', items.get(i.id), i);
+      for (const c of all.changes ?? []) put(t, 'changes', changes.get(c.id), c);
+      for (const c of all.categories ?? []) put(t, 'categories', categories.get(c.id), c);
     });
   }
 
@@ -343,6 +428,26 @@ export function openStore({ db, ledgerId, uid }: StoreFor) {
     }
   }
 
+  /** Takes a check back: what it found and nobody explained goes, and those wallets show Dredda's own figure again. Entries recorded since stay. */
+  async function undoCheck(checkId: string, seen: Book, today: Day): Promise<void> {
+    const ids = seen.entries.filter((e) => e.checkId === checkId).map((e) => e.id);
+    await save(db, async (t) => {
+      const [check, there] = await Promise.all([read(t, 'checks', [checkId]), read(t, 'entries', ids)]);
+      if (!check.size) throw new Refused('This check is no longer there.');
+      const list = [...there.values()].filter((e) => e.status === 'active');
+      if (list.length) {
+        const book = await around(t, list);
+        const moves = list.map((before) => ({ before, after: { ...before, status: 'deleted' as const, version: before.version + 1 } }));
+        for (const m of moves) {
+          const no = editRefusal(book, m.before, m.before.version, m.after);
+          if (no) throw new Refused(no);
+        }
+        saveEntries(t, book, moves, new Map(), today);
+      }
+      t.update(ref('checks', checkId), { undoneAt: serverNow() });
+    });
+  }
+
   /** Fixes a month's figures. `seen` must be everything in the ledger. */
   async function closeMonth(month: Month, seen: Book, today: Day): Promise<void> {
     await save(db, async (t) => {
@@ -352,16 +457,16 @@ export function openStore({ db, ledgerId, uid }: StoreFor) {
       const no = closeRefusal(book, month, today);
       if (no) throw new Refused(no);
       const before = months.get(month);
-      t.set(ref('months', month), { id: month, snoozed: before?.snoozed ?? [], reviewedAt: before?.reviewedAt ?? serverNow(), status: 'closed', ...monthEnd(book, month), closedAt: serverNow() });
+      t.set(ref('months', month), { id: month, snoozed: before?.snoozed ?? [], settled: before?.settled ?? [], reviewedAt: before?.reviewedAt ?? serverNow(), status: 'closed', ...monthEnd(book, month), closedAt: serverNow() });
     });
   }
 
   /** A month's own notes: what was put off, and whether it was looked over. */
-  async function saveMonth(month: Month, patch: Partial<Pick<MonthRecord, 'snoozed' | 'reviewedAt'>>): Promise<void> {
+  async function saveMonth(month: Month, patch: Partial<Pick<MonthRecord, 'snoozed' | 'reviewedAt' | 'settled'>>): Promise<void> {
     await save(db, async (t) => {
       const before = (await read(t, 'months', [month])).get(month);
       if (before) t.update(ref('months', month), patch);
-      else t.set(ref('months', month), { id: month, status: 'open', wallets: null, baskets: null, snoozed: [], reviewedAt: null, closedAt: null, ...patch });
+      else t.set(ref('months', month), { id: month, status: 'open', wallets: null, baskets: null, snoozed: [], settled: [], reviewedAt: null, closedAt: null, ...patch });
     });
   }
 
@@ -373,7 +478,15 @@ export function openStore({ db, ledgerId, uid }: StoreFor) {
     });
   }
 
-  return { recordEntries, editEntry, deleteEntries, restoreEntries, acceptGap, saveBasket, saveItem, setChange, undoChange, saveCategory, saveWallet, recordCheck, closeMonth, saveMonth, saveRates };
+  /** The ledger's own settings. Owners only. */
+  async function saveLedger(patch: Partial<Pick<Ledger, 'name' | 'timeZone' | 'cushion'>>): Promise<void> {
+    await save(db, async (t) => {
+      if (!(await t.get(ledgerRef(db, ledgerId))).exists()) throw new Refused('This ledger no longer exists.');
+      t.update(ledgerRef(db, ledgerId), clean(patch));
+    });
+  }
+
+  return { commit, saveLedger, recordEntries, editEntry, deleteEntries, restoreEntries, acceptGap, saveBasket, saveItem, setChange, undoChange, saveCategory, saveWallet, recordCheck, undoCheck, closeMonth, saveMonth, saveRates };
 }
 
 export type LedgerStore = ReturnType<typeof openStore>;

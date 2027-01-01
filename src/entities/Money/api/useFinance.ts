@@ -6,8 +6,9 @@
 // asked for, so it always matches Budget (as Dreda's useFinanceData did).
 // Analytics and Forecast read from here.
 
+import { useChecks, useRecords } from '@/src/core/ledger/client';
 import { useMemo } from 'react';
-import { query, Timestamp, where } from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore';
 import { incomeSubtypeOfTransaction } from '@/src/core/shared/budget/flow';
 import { withDebtPlan } from '@/src/core/shared/firestore/debtPlanItems';
 import { dueMonths, monthEntries } from '@/src/core/shared/budget/paidEarly';
@@ -16,11 +17,9 @@ import { withOtherIncome } from '@/src/core/shared/budget/otherIncome';
 import { monthReturns } from '@/src/core/shared/hooks/useMonthBudget';
 import { buildLegacyLinks, buildMonthBudget, monthKeyOf, resolveLink, type MonthBudget } from '@/src/core/shared/budget/monthBudget';
 import { toDisplay } from '@/src/core/shared/firestore/currency';
-import { useFirestoreCollection } from '@/src/core/shared/firestore/hooks';
 import { incomeLineView } from '@/src/core/shared/firestore/incomeLines';
 import { useAccounts, useCategories, useCurrencyContext } from '@/src/core/shared/firestore/queries';
-import { allocationsRef, bucketsRef, debtsRef, incomeLinesRef, investmentsRef, reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
-import { countsInFigures, type FirestoreAllocation, type FirestoreBucket, type FirestoreBucketLineItem, type FirestoreDebt, type FirestoreIncomeLine, type FirestoreInvestment, type FirestoreReconciliation, type FirestoreTransaction, type FirestoreTransfer } from '@/src/core/shared/firestore/types';
+import { countsInFigures, type FirestoreBucket, type FirestoreBucketLineItem } from '@/src/core/shared/firestore/types';
 import { useBucketLineItemsByBucket } from '@/src/core/shared/hooks/useBucketLineItemsByBucket';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { plansIn } from '@/src/core/viewmodels/incomeLines';
@@ -53,17 +52,17 @@ export function useFinance(from: Date): FinanceData {
   const uid = preview === false ? user?.uid : undefined;
   const since = useMemo(() => Timestamp.fromDate(from), [from]);
 
-  const txs = useFirestoreCollection<FirestoreTransaction>(useMemo(() => (uid ? query(transactionsRef(uid), where('date', '>=', since)) : null), [uid, since]));
-  const transfers = useFirestoreCollection<FirestoreTransfer>(useMemo(() => (uid ? query(transfersRef(uid), where('date', '>=', since)) : null), [uid, since]));
-  const checks = useFirestoreCollection<FirestoreReconciliation>(useMemo(() => (uid ? query(reconciliationsRef(uid), where('performedAt', '>=', since)) : null), [uid, since]));
-  const allocations = useFirestoreCollection<FirestoreAllocation>(useMemo(() => (uid ? query(allocationsRef(uid)) : null), [uid]));
-  const buckets = useFirestoreCollection<FirestoreBucket>(useMemo(() => (uid ? query(bucketsRef(uid)) : null), [uid]));
-  const lines = useFirestoreCollection<FirestoreIncomeLine>(useMemo(() => (uid ? query(incomeLinesRef(uid)) : null), [uid]));
-  const investments = useFirestoreCollection<FirestoreInvestment>(useMemo(() => (uid ? query(investmentsRef(uid)) : null), [uid]));
+  const txs = useRecords('transactions', (x) => x.date.toMillis() >= since.toMillis(), [since], !uid);
+  const transfers = useRecords('transfers', (x) => x.date.toMillis() >= since.toMillis(), [since], !uid);
+  const checks = useChecks(!uid);
+  const allocations = useRecords('allocations', null, [], !uid);
+  const buckets = useRecords('buckets', null, [], !uid);
+  const lines = useRecords('incomeLines', null, [], !uid);
+  const investments = useRecords('investments', null, [], !uid);
   const anyInvestment = investments.data.length > 0;
-  const invested = useFirestoreCollection<FirestoreTransaction>(useMemo(() => (uid && anyInvestment ? query(transactionsRef(uid), where('linkedInvestmentId', '>', '')) : null), [uid, anyInvestment]));
+  const invested = useRecords('transactions', (t) => Boolean(t.linkedInvestmentId), [], !(uid && anyInvestment));
   const { itemsByBucket: storedItems, loading: itemsLoading } = useBucketLineItemsByBucket(buckets.data);
-  const debts = useFirestoreCollection<FirestoreDebt>(useMemo(() => (uid ? query(debtsRef(uid)) : null), [uid]));
+  const debts = useRecords('debts', null, [], !uid);
   const { data: accounts, loading: accountsLoading } = useAccounts();
   const { data: categories, loading: categoriesLoading } = useCategories();
   const { ctx, loading: ctxLoading } = useCurrencyContext();
@@ -164,7 +163,11 @@ export function useFinance(from: Date): FinanceData {
       loading: loading && !failed,
       failed,
       txs: rows,
-      transfers: moved.map((t) => ({ id: t.id, date: t.date.toDate(), fromId: t.fromAccountId, charges: inWallet(t.charges ?? 0, t.fromAccountId) })),
+      transfers: [
+        ...moved.map((t) => ({ id: t.id, date: t.date.toDate(), fromId: t.fromAccountId, charges: inWallet(t.charges ?? 0, t.fromAccountId) })),
+        // Spending with a charge on top, such as a Mobile Money fee.
+        ...dated.flatMap((t) => { const fee = (t as { charges?: number }).charges; return fee ? [{ id: t.id, date: t.date.toDate(), fromId: t.accountId, charges: inWallet(fee, t.accountId) }] : []; }),
+      ],
       savingsFlows,
       wallets: accounts
         .filter((a) => !a.archived)

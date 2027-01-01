@@ -1,23 +1,38 @@
-// Reconciling and reverting, with Dreda's own writes
-// (core/shared/firestore/unaccountedBalance.ts).
+// Counting wallets, and taking a count back. Each wallet that differs then
+// shows what was counted, and the difference waits to be explained.
 
+import { Timestamp } from 'firebase/firestore';
+import { openLedger, todayHere } from '@/src/core/ledger/client';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
-import { performReconciliation, previewRevertReconciliation, revertReconciliation } from '@/src/core/shared/firestore/unaccountedBalance';
+import { Draft, type Undo } from './ledgerDraft';
 
-/** Sets each counted wallet to what was counted; the gap goes to unaccounted money. */
-export const reconcileWallets = (uid: string, reported: Record<string, number>) => performReconciliation(uid, reported);
+/** Sets each counted wallet to what was counted. */
+export async function reconcileWallets(_uid: string, reported: Record<string, number>): Promise<void> {
+  const { store, book } = openLedger();
+  const wallets = Object.fromEntries(Object.entries(reported).map(([id, held]) => [id, { held, dredda: book.wallet.get(id)?.balance ?? 0 }]));
+  await store.recordCheck({ id: crypto.randomUUID(), at: Timestamp.now(), from: null, to: todayHere(), wallets, notes: null });
+}
 
 export interface RevertWords {
-  /** Entries logged after the check, which reverting deletes. */
+  /** Entries reverting would delete. None now: what was recorded since stays. */
   entries: number;
-  /** Later checks undone with it. */
   laterChecks: number;
   wallets: number;
 }
 
-export async function revertPreview(uid: string, id: string): Promise<RevertWords> {
-  const plan = await previewRevertReconciliation(uid, id);
-  return { entries: plan.entries.length, laterChecks: Math.max(0, plan.checkIds.length - 1), wallets: plan.balances.length };
+export async function revertPreview(_uid: string, id: string): Promise<RevertWords> {
+  const { book } = openLedger();
+  return { entries: 0, laterChecks: 0, wallets: book.active.filter((e) => e.checkId === id).length };
 }
 
-export const revertCheck = (uid: string, id: string, ctx: CurrencyContext) => revertReconciliation(uid, id, ctx);
+export async function revertCheck(_uid: string, id: string, _ctx?: CurrencyContext): Promise<void> {
+  const { store, book } = openLedger();
+  await store.undoCheck(id, book, todayHere());
+}
+
+/** Stop asking about money that could not be explained. It stays in the history. */
+export async function acceptUnexplained(ids: string[]): Promise<Undo> {
+  const d = new Draft();
+  for (const id of ids) d.setEntry(id, { reason: 'accepted' });
+  return d.save();
+}

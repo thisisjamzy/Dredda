@@ -1,27 +1,14 @@
-// Export data: reads what each part of the export holds, once, from the
-// same Firestore data as Dreda. Transactions go through the ledger the
+// Export data: what each part of the export holds, from the open ledger.
+// Transactions go through the ledger the
 // Transactions page shows (ledgerTxOf, ledgerRows); budgets through
 // monthBudgetFrom, as the Budget page builds them.
 
-import { getCountFromServer, getDocs, limit, orderBy, query, Timestamp, where, type CollectionReference, type Query } from 'firebase/firestore';
+import { ledgerOpened } from '@/src/core/ledger/client';
+import { checksOf } from '@/src/core/ledger/store';
+import { checkRecords, type PageRecords } from '@/src/core/ledger/view/records';
 import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
-import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
-import { toDisplay } from '@/src/core/shared/firestore/currency';
-import { accountsRef, allocationsRef, bucketLineItemsRef, bucketsRef, categoriesRef, incomeLinesRef, investmentsRef, overspendJustificationsRef, reconciliationsRef, transactionsRef, transfersRef } from '@/src/core/shared/firestore/refs';
-import {
-  countsInFigures,
-  type FirestoreAccount,
-  type FirestoreAllocation,
-  type FirestoreBucket,
-  type FirestoreBucketLineItem,
-  type FirestoreCategory,
-  type FirestoreIncomeLine,
-  type FirestoreInvestment,
-  type FirestoreOverspendJustification,
-  type FirestoreReconciliation,
-  type FirestoreTransaction,
-  type FirestoreTransfer,
-} from '@/src/core/shared/firestore/types';
+import { toDisplay, type CurrencyContext } from '@/src/core/shared/firestore/currency';
+import { countsInFigures } from '@/src/core/shared/firestore/types';
 import { monthBudgetFrom } from '@/src/core/shared/hooks/useMonthBudget';
 import { DEFAULT_TIME_ZONE } from '@/src/core/viewmodels/transactionTime';
 import { repeatsOf } from '../model/archivedBaskets';
@@ -71,14 +58,12 @@ const SAMPLE_NOW = new Date(2026, 11, 15, 10);
 const SAMPLE_FIRST = new Date(2026, 0, 1);
 const inWindow = (d: Date, w: { from: Date; to: Date } | null) => !w || (d >= w.from && d <= w.to);
 
-function dated<T>(ref: CollectionReference<T>, w: { from: Date; to: Date } | null, field = 'date'): Query<T> {
-  return w ? query(ref, where(field, '>=', Timestamp.fromDate(w.from)), where(field, '<=', Timestamp.fromDate(w.to))) : query(ref);
+/** The open ledger's records, and its balance checks. */
+async function everything() {
+  const l = await ledgerOpened();
+  return { r: l.records, checks: checkRecords(await checksOf(l.db, l.ledger.id), '') };
 }
-
-async function firstRecord(uid: string): Promise<Date | null> {
-  const snap = await getDocs(query(transactionsRef(uid), orderBy('date', 'asc'), limit(1)));
-  return snap.docs[0]?.data().date.toDate() ?? null;
-}
+const first = (r: PageRecords): Date | null => r.transactions.reduce<Date | null>((at, t) => (!at || t.date.toDate() < at ? t.date.toDate() : at), null);
 
 /** How much each part holds, for the list of what to export. */
 export async function exportCounts(uid: string | null, range: ExportRange, now: Date): Promise<ExportCounts> {
@@ -93,22 +78,14 @@ export async function exportCounts(uid: string | null, range: ExportRange, now: 
       checks: SAMPLE_STORED_CHECKS.filter((c) => inWindow(c.performedAt, w)).length,
     };
   }
-  const [tx, tr, buckets, accounts, checks, first] = await Promise.all([
-    getCountFromServer(dated(transactionsRef(uid), w)),
-    getCountFromServer(dated(transfersRef(uid), w)),
-    getDocs(bucketsRef(uid)),
-    getDocs(accountsRef(uid)),
-    getCountFromServer(dated(reconciliationsRef(uid), w, 'performedAt')),
-    firstRecord(uid),
-  ]);
-  const baskets = buckets.docs.map((d) => d.data()).filter((b) => !b.managed);
+  const { r, checks } = await everything();
   return {
-    transactions: tx.data().count + tr.data().count,
-    baskets: baskets.length,
-    items: baskets.reduce((s, b) => s + (b.lineItemCount ?? 0), 0),
-    wallets: accounts.docs.filter((d) => !d.data().isSystemWallet).length,
-    months: monthsIn(range, now, first).length,
-    checks: checks.data().count,
+    transactions: [...r.transactions, ...r.transfers].filter((t) => inWindow(t.date.toDate(), w)).length,
+    baskets: r.buckets.length,
+    items: r.buckets.reduce((n, b) => n + (r.itemsByBucket[b.id]?.length ?? 0), 0),
+    wallets: r.accounts.length,
+    months: monthsIn(range, now, first(r)).length,
+    checks: checks.filter((c) => inWindow(c.performedAt.toDate(), w)).length,
   };
 }
 
@@ -169,32 +146,12 @@ export async function loadExport(uid: string | null, sets: ExportSet[], range: E
   const want = (s: ExportSet) => sets.includes(s);
   const w = rangeWindow(range, now);
   const needLedger = want('transactions');
-  const needBudgets = want('budgets');
-  const months = needBudgets ? monthsIn(range, now, await firstRecord(uid)) : [];
-  const budgetWindow = months.length ? { from: new Date(`${months[0]}-01T00:00:00`), to: new Date(new Date(`${months[months.length - 1]}-01T00:00:00`).getFullYear(), Number(months[months.length - 1].slice(5)) , 0, 23, 59, 59, 999) } : null;
-  const txWindow = needLedger ? w : budgetWindow;
-  const get = <T,>(on: boolean, q: () => Query<T>) => (on ? getDocs(q()).then((s) => s.docs.map((d) => ({ ...d.data(), id: d.id }) as T)) : Promise.resolve([] as T[]));
-
-  const [txs, trs, buckets, accounts, categories, checks, linkedEver, allocations, justifications, incomeLines, investments, invested] = await Promise.all([
-    get<FirestoreTransaction>(needLedger || needBudgets, () => dated(transactionsRef(uid), txWindow)),
-    get<FirestoreTransfer>(needLedger || needBudgets, () => dated(transfersRef(uid), txWindow)),
-    get<FirestoreBucket>(want('baskets') || needBudgets, () => query(bucketsRef(uid))),
-    get<FirestoreAccount>(true, () => query(accountsRef(uid))),
-    get<FirestoreCategory>(want('baskets') || needBudgets, () => query(categoriesRef(uid))),
-    get<FirestoreReconciliation>(want('unaccounted'), () => dated(reconciliationsRef(uid), w, 'performedAt')),
-    get<FirestoreTransaction>(needBudgets, () => query(transactionsRef(uid), where('bucketItem', '!=', null))),
-    get<FirestoreAllocation>(needBudgets, () => query(allocationsRef(uid))),
-    get<FirestoreOverspendJustification>(needBudgets, () => query(overspendJustificationsRef(uid))),
-    get<FirestoreIncomeLine>(needBudgets, () => query(incomeLinesRef(uid))),
-    get<FirestoreInvestment>(needBudgets, () => query(investmentsRef(uid))),
-    get<FirestoreTransaction>(needBudgets, () => query(transactionsRef(uid), where('linkedInvestmentId', '>', ''))),
-  ]);
-  const itemsByBucket: Record<string, FirestoreBucketLineItem[]> = {};
-  await Promise.all(
-    buckets.map(async (b) => {
-      itemsByBucket[b.id] = (await getDocs(bucketLineItemsRef(uid, b.id))).docs.map((d) => ({ ...d.data(), id: d.id }));
-    }),
-  );
+  const { r, checks: allChecks } = await everything();
+  const months = want('budgets') ? monthsIn(range, now, first(r)) : [];
+  const { transactions: txs, transfers: trs, buckets, itemsByBucket, accounts, categories, allocations, justifications, incomeLines, investments } = r;
+  const linkedEver = txs.filter((t) => t.bucketItem);
+  const invested = txs.filter((t) => t.linkedInvestmentId);
+  const checks = allChecks.filter((c) => inWindow(c.performedAt.toDate(), w));
 
   const ledger = needLedger
     ? ledgerRows(
@@ -241,7 +198,7 @@ export async function loadExport(uid: string | null, sets: ExportSet[], range: E
       timeZone,
       ledger,
       baskets,
-      wallets: accounts.filter((a) => !a.isSystemWallet).map((a) => ({ name: a.name, type: a.type, currency: a.currency, balance: a.currentBalance, archived: a.archived })),
+      wallets: accounts.map((a) => ({ name: a.name, type: a.type, currency: a.currency, balance: a.currentBalance, archived: a.archived })),
       budgets,
       checks: checks
         .map((c) => checkSummary({ id: c.id, performedAt: c.performedAt.toDate(), reportedBalances: c.reportedBalances ?? {}, ledgerBalancesAtTime: c.ledgerBalancesAtTime ?? {}, adjustments: c.adjustments }))

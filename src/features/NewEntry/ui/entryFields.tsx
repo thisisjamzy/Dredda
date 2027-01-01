@@ -33,7 +33,8 @@ import {
   withPlanned,
   withType,
   entryWalletName,
-  UNACCOUNTED_WALLET,
+  canCharge,
+  UNPLANNED_WHY,
   type EntryDraft,
   type EntryLookups,
   type EntryType,
@@ -118,16 +119,19 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
   };
   const d = draft;
   const usable = look.wallets.filter((w) => !w.frozen);
+  const investment = investmentOf(d, look);
   const walletName = (id: string | null) => entryWalletName(look, id) ?? 'Choose a wallet';
   const walletList = (key: 'fromId' | 'toId', list: EntryWallet[], then: FieldId | null) => (
     <ul role="menu" className={styles.choices}>
       {list.map((w) => (
         <Choice key={w.id} label={w.name} note={`${fcfa(w.balance)}${w.savings ? ', savings' : ''}`} chosen={d[key] === w.id} onPick={() => pick({ ...d, [key]: w.id }, then)} />
       ))}
-      {/* Spending from money that cannot be traced (James, 26 December 2026): an expense only. */}
-      {key === 'fromId' && d.type === 'expense' && (
-        <Choice label={UNACCOUNTED_WALLET.name} note={UNACCOUNTED_WALLET.note} chosen={d.fromId === UNACCOUNTED_WALLET.id} onPick={() => pick({ ...d, fromId: UNACCOUNTED_WALLET.id }, then)} />
-      )}
+      {/* What a balance check found and nothing explains yet: money missing for spending, extra for income. */}
+      {(look.unexplained ?? [])
+        .filter((g) => (key === 'fromId' ? d.type === 'expense' && g.amount < 0 : d.type === 'income' && !d.borrowed && !investment && g.amount > 0))
+        .map((g) => (
+          <Choice key={g.id} label={g.name} note={`${fcfa(Math.abs(g.amount))} ${g.amount < 0 ? 'missing' : 'extra'}. Its balance stays as you counted it`} chosen={d[key] === g.id} onPick={() => pick({ ...d, [key]: g.id }, then)} />
+        ))}
     </ul>
   );
 
@@ -148,7 +152,6 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
   const owed = debt?.side === 'owed';
   const borrowed = d.type === 'income' && d.borrowed;
   const investments = d.type === 'income' && !types ? (look.investments ?? []) : [];
-  const investment = investmentOf(d, look);
   // The return due on the entry's day, and the one it is for (a link can name an older one).
   const dueThatDay = investment?.dueOn(d.day) ?? null;
   const answered = investment && d.investmentDue ? investment.dueOn(d.investmentDue) : null;
@@ -156,6 +159,19 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
 
   const fields: EntryField[] = [];
   const add = (f: Omit<EntryField, 'key'> & { key?: string }) => fields.push({ key: f.id, ...f });
+
+  const wallet = look.wallets.find((w) => w.id === d.fromId);
+  /** Charges: on any money going out. A Mobile Money wallet shows the box at once; elsewhere it is one tap away. */
+  const addCharge = () => {
+    if (!canCharge(d, look)) return;
+    const box = <TextField label={d.type === 'transfer' ? 'What the move cost' : 'Charges'} inputMode="decimal" value={d.charge} placeholder="0" suffix="FCFA" hint="Taken from the wallet, on top of the amount." onChange={(e) => onChange({ ...d, charge: typedAmount(e.target.value) })} />;
+    add({
+      id: 'charge',
+      label: 'Charges',
+      value: Number(d.charge) > 0 ? `${group(Number(d.charge))} FCFA, recorded as a cost` : 'None',
+      ...(wallet?.charges ? { inline: <div className={styles.chargeBox}>{box}</div> } : { body: box }),
+    });
+  };
 
   const ei = d.type === 'expense' || d.type === 'income';
   const plannedWord = d.type === 'income' ? { ask: 'Did you expect it?', yes: 'Expected', no: 'Unexpected' } : { ask: 'Was it planned?', yes: 'Planned', no: 'Not planned' };
@@ -165,18 +181,22 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
       <Segmented quiet label={plannedWord.ask} value={d.notPlanned ? 'no' : 'yes'} options={[{ value: 'yes', label: plannedWord.yes }, { value: 'no', label: plannedWord.no }]} onChange={(v) => pick(withPlanned(d, v === 'yes'), v === 'yes' ? 'basket' : null)} />
     </div>
   ) : null;
+  /** "What kind was it?" Tapping the chosen one again takes it back: it can be left out. */
   const emergencyControl =
     d.type === 'expense' && d.notPlanned ? (
-      <Switch
-        label={
-          <>
-            This was an emergency<span className={styles.asterisk}>*</span>
-          </>
-        }
-        checked={d.emergency}
-        onChange={(on) => onChange({ ...d, emergency: on })}
-        className={styles.emergencySwitch}
-      />
+      <fieldset className={styles.why}>
+        <legend className={styles.plannedAsk}>What kind was it?</legend>
+        <div className={styles.whyRow}>
+          {UNPLANNED_WHY.map((w) => {
+            const on = (d.why ?? (d.emergency ? 'emergency' : null)) === w.value;
+            return (
+              <PressButton key={w.value} type="button" className={`${styles.whyChoice} ${on ? styles.whyOn : ''}`} aria-pressed={on} title={w.note} onClick={() => onChange({ ...d, why: on ? null : w.value, emergency: !on && w.value === 'emergency' })}>
+                {w.label}
+              </PressButton>
+            );
+          })}
+        </div>
+      </fieldset>
     ) : null;
   const whatField = (
     <label className={styles.what}>
@@ -238,7 +258,10 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
     const walletKey = d.type === 'income' ? 'toId' : 'fromId';
     const walletField: EntryField = { id: d.type === 'income' ? 'to' : 'from', key: 'wallet', label: d.type === 'income' ? 'Into wallet' : 'From wallet', value: walletName(d[walletKey]), body: walletList(walletKey, usable, null) };
     // Not planned: what it was and its category come first, as the design lists them.
-    if (!d.notPlanned) add(walletField);
+    if (!d.notPlanned) {
+      add(walletField);
+      if (d.type === 'expense') addCharge();
+    }
     if (investment) add({ id: 'category', label: 'Category', value: 'Investment returns, set for you', fixed: true });
     else if (d.notPlanned)
       add({
@@ -269,7 +292,10 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
         ),
       });
     else if (!split) add({ id: 'category', label: 'Category', value: item ? `${item.categoryName || 'None'}, set by the item` : 'Set by the item', fixed: true });
-    if (d.notPlanned) add(walletField);
+    if (d.notPlanned) {
+      add(walletField);
+      if (d.type === 'expense') addCharge();
+    }
     // Which income it came out of, so Income can show it beside the plan.
     if (d.type === 'expense' && d.notPlanned && (look.incomes?.length || d.incomeId)) {
       const from = paidFromIncome(d, look);
@@ -318,12 +344,7 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
   if (d.type === 'transfer') {
     add({ id: 'from', label: 'From', value: walletName(d.fromId), body: walletList('fromId', usable, 'to') });
     add({ id: 'to', label: 'To', value: walletName(d.toId), body: walletList('toId', usable.filter((w) => w.id !== d.fromId), null) });
-    add({
-      id: 'charge',
-      label: 'Charge',
-      value: Number(d.charge) > 0 ? `${group(Number(d.charge))} FCFA, recorded as a cost` : 'None',
-      body: <TextField label="What the move cost" inputMode="decimal" value={d.charge} placeholder="0" suffix="FCFA" hint="Taken from the first wallet, on top of the amount." onChange={(e) => onChange({ ...d, charge: typedAmount(e.target.value) })} />,
-    });
+    addCharge();
   }
 
   if (d.type === 'debt') {
@@ -363,6 +384,7 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
       });
     }
     add({ id: 'from', label: owed ? 'Into wallet' : 'From wallet', value: walletName(d.fromId), body: walletList('fromId', usable, null) });
+    addCharge();
   }
 
   const calendar = <RangeCalendar single from={dayToDate(d.day)} to={dayToDate(d.day)} max={now} onPick={(day) => pick(withDay(d, dayOfDate(day), investment))} />;
@@ -453,7 +475,7 @@ export function useEntryFields({ draft, look, now, onChange, types, split = fals
 
   if (split && ei && d.notPlanned) {
     add({ id: 'planned', label: plannedWord.ask, value: plannedWord.no, inline: plannedControl });
-    if (emergencyControl) add({ id: 'emergency', label: 'This was an emergency', value: d.emergency ? 'Yes' : 'No', inline: <div className={styles.emergencyCell}>{emergencyControl}</div> });
+    if (emergencyControl) add({ id: 'emergency', label: 'What kind was it?', value: UNPLANNED_WHY.find((w) => w.value === d.why)?.label ?? 'Not said', inline: <div className={styles.emergencyCell}>{emergencyControl}</div> });
   }
 
   return { fields, open, setOpen, toggle, loan, dialogs, kinds, setType, planned: split ? null : plannedControl, emergency: split ? null : emergencyControl };

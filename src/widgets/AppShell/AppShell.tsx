@@ -3,7 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useHideOnOpen, useNotificationInbox, useNotificationsRunner } from '@/src/entities/Money';
+import { DeletedToast } from '@/src/features/DeleteEntries';
 import { SearchDialog } from '@/src/features/Search';
+import { BalanceWarning } from './BalanceWarning';
 import { BottomBar } from './BottomBar';
 import { CurrencyScope } from './CurrencyBanner';
 import { allPages, newEntryHref } from './navigation';
@@ -56,10 +58,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </a>
         <SideNav />
         <main id="content" className={styles.main}>
+          <BalanceWarning />
           <CurrencyScope>{children}</CurrencyScope>
         </main>
         <BottomBar />
       </div>
+      <DeletedToast />
       <SearchDialog open={searching} onClose={closeSearch} pages={allPages} keys={searchKeys()} />
       <NotificationsPanel open={notifying} onClose={closeNotifications} inbox={inbox} />
       </NotificationsContext.Provider>

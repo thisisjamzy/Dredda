@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { amountOfEntry, balanceAfter, dayOf, defaultForMonth, draftOfStored, editableTypes, editElsewhere, emptyEntry, entryFromLink, fcfa, fillLinkedInvestment, fillLinkedItem, itemOf, longDayOf, readEntry, sampleStoredEntry, saveEdit, saveEntry, SAVED_TITLE, storedTime, useEntryOptions, useLedgerEntry, useLedgerLookups, useWalletWriter, type EntryDraft, type StoredEntry } from '@/src/entities/Money';
+import { Actions, amountOfEntry, balanceAfter, dayOf, defaultForMonth, draftOfStored, editableTypes, editElsewhere, emptyEntry, entryFromLink, fcfa, fillLinkedInvestment, fillLinkedItem, itemOf, justSaved, longDayOf, readEntry, sampleStoredEntry, saveEdit, saveEntry, SAVED_TITLE, storedTime, useEntryOptions, useLedgerEntry, useLedgerLookups, useWalletWriter, type EntryDraft, type StoredEntry } from '@/src/entities/Money';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
 import { EditEntryForm, EntryForm, SavedDialog } from '@/src/features/NewEntry';
 import { usePreview } from '@/src/shared/lib/usePreview';
-import { ButtonLink, IconButton, SidePanel } from '@/src/shared/ui';
+import { ButtonLink, Dialog, IconButton, SidePanel } from '@/src/shared/ui';
 import styles from './NewEntry.module.css';
 
 /** New entry (design page Forms, section 0): every add button opens this
@@ -169,7 +169,12 @@ function NewEntry({ preview }: { preview: boolean }) {
     return `${amount}${what}.${wallet && after ? ` ${wallet.name} now has ${fcfa(after.balance)}.` : ''}`;
   }, [draft, look]);
 
-  const save = async () => {
+  // The same day, amount and wallet as one saved a moment ago: it may be the same payment.
+  const [twice, setTwice] = useState<{ description: string; at: Date } | null>(null);
+  const save = async (sure = false) => {
+    const same = sure || preview ? null : justSaved(draft);
+    if (same) return setTwice(same);
+    setTwice(null);
     const { ok } = await run((uid, ctx) => saveEntry(uid, draft, look, draft.debtId ? debtFor(draft.debtId) : null, ctx, timeZone));
     if (ok) setSaved({ title: SAVED_TITLE[draft.type], lead });
   };
@@ -194,9 +199,20 @@ function NewEntry({ preview }: { preview: boolean }) {
             const moved = next.bucketId !== draft.bucketId || next.day !== draft.day || next.type !== draft.type;
             setDraft(moved && next.forMonth === draft.forMonth ? { ...next, forMonth: defaultForMonth(next, look) } : next);
           }}
-          onSave={save}
+          onSave={() => save()}
         />
       </div>
+      <Dialog open={twice !== null} onClose={() => setTwice(null)} title="Is this another one?">
+        <div className={styles.twice}>
+          <p>
+            You saved {fcfa(amountOfEntry(draft.amount))} for the same day and wallet at {twice?.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+            {twice?.description ? `: ${twice.description}` : ''}.
+          </p>
+          <Actions onCancel={() => setTwice(null)} onSave={() => save(true)} busy={busy} error={null} cancel="Do not save it">
+            Save it too
+          </Actions>
+        </div>
+      </Dialog>
       <SavedDialog
         open={saved !== null}
         title={saved?.title ?? ''}

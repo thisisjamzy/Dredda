@@ -26,6 +26,8 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-unused-vars": ["warn", { varsIgnorePattern: "^_", argsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" }],
     },
   },
+  // A save keeps the arguments pages have always passed it, unused ones named with an underscore.
+  { files: ["src/entities/**/*.{ts,tsx}"], rules: { "@typescript-eslint/no-unused-vars": ["warn", { varsIgnorePattern: "^_", argsIgnorePattern: "^_" }] } },
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/core/ledger/store/**"],
