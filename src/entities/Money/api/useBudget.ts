@@ -133,9 +133,10 @@ export function useBudget(monthOrNull: string | null): BudgetData {
           walletId: t.accountId,
           categoryId: t.categoryId ?? null,
           type: t.type,
-          linked: Boolean(t.bucketItem),
+          // Money paid back or lent belongs to its debt: it is not spending without a plan.
+          linked: Boolean(t.bucketItem || (t.linkedDebtId && t.direction === 'Outflow')),
           itemId: t.bucketItem?.itemId ?? null,
-          emergency: !t.bucketItem && Boolean(t.emergency),
+          emergency: !t.bucketItem && !t.linkedDebtId && Boolean(t.emergency),
         };
       });
     const moves: BudgetMove[] = cur.allocations

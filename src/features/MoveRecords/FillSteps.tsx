@@ -6,7 +6,7 @@
 import { useRef, useState } from 'react';
 import { AlertTriangle, Check, Download, FileText, Upload } from 'lucide-react';
 import { fillLedger, saveFile, type MoveAnswers, type MoveStage, type Prepared } from '@/src/entities/Money';
-import { Button, PressButton } from '@/src/shared/ui';
+import { Button, PressButton, Select } from '@/src/shared/ui';
 import styles from './MoveRecords.module.css';
 
 const STAGE: Record<MoveStage, string> = {
@@ -31,8 +31,9 @@ export function useFill(from: string | null) {
       await fillLedger(uid, p, from, (stage, done, total) => setState({ at: 'running', stage, done, total }));
       setState({ at: 'done' });
     } catch (e) {
+      const rules = (e as { code?: string } | null)?.code === 'permission-denied';
       const offline = typeof navigator !== 'undefined' && !navigator.onLine;
-      setState({ at: 'stopped', why: offline ? 'The connection was lost. Nothing was opened, and your records are as they were. Try again when you are online.' : e instanceof Error ? e.message : 'Something went wrong. Nothing was opened, and your records are as they were.' });
+      setState({ at: 'stopped', why: offline ? 'The connection was lost. Nothing was opened, and your records are as they were. Try again when you are online.' : rules ? 'The database is not ready for this version of Dredda yet, so nothing was written. Your records are as they were. Try again in a few minutes.' : e instanceof Error ? e.message : 'Something went wrong. Nothing was opened, and your records are as they were.' });
     } finally {
       running.current = false;
     }
@@ -52,7 +53,7 @@ export function Progress({ state }: { state: Extract<Filling, { at: 'running' }>
 }
 
 /** What was found, and what stops it when something does. */
-export function PreparedCard({ p, onAnswers }: { p: Prepared; onAnswers: (a: MoveAnswers) => void }) {
+export function PreparedCard({ p, answers, onAnswers }: { p: Prepared; answers: MoveAnswers; onAnswers: (a: MoveAnswers) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const needed = p.questions.filter((q) => q.needed);
@@ -63,7 +64,8 @@ export function PreparedCard({ p, onAnswers }: { p: Prepared; onAnswers: (a: Mov
     try {
       const a = JSON.parse(await file.text()) as unknown;
       if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error();
-      onAnswers(a as MoveAnswers);
+      // What was answered here stays, unless the file answers it too.
+      onAnswers({ ...answers, ...(a as MoveAnswers), walletOf: { ...answers.walletOf, ...(a as MoveAnswers).walletOf } });
     } catch {
       setProblem('That file could not be read. Choose the answers file made for this move.');
     }
@@ -98,7 +100,18 @@ export function PreparedCard({ p, onAnswers }: { p: Prepared; onAnswers: (a: Mov
           </h3>
           <ul className={styles.list}>
             {needed.map((q) => (
-              <li key={q.ids.join()}>{q.words}</li>
+              <li key={q.ids.join()}>
+                {q.words}
+                {q.kind === 'wallet_unknown' && (
+                  <Select
+                    label="Which wallet was it?"
+                    className={styles.answer}
+                    value={answers.walletOf?.[q.ids[0]] ?? ''}
+                    options={[{ value: '', label: 'Choose a wallet' }, ...f.wallets.map((w) => ({ value: w.id, label: w.name }))]}
+                    onChange={(w) => onAnswers({ ...answers, walletOf: { ...answers.walletOf, [q.ids[0]]: w } })}
+                  />
+                )}
+              </li>
             ))}
             {p.failures.map((x) => (
               <li key={x}>{x}</li>

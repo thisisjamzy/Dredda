@@ -19,7 +19,7 @@ export function BringBackup() {
   const l = useLedgerData();
   const ledger = l.status === 'ready' ? l : null;
   const input = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<{ name: string; bytes: Uint8Array; prepared: Prepared } | null>(null);
+  const [file, setFile] = useState<{ name: string; bytes: Uint8Array; prepared: Prepared; answers: MoveAnswers } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const { state, fill, reset } = useFill(ledger?.ledger.id ?? null);
@@ -35,7 +35,7 @@ export function BringBackup() {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const p = await prepareFile(bytes, {}, who);
       if ('problem' in p) setProblem(p.problem);
-      else setFile({ name: f.name, bytes, prepared: p });
+      else setFile({ name: f.name, bytes, prepared: p, answers: {} });
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'That file could not be read.');
     } finally {
@@ -45,7 +45,7 @@ export function BringBackup() {
   const answer = async (answers: MoveAnswers) => {
     if (!file) return;
     const p = await prepareFile(file.bytes, answers, who);
-    if (!('problem' in p)) setFile({ ...file, prepared: p });
+    if (!('problem' in p)) setFile({ ...file, prepared: p, answers });
   };
 
   if (used && state.at === 'ready')
@@ -97,7 +97,7 @@ export function BringBackup() {
                   <span className={styles.quiet}>Made {new Date(file.prepared.exportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, unchanged since</span>
                 </span>
               </div>
-              <PreparedCard p={file.prepared} onAnswers={(a) => void answer(a)} />
+              <PreparedCard p={file.prepared} answers={file.answers} onAnswers={(a) => void answer(a)} />
               <Button block={false} disabled={!file.prepared.ready || preview !== false || !user} onClick={() => user && void fill(user.uid, file.prepared)}>
                 Bring it in
               </Button>

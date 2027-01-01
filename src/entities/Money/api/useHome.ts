@@ -6,6 +6,7 @@ import { useCategories } from '@/src/core/shared/firestore/queries';
 import { toDisplay, toDisplayAt } from '@/src/core/shared/firestore/currency';
 import { countsInFigures } from '@/src/core/shared/firestore/types';
 import { useFirebaseUser } from '@/src/core/shared/hooks/useFirebaseUser';
+import { recordedAt } from '@/src/core/shared/time/recordedAt';
 import { useMonthBudget } from '@/src/core/shared/hooks/useMonthBudget';
 import { monthKeyOf, type ItemMonth } from '@/src/core/shared/budget/monthBudget';
 import { balanceOf, billsOf, moneyToMove, orderWallets, unaccountedOf, paymentsLeft, whereItWent, type HomeItem, type HomeWallet } from '../model/home';
@@ -77,8 +78,8 @@ export function useHome() {
     const categoryName = new Map(categories.map((c) => [c.id, c.name]));
     const basketName = new Map(cur.buckets.map((b) => [b.id, b.name]));
     const recent = recentRows(
-      txDocs.filter(countsInFigures).filter((t) => !t.pairedTransferId).map((t) => ({ ...t, date: t.date.toDate(), bucketItem: t.bucketItem ?? null })),
-      trDocs.map((t) => ({ ...t, date: t.date.toDate() })),
+      txDocs.filter(countsInFigures).filter((t) => !t.pairedTransferId).map((t) => ({ ...t, date: recordedAt(t).date, bucketItem: t.bucketItem ?? null })),
+      trDocs.map((t) => ({ ...t, date: recordedAt(t).date })),
       {
         wallet: (id) => walletById.get(id)?.name ?? 'A wallet',
         category: (id) => (id ? (categoryName.get(id) ?? '') : ''),

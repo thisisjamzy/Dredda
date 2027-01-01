@@ -4,6 +4,7 @@
 // list and what deleting some of them would change. Pure; tested in
 // test/moneyLedger.test.ts.
 
+import type { UnplannedWhy } from './entry';
 import { shortMonth } from './format';
 import type { InvestmentPart } from '@/src/core/shared/firestore/types';
 import type { EntryKind, RecentRow } from './recent';
@@ -19,6 +20,8 @@ export interface LedgerRow extends RecentRow {
   route: string;
   /** What it cost on top, display currency: a move's charge, or a Mobile Money fee. */
   charge: number;
+  /** What kind of unplanned spending it was, when it was said. */
+  why?: UnplannedWhy | null;
   /** An expense that can still be added to a basket. */
   assignable: boolean;
   /** Money put into an investment, or that came back from one. */
@@ -42,6 +45,7 @@ export interface LedgerTx {
   emergency?: boolean;
   /** Taken on top of the amount, such as a Mobile Money fee. */
   charges?: number;
+  unplannedWhy?: UnplannedWhy | null;
 }
 
 export interface LedgerTransfer {
@@ -102,6 +106,7 @@ export function ledgerRows(txs: LedgerTx[], transfers: LedgerTransfer[], names: 
       inBasket: Boolean(t.bucketItem),
       emergency: kind === 'expense' && !t.bucketItem && Boolean(t.emergency),
       charge: names.display(t.charges ?? 0, t.accountId, t),
+      ...(t.unplannedWhy && !t.bucketItem ? { why: t.unplannedWhy } : {}),
       assignable: kind === 'expense' && !t.bucketItem && !t.fixed && Boolean(t.categoryId),
       investment: t.investment ?? null,
     };

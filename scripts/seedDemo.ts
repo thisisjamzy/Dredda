@@ -8,18 +8,18 @@
 // (the account itself is made with firebase auth:import, email confirmed)
 // or with --dry to see the plan and starting balances without writing.
 //
-// It writes only to dredda-2bcb5, and refuses an account that already has wallets.
+// It writes only to dredda-2bcb5 or an emulator's demo- project, and refuses
+// an account that already has wallets.
 
-import { getDocs } from 'firebase/firestore';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getFirebaseAuth } from '@/src/core/shared/config/firebaseClient';
 import { env } from '@/src/core/shared/config/env';
-import { accountsRef, UNJUSTIFIED_WALLET_ID } from '@/src/core/shared/firestore/refs';
-import { createBucket, createBucketLineItem, createTransactionWithAggregation, recordBucketLineItemPayment, type CreateBucketLineItemInput } from '@/src/core/shared/firestore/aggregation';
-import { recordMove } from '@/src/core/shared/firestore/moves';
+import { book as bookNow, Draft, sideLine, when } from './ledger/saves';
+import { openFor } from './ledger/open';
 import type { CurrencyContext } from '@/src/core/shared/firestore/currency';
 import { ensureUserDoc } from '@/src/entities/Session/api/ensureUserDoc';
 import { setPin } from '@/src/entities/Session/api/pin';
+import { createBasket, saveBasketItem, type CreateBucketLineItemInput } from '@/src/entities/Money/api/basketWrites';
 import { createWallet } from '@/src/entities/Money/api/walletWrites';
 import { createCategory } from '@/src/entities/Money/api/categoryWrites';
 import { addDebt, payDebt, planRepayment } from '@/src/entities/Money/api/debtWrites';
@@ -30,7 +30,6 @@ import { SAMPLE_WALLETS } from '@/src/entities/Money/api/sampleHome';
 import { dayKeyOf } from '@/src/entities/Money/model/basketForm';
 import { dayOfReturn, type Every } from '@/src/entities/Money/model/investments';
 import { toneOf } from '@/src/entities/Money/model/wallets';
-import { monthKeyOf } from '@/src/core/shared/budget/monthBudget';
 import type { CategoryType } from '@/src/entities/Money/model/categories';
 
 const PROJECT = 'dredda-2bcb5';
@@ -55,6 +54,14 @@ const ops: Op[] = [];
 const op = (at: Date, label: string, delta: Record<string, number>, run: Op['run']) => ops.push({ at, label, delta, run });
 const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 10);
 
+/** One entry, saved as the forms save it. */
+async function entry(at: Date, amount: number, g: { type: 'in' | 'out' | 'transfer'; from?: string; to?: string; item?: string | null; goal?: string | null; category?: string | null; name: string }) {
+  const d = new Draft();
+  const line = g.goal ? sideLine(d, g.goal, 'hold') : (g.item ?? null);
+  d.addEntry({ type: g.type, ...when(at), amount, fromWalletId: g.from ?? null, toWalletId: g.to ?? null, [g.type === 'in' ? 'sourceItemId' : 'forItemId']: line, categoryId: g.category ?? null, description: g.name, incomeKind: g.type === 'in' && !line ? 'earned' : null });
+  await d.save();
+}
+
 const SHORT: Record<string, string> = { everyday: 'EVD', mtn: 'MTN', cash: 'CSH', rainy: 'RNY' };
 const USE: Record<string, string> = { everyday: 'Everyday spending', mtn: 'Bills', cash: 'Everyday spending', rainy: 'Savings' };
 const basketType = new Map(SAMPLE_BASKETS.map((b) => [b.id, b.type ?? 'Expense']));
@@ -65,33 +72,30 @@ for (const p of SAMPLE_BASKET_PAYMENTS) {
   const item = itemOf(p.bucketId, p.itemId);
   const type = basketType.get(p.bucketId)!;
   const wallet = p.walletId!;
-  const month = monthKeyOf(p.date);
-  const base = { categoryId: null as string | null, date: p.date, description: item.name, occurrenceMonth: month };
   if (type === 'Savings') {
     const to = item.toAccountId ?? 'rainy';
-    op(p.date, `Saved ${item.name}`, { [wallet]: -p.amount, [to]: p.amount }, (uid) =>
-      recordBucketLineItemPayment(uid, B[p.bucketId], I[p.itemId], p.amount, false, { ...base, accountId: W[wallet], categoryId: 'Wallet to savings', categoryType: 'Transfer', toAccountId: W[to] }, ctx),
+    op(p.date, `Saved ${item.name}`, { [wallet]: -p.amount, [to]: p.amount }, () =>
+      entry(p.date, p.amount, { type: 'transfer', from: W[wallet], to: W[to], item: I[p.itemId], name: item.name }),
     );
   } else {
     const income = type === 'Income';
-    const once = Boolean(item.recurrence);
-    op(p.date, `${income ? 'Received' : 'Paid'} ${item.name}`, { [wallet]: income ? p.amount : -p.amount }, (uid) =>
-      recordBucketLineItemPayment(uid, B[p.bucketId], I[p.itemId], p.amount, once && p.amount >= item.amount, { ...base, accountId: W[wallet], categoryId: C[item.categoryId!], categoryType: income ? 'Income' : 'Expense' }, ctx),
+    op(p.date, `${income ? 'Received' : 'Paid'} ${item.name}`, { [wallet]: income ? p.amount : -p.amount }, () =>
+      entry(p.date, p.amount, { type: income ? 'in' : 'out', [income ? 'to' : 'from']: W[wallet], item: I[p.itemId], category: C[item.categoryId!], name: item.name }),
     );
   }
 }
 
 // 2. Spending with no basket.
 for (const t of SAMPLE_BUDGET_TXS.filter((x) => !x.linked)) {
-  op(t.date, t.name, { [t.walletId]: -t.amount }, (uid) =>
-    createTransactionWithAggregation({ id: crypto.randomUUID(), date: t.date, type: 'Expense', description: t.name, accountId: W[t.walletId], categoryId: C[t.categoryId!], amount: t.amount, direction: 'Outflow', createdBy: uid }, ctx),
+  op(t.date, t.name, { [t.walletId]: -t.amount }, () =>
+    entry(t.date, t.amount, { type: 'out', from: W[t.walletId], category: C[t.categoryId!], name: t.name }),
   );
 }
 
 // 3. December's move to the cash bag (the roof saving is in 1).
 for (const t of SAMPLE_TRANSFERS.filter((x) => !x.itemId)) {
-  op(t.date, 'Moved to Cash bag', { [t.fromId]: -t.amount, [t.toId]: t.amount }, (uid) =>
-    recordMove(uid, { fromWalletId: W[t.fromId], toWalletId: W[t.toId], amount: t.amount, charges: 0, date: t.date, month: monthKeyOf(t.date), note: 'For the week', savings: false }),
+  op(t.date, 'Moved to Cash bag', { [t.fromId]: -t.amount, [t.toId]: t.amount }, () =>
+    entry(t.date, t.amount, { type: 'transfer', from: W[t.fromId], to: W[t.toId], name: 'For the week' }),
   );
 }
 
@@ -173,8 +177,8 @@ const MOVE = 140000;
 const SHOP_WEEKS = [41000, 44000, 39000, 52000, 43000];
 for (let m = 6; m <= 10; m += 1) {
   const pay = (bucketId: string, itemId: string, at: Date, amount: number, wallet: string) =>
-    op(at, `Received ${itemId}`, { [wallet]: amount }, (uid) =>
-      recordBucketLineItemPayment(uid, B[bucketId], I[itemId], amount, false, { accountId: W[wallet], categoryId: C[itemOf(bucketId, itemId).categoryId!], date: at, description: itemOf(bucketId, itemId).name, categoryType: 'Income', occurrenceMonth: monthKeyOf(at) }, ctx),
+    op(at, `Received ${itemId}`, { [wallet]: amount }, () =>
+      entry(at, amount, { type: 'in', to: W[wallet], item: I[itemId], category: C[itemOf(bucketId, itemId).categoryId!], name: itemOf(bucketId, itemId).name }),
     );
   pay('salary', 'pay', day(2026, m, 28), 180000, 'everyday');
   pay('tenant', 'tenant-rent', day(2026, m, 5), 40000, 'cash');
@@ -184,22 +188,22 @@ for (let m = 6; m <= 10; m += 1) {
     if (d.getDay() !== 1) continue;
     const at = new Date(d);
     const amount = SHOP_WEEKS[w++ % SHOP_WEEKS.length];
-    op(at, 'Shop sales', { mtn: amount }, (uid) =>
-      createTransactionWithAggregation({ id: crypto.randomUUID(), date: at, type: 'Income', description: 'Shop sales', accountId: W.mtn, categoryId: C['cat-business'], amount, direction: 'Inflow', incomeSubtype: 'earned', createdBy: uid }, ctx),
+    op(at, 'Shop sales', { mtn: amount }, () =>
+      entry(at, amount, { type: 'in', to: W.mtn, category: C['cat-business'], name: 'Shop sales' }),
     );
   }
   const end = day(2026, m, 29);
-  op(end, 'Moved to Everyday', { mtn: -MOVE, everyday: MOVE }, (uid) =>
-    recordMove(uid, { fromWalletId: W.mtn, toWalletId: W.everyday, amount: MOVE, charges: 0, date: end, month: monthKeyOf(end), note: 'Shop takings', savings: false }),
+  op(end, 'Moved to Everyday', { mtn: -MOVE, everyday: MOVE }, () =>
+    entry(end, MOVE, { type: 'transfer', from: W.mtn, to: W.everyday, name: 'Shop takings' }),
   );
 }
 
 // November's spare shop money and taxi returns put aside, and the sample's
 // own move of 13 December, so MTN ends near where the sample has it.
-const moveOut = (at: Date, to: string, amount: number, note: string, savings: boolean) =>
-  op(at, note, { mtn: -amount, [to]: amount }, (uid) => recordMove(uid, { fromWalletId: W.mtn, toWalletId: W[to], amount, charges: 0, date: at, month: monthKeyOf(at), note, savings }));
-moveOut(day(2026, 11, 30), 'rainy', 250000, 'Put aside from the shop', true);
-moveOut(new Date(2026, 11, 13, 16, 40), 'everyday', 50000, 'For the week ahead', false);
+const moveOut = (at: Date, to: string, amount: number, note: string) =>
+  op(at, note, { mtn: -amount, [to]: amount }, () => entry(at, amount, { type: 'transfer', from: W.mtn, to: W[to], name: note }));
+moveOut(day(2026, 11, 30), 'rainy', 250000, 'Put aside from the shop');
+moveOut(new Date(2026, 11, 13, 16, 40), 'everyday', 50000, 'For the week ahead');
 
 // Opening balances on 1 January, chosen so no wallet goes below zero on the way.
 // The sample's December balances are its design's, and do not add up from a
@@ -222,7 +226,7 @@ if (Object.values(lowest).some((n) => n < 0)) throw new Error('A wallet would go
 
 async function main() {
   if (DRY) return;
-  if (env.firebase.projectId !== PROJECT) throw new Error(`Refusing: the project is ${env.firebase.projectId}, not ${PROJECT}.`);
+  if (env.firebase.projectId !== PROJECT && !(env.firebase.useEmulator && env.firebase.projectId.startsWith('demo-'))) throw new Error(`Refusing: the project is ${env.firebase.projectId}, not ${PROJECT}.`);
   const email = process.env.DEMO_EMAIL;
   const password = process.env.DEMO_PASSWORD;
   const pin = process.env.DEMO_PIN;
@@ -232,7 +236,8 @@ async function main() {
   if (!user.emailVerified) throw new Error('Confirm the email first.');
   const uid = user.uid;
   await ensureUserDoc(user);
-  const existing = (await getDocs(accountsRef(uid))).docs.filter((d) => d.id !== UNJUSTIFIED_WALLET_ID);
+  const stop = await openFor(uid);
+  const existing = bookNow().wallets;
   if (existing.length) throw new Error(`Refusing: this account already has ${existing.length} wallets.`);
   await setPin(uid, pin);
   console.log('Account ready, PIN set');
@@ -247,7 +252,7 @@ async function main() {
   for (const b of order) {
     const once = b.cadence === 'Once';
     const kind = once ? 'Variable' : 'Fixed';
-    B[b.id] = await createBucket(uid, {
+    B[b.id] = await createBasket(uid, {
       name: b.name,
       description: b.description ?? '',
       deadline: b.deadline?.toDate() ?? null,
@@ -257,7 +262,7 @@ async function main() {
       cadence: b.cadence ?? null,
       repeats: once ? 'once' : 'monthly',
       targetAmount: b.targetAmount ?? null,
-    });
+    }, []);
     for (const it of SAMPLE_BASKET_ITEMS[b.id] ?? []) {
       const input: CreateBucketLineItemInput = {
         name: it.name,
@@ -267,6 +272,8 @@ async function main() {
         necessity: 'MustHave',
         categoryId: C[it.categoryId!] ?? '',
         categoryType: (b.type ?? 'Expense') as CreateBucketLineItemInput['categoryType'],
+        behaviour: it.itemKind === 'allowance' ? 'bit_by_bit' : undefined,
+        spendDays: it.itemKind === 'allowance' ? 'every' : undefined,
         accountId: it.accountId ? W[it.accountId] : null,
         toAccountId: it.toAccountId ? W[it.toAccountId] : null,
         dueDate: it.dueDate?.toDate() ?? null,
@@ -275,7 +282,7 @@ async function main() {
         itemKind: it.itemKind ?? null,
         funding: it.funding?.map((f) => ({ lineId: I[f.lineId], amount: f.amount })) ?? null,
       };
-      I[it.id] = await createBucketLineItem(uid, B[b.id], kind, input);
+      I[it.id] = await saveBasketItem(uid, B[b.id], kind, null, input);
     }
   }
   console.log('Baskets made');
@@ -285,6 +292,7 @@ async function main() {
     if ((n + 1) % 20 === 0) console.log(`${n + 1} of ${ops.length}`);
   }
   console.log(`Done: ${ops.length} entries for ${email}`);
+  stop();
   await signOut(getFirebaseAuth());
 }
 

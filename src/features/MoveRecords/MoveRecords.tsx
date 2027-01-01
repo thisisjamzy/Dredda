@@ -13,7 +13,7 @@ import styles from './MoveRecords.module.css';
 
 const APP_VERSION = '1.0.0';
 
-type Read = { at: 'reading' } | { at: 'failed'; why: string } | { at: 'read'; backup: FileMade; empty: boolean; work: (a: MoveAnswers) => Prepared; prepared: Prepared };
+type Read = { at: 'reading' } | { at: 'failed'; why: string } | { at: 'read'; backup: FileMade; empty: boolean; work: (a: MoveAnswers) => Prepared; prepared: Prepared; answers: MoveAnswers };
 
 export function MoveRecords({ uid, name }: { uid: string; name: string }) {
   const [read, setRead] = useState<Read>({ at: 'reading' });
@@ -24,7 +24,7 @@ export function MoveRecords({ uid, name }: { uid: string; name: string }) {
   useEffect(() => {
     let on = true;
     prepareAccount(uid, name, APP_VERSION).then(
-      (r) => on && setRead({ at: 'read', ...r, prepared: r.work({}) }),
+      (r) => on && setRead({ at: 'read', ...r, prepared: r.work({}), answers: {} }),
       (e: Error) => on && setRead({ at: 'failed', why: navigator.onLine ? e.message : 'You are offline. Your records are read from the server, so this waits for a connection.' }),
     );
     return () => {
@@ -104,7 +104,7 @@ export function MoveRecords({ uid, name }: { uid: string; name: string }) {
             <h2 id="move-check" className={styles.h2}>
               2. What will move
             </h2>
-            <PreparedCard p={read.prepared} onAnswers={(a) => setRead({ ...read, prepared: read.work(a) })} />
+            <PreparedCard p={read.prepared} answers={read.answers} onAnswers={(a) => setRead({ ...read, answers: a, prepared: read.work(a) })} />
           </section>
           <section className={styles.stack} aria-labelledby="move-go">
             <h2 id="move-go" className={styles.h2}>

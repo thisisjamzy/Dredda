@@ -126,11 +126,14 @@ export function withDebtPlan(input: DebtPlanInput): { buckets: FirestoreBucket[]
   const byId = new Map(input.debts.map((d) => [d.id, d]));
   const extra: Item[] = [];
   const transactions = input.transactions.map((t) => {
-    if (!t.isDebtRepayment || !t.linkedDebtId || t.bucketItem || t.direction !== 'Outflow') return t;
+    if (!t.linkedDebtId || t.bucketItem || t.direction !== 'Outflow') return t;
     const debt = byId.get(t.linkedDebtId);
-    if (!debt || (debt.direction ?? 'owe') !== 'owe') return t;
+    if (!debt) return t;
+    // Money lent is not unplanned spending either: it comes back.
+    const lent = (debt.direction ?? 'owe') === 'owed';
+    if (!lent && !t.isDebtRepayment) return t;
     const id = `debt_${debt.id}_paid_${t.id}`;
-    extra.push(line(debt, id, t.date.toDate(), t.amount, { accountId: t.accountId, completed: true }));
+    extra.push(line(debt, id, t.date.toDate(), t.amount, { accountId: t.accountId, completed: true, ...(lent ? { name: `Lent: ${debt.name}` } : {}) }));
     return { ...t, bucketItem: { bucketId: REPAYMENTS_BASKET_ID, itemId: id } } as FirestoreTransaction;
   });
   const items = [...kept, ...planned, ...extra];

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Link2, Pencil, Share, Trash2, TrendingUp, X } from 'lucide-react';
-import { amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow, unit, useDone } from '@/src/entities/Money';
+import { UNPLANNED_WHY, amount, budgetKindOf, BUDGET_KIND_LONG, EntryIcon, listedAmount, signed, useLedgerEntry, type LedgerNames, type LedgerRow, unit, useDone } from '@/src/entities/Money';
 import { AddToBasket } from '@/src/features/AddToBasket';
 import { DeleteDialog } from '@/src/features/DeleteEntries';
 import { FromExpenseDialog } from '@/src/features/Investments';
@@ -32,6 +32,9 @@ function Fields({ row, balanceAfter }: { row: LedgerRow; balanceAfter: number | 
     fields.push(['From', row.wallet], ['To', row.toWallet]);
     if (row.charge > 0) fields.push(['Charge', `${amount(row.charge)} ${unit()}`]);
   } else {
+    const why = UNPLANNED_WHY.find((w) => w.value === row.why);
+    if (why) fields.push(['Not planned', why.label]);
+    if (row.charge > 0) fields.push(['Charges', `${amount(row.charge)} ${unit()}`]);
     fields.push(['Basket', row.bucketId ? row.basket : row.kind === 'income' ? 'Income' : 'Not in a basket']);
     if (row.bucketId) fields.push(['Basket item', row.title]);
     if (row.category) fields.push(['Category', row.category]);

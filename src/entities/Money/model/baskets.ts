@@ -201,7 +201,9 @@ export function buildBasketPlans({ buckets, itemsByBucket, payments, months, toD
           else allRepeat = false;
           if (detail.frequency === 'Yearly' || detail.frequency === 'Quarterly') seasonal = true;
           const total = toDisplay(detail.planned, currency);
-          const dates: (Date | null)[] = detail.dates.length ? detail.dates : [detail.due];
+          // Spent bit by bit, or only if needed: no day of its own, so nothing about it is ever late (issue 34).
+          const how = (item as { behaviour?: string }).behaviour;
+          const dates: (Date | null)[] = how === 'bit_by_bit' || how === 'if_needed' ? [null] : detail.dates.length ? detail.dates : [detail.due];
           const each = r2(total / dates.length);
           // Payments fill the occurrences in date order; each is paid on the
           // day the running total first covers it.

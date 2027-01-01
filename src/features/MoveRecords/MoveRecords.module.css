@@ -3,7 +3,7 @@
   justify-items: center;
   min-height: 100dvh;
   padding: var(--space-6) var(--space-4) var(--space-12);
-  background: var(--color-bg-app, var(--color-bg-page));
+  background: var(--color-bg-canvas);
 }
 
 .card {
@@ -20,7 +20,7 @@
 }
 
 .h1 {
-  font-size: var(--text-title);
+  font-size: var(--text-h2);
 }
 
 .h2 {
@@ -47,7 +47,7 @@
 }
 
 .problem {
-  color: var(--color-danger);
+  color: var(--color-problem);
   font-size: var(--text-body-sm);
 }
 
@@ -79,7 +79,7 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--color-danger);
+  border: 1px solid var(--color-problem);
   border-radius: var(--radius-md);
 }
 
@@ -147,4 +147,8 @@
   padding: var(--space-6) var(--space-4);
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-md);
+}
+
+.answer {
+  margin-top: var(--space-2);
 }

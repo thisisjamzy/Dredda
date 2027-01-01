@@ -34,7 +34,7 @@ The design file, the brand PDF and the photos are kept out of git (see `.gitigno
 
 - **Framework.** Decided 19 December 2026: Next.js 16 as a PWA, like Dreda. How the code is laid out: `docs/ARCHITECTURE.md`. What came from Dreda: `docs/PORTING.md`.
 - The handover's section 8 lists the other open product questions.
-- **Being built: the ledger, Dredda's new database.** `docs/build-kit/ledger/LEDGER-BUILD-KIT.md`, in groups L0 to L10, on the branch `build/ledger`. Hand it over with `docs/build-kit/ledger/PROMPT.md`, one group at a time. It replaces `docs/build-kit/MONEY-BUILD-KIT.md`, which is kept for reference only.
+- **The ledger, Dredda's database.** `docs/build-kit/ledger/LEDGER-BUILD-KIT.md`. Groups L0 to L8 are built; `docs/build-kit/ledger/GO-LIVE.md` is the list for the day it goes live. L9 (new features, each designed first) and L10 (taking the old code out, at least a month after) are not started. Every save goes through `src/core/ledger/store`, gathered by `Draft` (`src/core/ledger/client`); pages read through `src/core/ledger/view/records.ts` until L10. It replaces `docs/build-kit/MONEY-BUILD-KIT.md`, which is kept for reference only.
 - **This repository is public.** Real figures, people's names, backups and answers stay in `Audit/private/` (git ignores it), never in code, tests, commits or docs.
 - `docs/BUILD-BRIEF.md` (the designs of 20 and 21 December 2026) is built.
 

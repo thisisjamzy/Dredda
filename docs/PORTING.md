@@ -426,6 +426,59 @@ Settings, Export data, **Make a full backup**: every money collection, all time,
 - Export stamps times in the Settings time zone.
 - Debts paid from another loan (Dreda's older `paidFrom` kind) show as "Paid from another loan" and keep the loan unless a wallet is chosen.
 
+## The ledger, L4 to L8: the app on it, and the move (1 January 2027)
+
+No page, hook or form reads or writes an old money collection any more. Only the move and its backup read them.
+
+### How the pages read and save
+
+- **Reading.** The kit asked for each page to be rebuilt on the ledger's own figures. Instead, `pageRecords()` (`src/core/ledger/view/records.ts`) gives the pages the shapes they already knew, made in memory from the ledger and never saved. One place to get right, and no page changed its figures by accident: `npm run ledger:pages -- <zip> [answers.json]` lists what the pages would show before and after. It goes at L10, page by page.
+- **Saving.** Every save is a `Draft` (`src/core/ledger/client`): all of it or none, through the store, with Undo. The write functions keep the names and arguments the forms call.
+- A save can touch 18 wallets and months at most (a limit of the rules), so a large import or a large delete goes in parts.
+
+### New on the pages
+
+- **Charges** have their own field. They leave the wallet, count as a cost of the month, and are never part of what a line was paid.
+- **How do you spend this?** on a basket line: all at once, bit by bit (with the days it is spent on), or only if needed. Bit by bit shows about how much a day is left, and is never late.
+- **Sections** on a basket page: by rhythm, then bit by bit, then only if needed, then one time. One kind alone has no heading.
+- **Not planned** asks what kind it was: an emergency, necessary, or could have waited.
+- **Is this another one?** when an entry looks like one already saved.
+- **Undo** after a delete.
+- **Unexplained money** is kept per wallet, and is explained or accepted in Settings. There is no wallet called Unaccounted.
+- **A wallet whose total does not match its entries** is said at the top of the page.
+
+### Debts and the budget
+
+- Money paid back or lent is not unplanned spending. It was counted as that before.
+- Money lent is listed with Debt repayments on Budget, as "Lent: ...". The Debt repayments page leaves it out of its total and says how much it was.
+- Money put into an investment outside any basket still counts as unplanned on Budget.
+- "Left over" has two figures in a past month when savings were taken out: the card counts what came back, the chart does not. That is how it was before the ledger, and it was left.
+
+### The move
+
+- `src/processes/LedgerGate` stands in front of every signed-in page. An account with old records sees the move. A new account gets an empty ledger. An account with a ledger sees nothing.
+- The steps: gather the old records from the server, convert, ask what is not clear, offer a backup, write a ledger marked `moving`, read it back **from the server**, compare it record by record, run the proof on what was read, then open it in one transaction.
+- Batches are of 250, not 400: some records are large.
+- A move that stopped is cleared and started again. Two devices cannot both open one.
+- **A full backup** is now of the ledger. It can be brought into an account with nothing in it, through the same steps. A zip from the old app, or from Dreda, can too.
+- **The old collections are read only** in `firestore.rules`. `/buckets`, which the Projects hub uses, was left as it was. **Not deployed.**
+
+### Changed from the kit
+
+- `schema.ts` and `types.ts` gained `MonthRecord.settled` and `Check.undoneAt`.
+- The rules let a `moving` ledger be cleared whole, and let its history name other people.
+- A basket's own lines can be deleted in the save that deletes the basket.
+
+### Checked
+
+- `npm test` and the rules tests (`npm run test:rules`), which cover a move stopped half way, a failed proof, a record altered on the way, a second device, an old tab trying to save, an empty account, and a backup brought back equal.
+- The whole move in a real browser, on the emulator, with the private backup. Every page opened at phone width, and the main ones at laptop width. To do it again: `scripts/ledger/emulator.ts` says how.
+
+### Left for later
+
+- **L9**, each designed before it is built: baskets inside baskets, paying yourself back, closing a month, sharing. The sums for the first are in L1. No page shows them.
+- **L10**, at least a month after the move: the old code, `pageRecords()`, and the old rules. Old records are never deleted by the app.
+
 ## The ledger, L0 and L1: getting ready and the sums (1 January 2027)
 
 Dredda's new database (`docs/build-kit/ledger/LEDGER-BUILD-KIT.md`), branch `build/ledger`. Starting point: 757 tests passing at `5bacb2d`. Nothing in the app uses the ledger yet.
