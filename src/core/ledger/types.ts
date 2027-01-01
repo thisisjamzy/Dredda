@@ -243,7 +243,8 @@ export interface Item {
   fromWalletId: string | null;
   toWalletId: string | null;
   fee: number | null;
-  paidBy: PaidBy[];
+  /** Dated, oldest first. An empty list: not from an income. */
+  paidBy: { from: Day; by: PaidBy[] }[];
   incomeKind: 'salary' | 'business' | 'freelance' | 'other' | null;
   certainty: { is: 'confirmed' | 'expected' | 'forecast'; percent: number | null } | null;
   visibility: Visibility;
@@ -263,7 +264,8 @@ export interface Item {
 
 /** What is different for one period, or a stretch of them. Never moves money. */
 export interface Change {
-  /** `${itemId or basketId}__${slot}__${from}`, so two phones make one record. Plan moves use a random ID. */
+  /** `${itemId or basketId}__${slot}__${from}`, so two phones make one record. Plan moves use a random ID.
+   *  A plan move with no itemId comes from money not planned yet. */
   id: string;
   /** state: skipped, closed, missed, before_dredda. plan: changed. why: overspend_explained. */
   kind: 'skipped' | 'changed' | 'closed' | 'missed' | 'before_dredda' | 'plan_moved' | 'overspend_explained';

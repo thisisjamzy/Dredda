@@ -17,7 +17,7 @@ export const dayOfMonth = (d: Day): number => Number(d.slice(8, 10));
 
 export function addMonths(m: Month, n: number): Month {
   const at = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + n;
-  return `${Math.floor(at / 12)}-${two((at % 12) + 1)}`;
+  return `${String(Math.floor(at / 12)).padStart(4, '0')}-${two((at % 12) + 1)}`;
 }
 export const monthsBetween = (a: Month, b: Month): number => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
 export const lastDay = (m: Month): Day => addDays(`${addMonths(m, 1)}-01`, -1);

@@ -318,7 +318,7 @@ match /ledgers/{lid} {
 ## 5. Group L0. Get ready
 
 1. **L0.1** Create `build/ledger`. Move this folder to `docs/build-kit/ledger/` if it is not there. In `CLAUDE.md`, point "Build next" at this kit and mark the old kit as replaced. In `docs/ARCHITECTURE.md`, add `src/core/ledger/` and say the rest of `src/core/` is on its way out.
-2. **L0.2** Check that `/Audit/` is in `.gitignore`. Check that `Audit/private/` holds the backup zip, `move-answers.json` and `expected.json`. If one is missing, ask James for it. Do not recreate it.
+2. **L0.2** Check that `/Audit/` is in `.gitignore`. Check that `Audit/private/` holds the backup zip, `answers.json` (the answers in the shape of `MoveAnswers`) and `expected.json`. If one is missing, ask James for it. Do not recreate it.
 3. **L0.3** Write down the starting point: how many tests pass (757 on 1 January 2027), and the commands' results.
 
 **Done when** the branch is green and nothing private can be committed.
@@ -376,6 +376,10 @@ It lives in `src/core/ledger/move/`. `OldRecords` is the package `dredaTransfer/
 12. **Changes.** `excludedMonths`, `monthOverrides`, `scheduleOverrides`, `closedFor`, `closedMonths`, allocations and overspend explanations, as `field-map.csv` says. `changesFrom` becomes dated `amounts`, `repeat` and `behaviour`, not changes.
 13. **Periods.** For an old payment with none saved, use the due day today's code gives it. Then run `duesOf` and list every payment that matches no due day.
 14. **Everything else** as `field-map.csv` says.
+
+The answers file is a `MoveAnswers` (`src/core/ledger/move/records.ts`). `move-answers.json`, from the earlier trial, is the same answers in an older shape: the script does not take it.
+
+`Item.paidBy` is dated, like `amounts`: a line can be paid by one income until November and another from December.
 
 Anything that cannot be placed goes in `questions`, never dropped and never guessed in silence. A question has a suggested answer, except where a wrong guess would change a balance or what someone owes.
 

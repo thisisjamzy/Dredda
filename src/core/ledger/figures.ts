@@ -40,6 +40,18 @@ export function heldBy(book: Book, basketId: string): Map<string, number> {
   return out;
 }
 
+/** What a goal claims of a wallet by a share, which follows the balance. */
+const claimOf = (b: Basket, walletId: string, balance: number) => (b.savings?.share?.walletId === walletId ? (Math.max(0, balance) * b.savings.share.percent) / 100 : 0);
+
+/** What a goal has so far in each wallet: what was put in it, and any share of a wallet it claims. */
+export function savedIn(book: Book, basketId: string): Map<string, number> {
+  const out = heldBy(book, basketId);
+  const b = book.basket.get(basketId);
+  const w = b?.savings?.share?.walletId;
+  if (b && w) out.set(w, round((out.get(w) ?? 0) + claimOf(b, w, balances(book).get(w) ?? 0)));
+  return out;
+}
+
 /** What is free to spend in a wallet. Below 0: money left a goal without saying which. */
 export function freeIn(book: Book, walletId: string): number {
   const balance = balances(book).get(walletId) ?? 0;
@@ -47,7 +59,7 @@ export function freeIn(book: Book, walletId: string): number {
   for (const b of book.baskets) {
     if (b.visibility === 'deleted' || !keeps(b)) continue;
     free -= heldBy(book, b.id).get(walletId) ?? 0;
-    if (b.savings?.share?.walletId === walletId) free -= (Math.max(0, balance) * b.savings.share.percent) / 100;
+    free -= claimOf(b, walletId, balance);
   }
   return round(free);
 }

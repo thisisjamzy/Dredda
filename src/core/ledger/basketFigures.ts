@@ -4,7 +4,7 @@
 
 import { currencyOfItem, inHome, type Book } from './book';
 import { lastDay, monthOf } from './days';
-import { debtFigures, heldBy } from './figures';
+import { debtFigures, savedIn } from './figures';
 import { lineState, type LineState } from './lineState';
 import { round } from './make';
 import { duesOf, inForce, scheduleOf, type Due } from './periods';
@@ -110,7 +110,7 @@ export function basketFigures(book: Book, basketId: string, month: Month, today:
   }
 
   const inCurrency = (n: number) => inHome(book, n, basket.currency, today) ?? 0;
-  if (basket.type === 'savings') for (const [walletId, n] of heldBy(book, basketId)) out.held += inHome(book, n, book.wallet.get(walletId)?.currency ?? basket.currency, today) ?? 0;
+  if (basket.type === 'savings') for (const [walletId, n] of savedIn(book, basketId)) out.held += inHome(book, n, book.wallet.get(walletId)?.currency ?? basket.currency, today) ?? 0;
   if (basket.type === 'debt' && !basket.debt?.toYourself) {
     const left = inCurrency(Math.max(0, debtFigures(book, basketId, today).left));
     if (basket.debt?.direction === 'owed') out.owedToYou += left;

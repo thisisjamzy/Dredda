@@ -111,7 +111,7 @@ export function duesOf(book: Book, item: Item, until: Day): Dues {
   const moves = book.changes.filter((c) => c.status === 'active' && c.kind === 'plan_moved' && (c.itemId === item.id || c.toItemId === item.id));
   const amountOn = (d: Day) => inForce(item.amounts, d)?.amount ?? 0;
   const planned = (period: Period, due: Day | null, plan: number): Due => {
-    const o: Due = { period, due, plan, paid: 0, state: 'planned', paidBy: item.paidBy };
+    const o: Due = { period, due, plan, paid: 0, state: 'planned', paidBy: inForce(item.paidBy, due ?? '9999-12-31')?.by ?? [] };
     for (const c of changes) {
       if (c.kind === 'plan_moved' || c.kind === 'overspend_explained' || !covers(c, period)) continue;
       if (c.kind === 'changed') {
@@ -136,6 +136,12 @@ export function duesOf(book: Book, item: Item, until: Day): Dues {
   }
 
   const dues = periodsOf(repeat, basket?.endsOn ?? null, until).map((p) => planned(p.period, p.due, amountOn(p.due)));
+  // Planned for just one month in a month it has no day of its own.
+  for (const c of own) {
+    if (c.kind !== 'changed' || c.amount == null || !c.due || c.due > until || c.from !== c.to || dues.some((d) => d.period === c.from)) continue;
+    dues.push(planned(c.from, c.due, c.amount));
+  }
+  dues.sort((a, b) => (a.period! < b.period! ? -1 : 1));
   const at = new Map(dues.map((d) => [d.period!, d]));
   const unmatched: Dues['unmatched'] = [];
   for (const { entry, periods, amount } of pays) {

@@ -175,7 +175,7 @@ const SLOT: Record<Change['kind'], string> = {
 export const changeId = (kind: Exclude<Change['kind'], 'plan_moved'>, about: string, from: Period): string => `${about}__${SLOT[kind]}__${from}`;
 
 export function makeChange(g: Given<Change, 'kind' | 'from'>, s: Stamp): Change {
-  const about = g.itemId ?? g.basketId;
+  const about = g.itemId ?? g.basketId ?? (g.kind === 'plan_moved' ? g.toItemId : null);
   if (!about) throw new Error('A change is about an item or a basket.');
   if (g.kind === 'plan_moved' && !g.id) throw new Error('A plan move needs its own ID.');
   return {

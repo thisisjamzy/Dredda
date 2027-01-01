@@ -444,3 +444,33 @@ Decided while building:
 - A quarterly or yearly line can be paid up to 45 or 180 days from its due day without naming it.
 - An amount with no known exchange rate is left out and listed (`unrated`), never counted as 0 in silence.
 - The case "loan received, spent, repaid" gives 154 000 left, not the trial's 160 000. The trial was handed 10 000 of interest from outside; here only the 4 000 the lender said was paid is known.
+
+## The ledger, L3: the conversion and the proof (1 January 2027)
+
+`src/core/ledger/move/`, pure. `convert` turns the old records into a ledger, `prove` compares the two, and `npm run ledger:try -- <zip> [answers.json]` runs both on a backup and writes a report beside it. It reads two files and writes one. It never opens Firestore.
+
+- **Run on the real backup:** no difference without a reason. Wallets, debts, records, links, plans and due days all match. The figures are in the private report only.
+- **Tests.** `test/ledgerMove.test.ts`, on made-up records (`test/fixtures/oldRecordsKit.ts`) and the golden package. Some of the golden package's records are shapes the app never wrote: one plan move has no readable ends, and one exchange has a single amount. The first is listed and stays in the backup. The second must be answered.
+
+Changed in the sums because of it:
+
+- `Item.paidBy` is dated. Today's "from this month on" can change who pays a line.
+- A month planned outside a line's own months (an extra month of a quarterly bill) makes a due day there.
+- A share of a wallet counts in what a savings basket holds.
+- An edit to an entry keeps its link to a line deleted since. A new entry still cannot link to one.
+
+Decided while building:
+
+- A repayment goes to the planned one it answered (`scheduled[].repaymentId`), else to the debt's own repayments line. A repayment line nothing plans and nobody paid is not brought across (issue 32).
+- A month that was finished for less than planned becomes a closed month, so nothing old turns up as late.
+- Lines in an archived basket plan nothing after their last payment.
+- A repeating basket's last month counts whole, as it does today. A one-time basket's date does not stop its lines.
+- An early check that kept no detail is dated up to the last such check, or the day its money was cleared. An explained expense after that lowers a later check's part.
+- A gap explained in full is kept as deleted, with the steps in its history.
+- Two payments cannot answer the same day of a weekly or daily line. The second says it matches no due day.
+- "Everything left" on a planned repayment comes across as what is left that day, as an amount. The report lists each one.
+- Quick entries become template lines in an archived basket called Quick entries.
+- `refs` are not written: the ledger links by ID.
+- More returned than the days it answers, and more repaid than borrowed, are asked about. Neither stops the move.
+
+Not in the backup, so not tried: settings, profile, preferences, daily check-ins, and notifications.

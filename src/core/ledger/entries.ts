@@ -29,8 +29,12 @@ export function effectOfChange(before: Entry | null, after: Entry | null): Map<s
 const FOR: Record<Entry['type'], Direction[]> = { in: ['hold', 'out'], out: ['out'], transfer: ['hold', 'move'], set_aside: ['hold'], off_book: ['out', 'hold'], adjustment: [] };
 const SOURCE: Record<Entry['type'], Direction[]> = { in: ['in'], out: ['in', 'hold'], transfer: ['in', 'hold'], set_aside: ['in', 'hold'], off_book: ['in'], adjustment: [] };
 
-/** Why an entry cannot be saved, in plain words, or null when it can. */
-export function refusal(book: Book, e: Entry): string | null {
+/**
+ * Why an entry cannot be saved, in plain words, or null when it can.
+ * `stored` is the entry as it is now, when this is an edit: it keeps its
+ * link to a line deleted since.
+ */
+export function refusal(book: Book, e: Entry, stored: Entry | null = null): string | null {
   const { fromWalletId: from, toWalletId: to } = e;
   if (!Number.isFinite(e.amount) || e.amount <= 0 || (e.toAmount != null && !(e.toAmount > 0))) return 'The amount must be more than 0.';
   if (!(e.fee >= 0)) return 'The fee cannot be less than 0.';
@@ -49,7 +53,7 @@ export function refusal(book: Book, e: Entry): string | null {
   for (const [id, allowed, side] of [[e.forItemId, FOR[e.type], 'for'], [e.sourceItemId, SOURCE[e.type], 'source']] as const) {
     if (!id) continue;
     const item = book.item.get(id);
-    if (!item || item.visibility === 'deleted') return 'The line this is linked to no longer exists.';
+    if (!item || (item.visibility === 'deleted' && id !== (side === 'for' ? stored?.forItemId : stored?.sourceItemId))) return 'The line this is linked to no longer exists.';
     if (!allowed.includes(item.direction)) return side === 'for' ? `This cannot be for "${item.name}".` : `This cannot come from "${item.name}".`;
     if (e.type === 'in' && side === 'for' && item.direction === 'out' && !e.refund) return 'Money in for something you bought must be marked as a refund.';
     const currency = item.direction === 'hold' && to ? book.wallet.get(to)!.currency : currencyOfEntry(book, e);
@@ -66,7 +70,7 @@ export function refusal(book: Book, e: Entry): string | null {
 export function editRefusal(book: Book, stored: Entry, seen: number, next: Entry): string | null {
   if (stored.version !== seen) return 'Someone else changed this. Look again.';
   if ([stored.month, monthOf(stored.day)].some((m) => book.closed.has(m))) return 'That month is closed. Record it in the open month, with a note.';
-  return next.status === 'deleted' ? null : refusal(book, next);
+  return next.status === 'deleted' ? null : refusal(book, next, stored);
 }
 
 /** An unexplained entry after some of it is explained: lower, or deleted when nothing is left. */
