@@ -480,3 +480,26 @@ After the first report:
 - More repaid than borrowed can be charges (`extraRepaid`): the repayment goes down by it and its fee goes up, so the wallet does not move.
 
 Not in the backup, so not tried: settings, profile, preferences, daily check-ins, and notifications.
+
+## The ledger, L2: saving, reading and the rules (1 January 2027)
+
+- **`src/core/ledger/store/`**: `write` (every save, one transaction each), `listen` (keeps the open ledger up to date), `paths`. Use it through `@/src/core/ledger/store`. ESLint refuses a path to `ledgers` anywhere else.
+- **`src/entities/Ledger`**: `LedgerProvider` and `useLedgerData()`. Nothing uses it yet, so it is not in `Providers` until L4: until then it would only cost reads.
+- **`firestore.rules`**, `/ledgers`. The old rules stay. One of them changed: a person can set the `ledgerId` that opens, if they are in that ledger. **Not deployed.**
+- **Tests.** `test/rules/ledgerStore.test.ts` (18, on the emulator) and `test/ledgerStore.test.ts` (6). Nine of the rules were broken on purpose, and a test caught each.
+
+Found by the tests, and fixed:
+
+- The kit's rule refused an entry moved to another wallet, because the wallet it left was no longer on it.
+- When two people edit one entry at the same moment, the rules can refuse the second before Firestore tries it again. The store tries once more, so the person is told "Someone else changed this. Look again."
+- Money saved towards a goal with no due day was missing from that month's figures (`basketFigures`).
+
+Decided while building:
+
+- Explaining missing money never moves the balance that was counted, whatever the entry's amount. Explaining 7 000 when 5 000 is missing leaves 2 000 extra. Deleting the entry puts it back.
+- Missing money found in a month that is now closed can still be explained. The closed month stays as it is, and a second unexplained entry today cancels that part.
+- Money a check found cannot be edited or deleted, only explained or accepted.
+- A check is refused when something was recorded while the person was counting.
+- A group is deleted and restored whole, even when only one of it is named.
+- A closed month stays closed. Only what was put off in it can change.
+- Not checked by the rules, only by the store: the sums, that a line exists, and that an edit wrote its history.

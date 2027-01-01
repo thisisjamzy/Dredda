@@ -263,50 +263,13 @@ Every write goes through `src/core/ledger/store/`. No other folder may import Fi
 
 ### 4.10 Rules
 
-A starting point, not yet tested. Write emulator tests with two accounts before trusting it.
+Built and tested in L2: `firestore.rules`, under `/ledgers/{lid}`. `test/rules/ledgerStore.test.ts` runs them with an owner, an editor, a viewer and a stranger.
 
-```
-match /ledgers/{lid} {
-  function me() { return request.auth.uid; }
-  function active() {
-    return request.auth != null && get(/databases/$(database)/documents/users/$(me())).data.get('active', true) == true;
-  }
-  function ledger() { return get(/databases/$(database)/documents/ledgers/$(lid)).data; }
-  function member() { return active() && me() in ledger().memberIds; }
-  function editor() { return member() && ledger().members[me()].role in ['owner', 'editor']; }
-  function moving() { return ledger().status == 'moving' && ledger().createdBy == me(); }
-
-  allow read: if active() && me() in resource.data.memberIds;
-  allow create: if active() && request.resource.data.memberIds == [me()]
-    && request.resource.data.members[me()].role == 'owner' && request.resource.data.createdBy == me();
-  // Update: owners only. 'active' never goes back to 'moving'. One owner must always remain.
-
-  match /entries/{id} {
-    allow read: if member();
-    allow create: if editor() && goodShape(request.resource.data)
-      && request.resource.data.version == 1 && request.resource.data.createdBy == me();
-    allow update: if editor() && goodShape(request.resource.data)
-      && request.resource.data.version == resource.data.version + 1
-      && request.resource.data.updatedBy == me()
-      && request.resource.data.createdBy == resource.data.createdBy;
-    allow delete: if moving() && resource.data.batchId == ledger().batchId; // a move that stopped half way
-  }
-
-  match /wallets/{id} {
-    allow read: if member();
-    function cameWithEntry() {
-      return id in getAfter(/databases/$(database)/documents/ledgers/$(lid)/entries/$(request.resource.data.lastEntryId)).data.walletIds;
-    }
-    allow create: if editor() && (moving() || request.resource.data.balance == 0 || cameWithEntry());
-    allow update: if editor() && (moving() || request.resource.data.balance == resource.data.balance || cameWithEntry());
-    allow delete: if false;
-  }
-
-  match /history/{id} { allow read: if member(); allow create: if editor() && request.resource.data.by == me(); allow update, delete: if false; }
-  match /checks/{id}  { allow read: if member(); allow create: if editor(); allow update, delete: if false; }
-}
-```
-
+- A member reads. An owner or editor writes. Nothing is deleted.
+- Only an owner changes the ledger itself, and the one who saves stays an owner, so there is always one.
+- A balance changes only in the same save as an entry for that wallet. An edit that moves an entry to another wallet counts for the wallet it left too.
+- `updatedAt` on an entry is the server's clock. The phone asks for entries changed since it last looked, so a wrong clock must not hide one.
+- Firestore allows 20 look-ups for one save. Each wallet costs one and each month one, so the store refuses a save with more than 18 of them.
 - While a ledger is `moving`, its owner may also delete the wallets, baskets, items and other records in it, so a move that stopped half way can start again.
 - `goodShape` is the table in 4.2, and refuses a `month` or day in a closed month.
 - The rules check that an entry came with the balance, **not that the sum is right**. That is why the app compares each balance with its entries when the ledger opens, and says so if one differs. Never correct it silently.
