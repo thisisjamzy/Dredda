@@ -52,7 +52,10 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.archived == false;
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt', 'name']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt', 'name', 'ledgerId'])
+        // The ledger that opens must be one they are in (ledger kit 4.1).
+        && (request.resource.data.get('ledgerId', null) == resource.data.get('ledgerId', null)
+          || uid in getAfter(/databases/$(database)/documents/ledgers/$(request.resource.data.ledgerId)).data.memberIds);
       allow delete: if false;
 
       // "Bring your Dreda data" (docs/PORTING.md, Bring your Dreda data):
@@ -585,6 +588,205 @@ service cloud.firestore {
         allow read, create: if activeUser() && request.auth.uid == uid;
         allow update: if false;
         allow delete: if activeUser() && request.auth.uid == uid;
+      }
+    }
+
+    // ---- Ledgers: the new database (docs/build-kit/ledger, 4.10) ----
+    //
+    // All money records sit in a ledger, and its members are the only ones
+    // who can read it. A viewer reads; an editor or owner writes. Nothing
+    // is ever deleted, except by its owner while the first move into it is
+    // still running.
+    //
+    // A balance can only change in the same save as an entry for that
+    // wallet. These rules cannot check the sum, so the app compares every
+    // balance with its entries each time the ledger opens, and says so if
+    // one is wrong.
+    //
+    // Firestore allows 20 other records to be looked at for one save. Each
+    // wallet costs one and each month one, which is why the store
+    // (src/core/ledger/store) refuses a save larger than that.
+    match /ledgers/{lid} {
+      function me() {
+        return request.auth.uid;
+      }
+      function active() {
+        return activeUser() && get(/databases/$(database)/documents/users/$(me())).data.get('active', true) == true;
+      }
+      function ledger() {
+        return get(/databases/$(database)/documents/ledgers/$(lid)).data;
+      }
+      function member() {
+        return active() && me() in ledger().memberIds;
+      }
+      function editor() {
+        return active() && me() in ledger().memberIds && ledger().members[me()].role in ['owner', 'editor'];
+      }
+      function moving() {
+        return ledger().status == 'moving' && ledger().createdBy == me();
+      }
+      function shape(d) {
+        return d.name is string && d.homeCurrency is string && d.timeZone is string
+          && d.status in ['moving', 'active']
+          && d.memberIds is list && d.members is map
+          && d.members.keys().toSet() == d.memberIds.toSet()
+          && d.memberIds.size() == d.memberIds.toSet().size();
+      }
+
+      allow read: if active() && me() in resource.data.memberIds;
+      allow create: if active() && shape(request.resource.data)
+        && request.resource.data.memberIds == [me()]
+        && request.resource.data.members[me()].role == 'owner'
+        && request.resource.data.createdBy == me();
+      // Owners only, and the one who saves stays an owner, so there is always
+      // one. To leave, another owner takes them out.
+      allow update: if active() && shape(request.resource.data)
+        && me() in resource.data.memberIds && resource.data.members[me()].role == 'owner'
+        && me() in request.resource.data.memberIds && request.resource.data.members[me()].role == 'owner'
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && !(resource.data.status == 'active' && request.resource.data.status == 'moving');
+      allow delete: if false;
+
+      function monthIsOpen(m) {
+        return !exists(/databases/$(database)/documents/ledgers/$(lid)/months/$(m))
+          || get(/databases/$(database)/documents/ledgers/$(lid)/months/$(m)).data.status != 'closed';
+      }
+      function open(d) {
+        return monthIsOpen(d.month) && (d.day[0:7] == d.month || monthIsOpen(d.day[0:7]));
+      }
+      function id(v) {
+        return v == null || (v is string && v.size() > 0);
+      }
+      function more(v) {
+        return v == null || (v is number && v > 0);
+      }
+      // The table in 4.2: what each type needs of its wallets and links.
+      function typeFits(d) {
+        return (d.type == 'in' && d.fromWalletId == null && d.toWalletId != null)
+          || (d.type == 'out' && d.fromWalletId != null && d.toWalletId == null)
+          || (d.type == 'transfer' && d.fromWalletId != null && d.toWalletId != null && d.fromWalletId != d.toWalletId)
+          || (d.type == 'set_aside' && d.fromWalletId != null && d.fromWalletId == d.toWalletId && (d.forItemId != null || d.sourceItemId != null))
+          || (d.type == 'off_book' && d.fromWalletId == null && d.toWalletId == null && (d.forItemId != null || d.sourceItemId != null))
+          || (d.type == 'adjustment' && (d.fromWalletId == null) != (d.toWalletId == null));
+      }
+      function goodShape(d) {
+        return typeFits(d)
+          && d.amount is number && d.amount > 0 && d.fee is number && d.fee >= 0
+          && (d.fee == 0 || d.fromWalletId != null)
+          && more(d.toAmount) && more(d.forAmount)
+          && id(d.fromWalletId) && id(d.toWalletId) && id(d.forItemId) && id(d.sourceItemId)
+          && d.walletIds is list
+          && d.walletIds.toSet() == [d.fromWalletId, d.toWalletId].toSet().difference([null].toSet())
+          && d.day is string && d.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.month is string && d.month.matches('^[0-9]{4}-[0-9]{2}$')
+          && d.forPeriods is list && d.sourcePeriods is list && d.explainsIds is list
+          && d.refund is bool && (!d.refund || d.type == 'in')
+          && (d.interest == null || (d.interest is number && d.interest >= 0 && d.interest <= d.amount))
+          && d.status in ['active', 'deleted'];
+      }
+
+      match /entries/{entryId} {
+        allow read: if member();
+        // updatedAt is the server's clock. The app asks for entries changed
+        // since it last looked, so a wrong clock must not hide one.
+        allow create: if editor() && goodShape(request.resource.data)
+          && request.resource.data.version is int
+          && (moving() || (request.resource.data.version == 1
+            && request.resource.data.createdBy == me() && request.resource.data.updatedBy == me()
+            && request.resource.data.updatedAt == request.time
+            && open(request.resource.data)));
+        allow update: if editor() && goodShape(request.resource.data)
+          && request.resource.data.version == resource.data.version + 1
+          && request.resource.data.updatedBy == me()
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && open(resource.data) && open(request.resource.data);
+        allow delete: if member() && moving() && resource.data.batchId == ledger().batchId;
+      }
+
+      match /wallets/{walletId} {
+        // The entry it names is part of this save, and is for this wallet or
+        // was until now: an edit can move an entry to another wallet.
+        function cameWithEntry() {
+          let e = getAfter(/databases/$(database)/documents/ledgers/$(lid)/entries/$(request.resource.data.lastEntryId)).data;
+          return e.updatedAt == request.time
+            && (walletId in e.walletIds
+              || walletId in get(/databases/$(database)/documents/ledgers/$(lid)/entries/$(request.resource.data.lastEntryId)).data.walletIds);
+        }
+        function good(d) {
+          return d.name is string && d.currency is string && d.balance is number && d.visibility in ['visible', 'archived', 'deleted'];
+        }
+        allow read: if member();
+        allow create: if editor() && good(request.resource.data)
+          && (moving() || (request.resource.data.balance == 0 && request.resource.data.lastEntryId == null) || cameWithEntry());
+        allow update: if editor() && good(request.resource.data)
+          && (moving()
+            || (request.resource.data.balance == resource.data.balance && request.resource.data.lastEntryId == resource.data.lastEntryId)
+            || cameWithEntry())
+          && (moving() || request.resource.data.currency == resource.data.currency || resource.data.lastEntryId == null);
+        allow delete: if member() && moving();
+      }
+
+      match /baskets/{basketId} {
+        allow read: if member();
+        allow create, update: if editor() && request.resource.data.name is string
+          && request.resource.data.type in ['spending', 'income', 'savings', 'debt', 'investment', 'transfer']
+          && request.resource.data.visibility in ['visible', 'archived', 'deleted']
+          && request.resource.data.insideId != basketId;
+        allow delete: if member() && moving();
+      }
+      match /items/{itemId} {
+        allow read: if member();
+        allow create, update: if editor() && request.resource.data.name is string
+          && request.resource.data.basketId is string
+          && request.resource.data.direction in ['in', 'out', 'hold', 'move']
+          && request.resource.data.visibility in ['visible', 'archived', 'deleted'];
+        allow delete: if member() && moving();
+      }
+      match /changes/{changeId} {
+        allow read: if member();
+        allow create, update: if editor()
+          && request.resource.data.kind in ['skipped', 'changed', 'closed', 'missed', 'before_dredda', 'plan_moved', 'overspend_explained']
+          && request.resource.data.status in ['active', 'undone']
+          && request.resource.data.from is string;
+        allow delete: if member() && moving();
+      }
+      match /categories/{categoryId} {
+        allow read: if member();
+        allow create, update: if editor() && request.resource.data.name is string
+          && request.resource.data.visibility in ['visible', 'archived', 'deleted'];
+        allow delete: if member() && moving();
+      }
+      match /rates/{day} {
+        allow read: if member();
+        allow create, update: if editor() && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && request.resource.data.rates is map;
+        allow delete: if member() && moving();
+      }
+
+      // A closed month keeps its figures. What was put off in it can still change.
+      match /months/{month} {
+        allow read: if member();
+        allow create: if editor() && month.matches('^[0-9]{4}-[0-9]{2}$') && request.resource.data.status in ['open', 'closed'];
+        allow update: if editor() && request.resource.data.status in ['open', 'closed']
+          && (resource.data.status != 'closed'
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['snoozed', 'reviewedAt']));
+        allow delete: if member() && moving();
+      }
+
+      // Made once and never changed.
+      match /checks/{checkId} {
+        allow read: if member();
+        allow create: if editor() && request.resource.data.wallets is map;
+        allow update: if false;
+        allow delete: if member() && moving();
+      }
+      match /history/{historyId} {
+        allow read: if member();
+        allow create: if editor() && request.resource.data.by == me() && request.resource.data.recordId is string;
+        allow update: if false;
+        allow delete: if member() && moving();
       }
     }
   }

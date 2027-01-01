@@ -7,7 +7,7 @@ import { lastDay, monthOf } from './days';
 import { debtFigures, savedIn } from './figures';
 import { lineState, type LineState } from './lineState';
 import { round } from './make';
-import { duesOf, inForce, scheduleOf, type Due } from './periods';
+import { duesOf, paymentsOf, inForce, scheduleOf, type Due } from './periods';
 import type { Basket, Day, Every, Item, Month } from './types';
 
 interface Sum {
@@ -99,6 +99,8 @@ export function basketFigures(book: Book, basketId: string, month: Month, today:
         else out.spending.promised += left;
       }
     }
+    // A one-time line with no day, such as a goal saved for whenever: what moved this month counts in it.
+    if (into && dues.some((d) => !d.period && !d.due)) into.done += home(paymentsOf(book, item).reduce((n, p) => n + (p.entry.month === month ? p.amount : 0), 0));
     if (into && extra) {
       into.done += home(extra);
       if (into === out.spending) out.spending.over += home(extra);

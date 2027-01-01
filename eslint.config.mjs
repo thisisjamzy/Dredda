@@ -5,8 +5,10 @@ import nextTs from "eslint-config-next/typescript";
 // The dependency rule (docs/ARCHITECTURE.md): a layer imports only from
 // the layers below it. From top to bottom: app, processes, screens,
 // widgets, features, entities and core, shared, styles.
+// A ledger's records are written only through its store (ledger kit 4.9).
+const STORE = "A ledger's stored records are reached only through '@/src/core/ledger/store'.";
 const above = (layers, message) => ({
-  "no-restricted-imports": ["error", { patterns: [{ group: layers.map((l) => `@/src/${l}/*`), message }] }],
+  "no-restricted-imports": ["error", { patterns: [{ group: layers.map((l) => `@/src/${l}/*`), message }, { group: ["**/ledger/store/*"], message: STORE }] }],
 });
 
 const eslintConfig = defineConfig([
@@ -22,6 +24,16 @@ const eslintConfig = defineConfig([
     rules: {
       "react-hooks/set-state-in-effect": "off",
       "@typescript-eslint/no-unused-vars": ["warn", { varsIgnorePattern: "^_", argsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" }],
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/core/ledger/store/**"],
+    rules: {
+      "no-restricted-syntax": ["error",
+        { selector: "CallExpression[callee.name=/^(doc|collection|collectionGroup)$/] > Literal[value=/^.?ledgers(.|$)/]", message: STORE },
+        { selector: "CallExpression[callee.name=/^(doc|collection|collectionGroup)$/] > TemplateLiteral > TemplateElement[value.raw=/^.?ledgers./]", message: STORE },
+      ],
     },
   },
   { files: ["src/entities/**/*.{ts,tsx}"], rules: above(["app", "processes", "screens", "widgets", "features"], "Entities import only core and shared.") },

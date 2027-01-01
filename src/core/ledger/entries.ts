@@ -73,6 +73,45 @@ export function editRefusal(book: Book, stored: Entry, seen: number, next: Entry
   return next.status === 'deleted' ? null : refusal(book, next, stored);
 }
 
+/** What an adjustment says about its wallet: below 0 is missing, above 0 is extra. 0 once it is deleted. */
+export const gapOf = (e: Entry): number => [...effectOf(e).values()][0] ?? 0;
+
+/** An adjustment set to what is still missing or extra. At 0 it is deleted, and keeps its last amount to read. */
+export function withGap(e: Entry, gap: number): Entry {
+  const n = round(gap);
+  const wallet = e.fromWalletId ?? e.toWalletId;
+  if (n === 0) return { ...e, status: 'deleted' };
+  return { ...e, status: 'active', amount: Math.abs(n), fromWalletId: n < 0 ? wallet : null, toWalletId: n > 0 ? wallet : null };
+}
+
+/**
+ * What an entry does to the gaps it explains, so that the balance counted
+ * in the check stays as counted. Explaining 7 000 when 5 000 is missing
+ * leaves 2 000 extra. Taking the entry away puts the same amount back.
+ * Returns each gap's new figure, by ID.
+ */
+export function explained(gaps: Entry[], before: Entry | null, after: Entry | null): Map<string, number> {
+  const now = new Map(gaps.map((g) => [g.id, gapOf(g)]));
+  const of = (e: Entry, wallet: string) => gaps.filter((g) => e.explainsIds.includes(g.id) && g.walletIds.includes(wallet)).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.id < b.id ? -1 : 1));
+  const move = (g: Entry, n: number) => now.set(g.id, round(now.get(g.id)! - n));
+  for (const [w, n] of before ? effectOf(before) : []) {
+    const last = of(before!, w).at(-1);
+    if (last) move(last, -n);
+  }
+  for (const [w, n] of after ? effectOf(after) : []) {
+    let left = n;
+    const mine = of(after!, w);
+    mine.forEach((g, i) => {
+      const gap = now.get(g.id)!;
+      // The oldest first, each up to what it is missing. What is over goes on the last.
+      const part = i === mine.length - 1 ? left : Math.sign(gap) === Math.sign(left) ? Math.sign(left) * Math.min(Math.abs(gap), Math.abs(left)) : 0;
+      move(g, part);
+      left = round(left - part);
+    });
+  }
+  return now;
+}
+
 /** An unexplained entry after some of it is explained: lower, or deleted when nothing is left. */
 export function explain(unexplained: Entry, amount: number): Entry {
   if (unexplained.type !== 'adjustment' || unexplained.status !== 'active') throw new Error('Only unexplained money can be explained.');

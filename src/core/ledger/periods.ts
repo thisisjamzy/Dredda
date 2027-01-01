@@ -94,7 +94,7 @@ const covers = (c: Change, period: Period): boolean => {
 const NOT_PAYMENTS = new Set<Entry['reason']>(['already_owed', 'before_dredda', 'kept_by_lender', 'written_off', 'pay_myself_back', 'let_go']);
 
 /** The entries that pay or answer a line, with the periods each names and what it is worth. */
-function paymentsOf(book: Book, item: Item): { entry: Entry; periods: Period[]; amount: number }[] {
+export function paymentsOf(book: Book, item: Item): { entry: Entry; periods: Period[]; amount: number }[] {
   const incoming = item.direction === 'in';
   const list = (incoming ? book.entriesFrom : book.entriesFor).get(item.id) ?? [];
   return list
