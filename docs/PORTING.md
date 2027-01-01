@@ -469,7 +469,7 @@ No page, hook or form reads or writes an old money collection any more. Only the
 - Batches are of 250, not 400: some records are large.
 - A move that stopped is cleared and started again. Two devices cannot both open one.
 - **A full backup** is now of the ledger. It can be brought into an account with nothing in it, through the same steps. A zip from the old app, or from Dreda, can too.
-- **The old collections are read only** in `firestore.rules`. `/buckets`, which the Projects hub uses, was left as it was. **Not deployed.**
+- **The old collections close for a person when they move**, not before (`notMoved` in `firestore.rules`, 1 January 2027). They were going to be read only for everyone from the deploy, which would have stopped a phone still on the old app and thrown away what it had kept offline. A move first sends what this device has waiting, then sets `users.movingSince`, which closes them for ten minutes; an open ledger closes them for good. `/buckets`, which the Projects hub uses, was left as it was. **Not deployed.**
 
 ### Changed from the kit
 

@@ -52,7 +52,8 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.archived == false;
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt', 'name', 'ledgerId'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt', 'name', 'ledgerId', 'movingSince'])
+        && (request.resource.data.get('movingSince', null) == resource.data.get('movingSince', null) || request.resource.data.movingSince == request.time)
         // The ledger that opens must be one they are in (ledger kit 4.1).
         && (request.resource.data.get('ledgerId', null) == resource.data.get('ledgerId', null)
           || uid in getAfter(/databases/$(database)/documents/ledgers/$(request.resource.data.ledgerId)).data.memberIds);
@@ -100,32 +101,40 @@ service cloud.firestore {
       }
 
       // ---- The old money records, before the ledger (ledger kit L8.4) ----
-      // Everyone can read their own, and nobody can change them: they are what
-      // a move is made from, and an old copy of the app left open can no
-      // longer save to the wrong place.
+      // Their owner can read them for good, and change them until they move.
+      // Someone whose phone still has the app from before the ledger goes on
+      // as usual, and what it kept while offline still arrives. They close
+      // the moment a move starts (ten minutes, so a move that died opens them
+      // again), and for good once a ledger is open: a copy of the old app left
+      // open somewhere can no longer save to the wrong place.
+      function notMoved() {
+        let me = get(/databases/$(database)/documents/users/$(uid)).data;
+        return me.get('ledgerId', null) == null
+          && (me.get('movingSince', null) == null || request.time > me.movingSince + duration.value(10, 'm'));
+      }
       match /accounts/{accountId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       match /categories/{categoryId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       match /transactions/{transactionId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       match /transfers/{transferId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       match /transactionTemplates/{templateId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // PRD-BUDGETS-V2.md section 4.4, budget moves between bucket items,
@@ -134,7 +143,7 @@ service cloud.firestore {
       // move gets a reversing transfer), see src/shared/firestore/overspend.ts.
       match /allocations/{allocationId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // Overspend settlements (Cover or justify), the record of how an
@@ -143,7 +152,7 @@ service cloud.firestore {
       // trail keeps every settlement.
       match /overspendJustifications/{justificationId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // Legacy (PRD-BUDGETS-V2.md): budgets are derived from bucket items
@@ -151,7 +160,7 @@ service cloud.firestore {
       // archives them through the Admin SDK, which bypasses these rules.
       match /budgetRules/{ruleId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // A real bill with a due date (Netflix, rent, ...), several can
@@ -159,7 +168,7 @@ service cloud.firestore {
       // header: deliberately not a field on budgetRules.
       match /plannedPayments/{paymentId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // A month set up from the recurring items (src/shared/budget/
@@ -167,7 +176,7 @@ service cloud.firestore {
       // reviewed. Its lines are still derived from the bucket items.
       match /budgetMonths/{monthId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // Ready to pay: one prepared payment per line occurrence
@@ -175,24 +184,24 @@ service cloud.firestore {
       // prepared a second time.
       match /paymentQueue/{entryId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // One-time data migrations and their reports (flow types, ...).
       match /migrations/{migrationId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // Money buckets (PRD-BUDGETS-V2.md, renamed from goals in the app;
       // the storage path kept its old name).
       match /goals/{goalId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
 
         match /lineItems/{lineItemId} {
           allow read: if activeUser() && request.auth.uid == uid;
-          allow write: if false;
+          allow write: if activeUser() && request.auth.uid == uid && notMoved();
         }
       }
 
@@ -201,18 +210,18 @@ service cloud.firestore {
       // repayments subcollection (aggregation.ts's recalcDebtBalance).
       match /debts/{debtId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
 
         match /repayments/{repaymentId} {
           allow read: if activeUser() && request.auth.uid == uid;
-          allow write: if false;
+          allow write: if activeUser() && request.auth.uid == uid && notMoved();
         }
 
         // The activity log. Entries are appended; the only edit marks one
         // undone. Deleted only with the debt itself.
         match /activity/{entryId} {
           allow read: if activeUser() && request.auth.uid == uid;
-          allow write: if false;
+          allow write: if activeUser() && request.auth.uid == uid && notMoved();
         }
       }
 
@@ -221,7 +230,7 @@ service cloud.firestore {
       // leaves every entry where it is.
       match /investments/{investmentId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // PARA, PRD Files/PRD-PROJECTS.md section 19. areas/projects use the
@@ -251,15 +260,15 @@ service cloud.firestore {
       // which holds baskets) and moves paid another way (5.3). Owner only.
       match /incomeLines/{lineId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
       match /savingsGoals/{goalId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
       match /moveResolutions/{resolutionId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
       match /projects/{projectId} {
         allow read, create, update: if activeUser() && request.auth.uid == uid;
@@ -274,7 +283,7 @@ service cloud.firestore {
       // point it at the record's new place.
       match /refs/{ref} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // Week priorities (brief 3 Dec 2026, data workflow, 2.2): up to three
@@ -355,12 +364,12 @@ service cloud.firestore {
       // the old single global settings.totalBudget.
       match /budgetPlans/{monthId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       match /exchangeRates/{code} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // ---- Dredda's own (build brief, Part E) ----
@@ -393,11 +402,11 @@ service cloud.firestore {
       // Currency exchanges, and each day's market rates.
       match /exchanges/{exchangeId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
       match /rateHistory/{day} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // Materialized/precomputed (PRD-FIREBASE.md section 6), maintained
@@ -419,15 +428,15 @@ service cloud.firestore {
 
       match /stats/{docId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
       match /statsMonthly/{monthId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
       match /statsBudgetProgress/{monthId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // Generated financial audit reports (src/shared/firestore/
@@ -437,7 +446,7 @@ service cloud.firestore {
       // household can discard an old report) but never overwritten.
       match /auditReports/{reportId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
 
       // PRD-AUDIT-RECONCILIATION.md section 2.2/4, one document per "what
@@ -446,7 +455,7 @@ service cloud.firestore {
       // check, only performs a new one.
       match /reconciliations/{reconciliationId} {
         allow read: if activeUser() && request.auth.uid == uid;
-        allow write: if false;
+        allow write: if activeUser() && request.auth.uid == uid && notMoved();
       }
     }
 

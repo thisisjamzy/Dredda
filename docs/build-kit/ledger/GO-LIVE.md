@@ -12,10 +12,10 @@ Everyone else's records move by themselves the first time they open the new app:
 
 ## Put it live
 
-Do all of it at one sitting. Between steps 2 and 4 nobody can save, because the old app's collections are read only.
+The old app goes on saving for everyone who has not moved, so nobody is stopped between these steps. Yours closes the moment your own move starts.
 
 1. Merge, without pushing: `git checkout main`, then `git merge build/ledger`.
-2. The rules and indexes: `firebase deploy --only firestore:rules,firestore:indexes --project dredda-2bcb5`. This lets people use `ledgers`, and makes the old money collections read only.
+2. The rules and indexes: `firebase deploy --only firestore:rules,firestore:indexes --project dredda-2bcb5`. This lets people use `ledgers`, and closes a person's old money records once they have moved.
 3. Your own records, with the new app running on your computer:
    1. `NEXT_PUBLIC_MOVE_ANSWERS=true npm run dev`, then open http://localhost:3000 and sign in with your own account.
    2. Choose `Audit/private/answers.json`. The bar starts by itself and takes under a minute.
@@ -30,6 +30,13 @@ If step 3 says it did not finish, nothing was opened and your records are as the
 2. Open Budget for last month and this month, one debt and one investment.
 3. Open Dredda on your other devices. Each finds the ledger by itself.
 4. Other people see "Updating Dredda" with a bar, once. What their old records left open is settled without changing a balance, and listed in Settings, Unexplained money, under Worth a look.
+
+## Other people, with the app already installed
+
+- They do nothing. The app fetches the new version by itself when it is opened online. Opened a first time it may still show the old one: the new one shows the next time it is opened.
+- Until then the old app goes on working and saving, online and offline.
+- On the new version they sign in or enter their PIN as usual, see "Updating Dredda" with one bar, and land on Home. What their phone recorded offline is sent first.
+- Someone with two devices should open Dredda online on both before moving. What a second device recorded offline and never sent is refused once the first has moved.
 
 ## To go back
 

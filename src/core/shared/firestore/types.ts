@@ -1306,6 +1306,8 @@ export interface FirestoreUserDoc {
   archived: boolean;
   createdAt?: Timestamp;
   lastLoginAt?: Timestamp;
+  /** When a move to the ledger last started: the old records close for ten minutes from then (firestore.rules, notMoved). */
+  movingSince?: Timestamp;
 }
 
 /**

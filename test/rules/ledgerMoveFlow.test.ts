@@ -5,7 +5,7 @@ import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { ledgersOf, Refused } from '../../src/core/ledger/store';
 import { getFirebaseFirestore } from '../../src/core/shared/config/firebaseClient';
 import { closeMoveNotes, fillLedger, ledgerBackup, moveNotes, prepareAccount, prepareFile, type Prepared } from '../../src/entities/Money/api/moveWrites';
@@ -68,13 +68,30 @@ test('the whole move: backed up, converted, proved twice, opened; the old record
   assert.equal(held('momo'), 24500);
 });
 
-test('an old tab cannot save to the old place any more, and can still read it', async () => {
+test('the old app goes on saving until its owner moves, and never after', async () => {
   await seedOld(old());
   const ref = doc(db(), 'users', UID, 'accounts', 'cash');
-  await assert.rejects(updateDoc(ref, { currentBalance: 1 }), { code: 'permission-denied' });
-  await assert.rejects(setDoc(doc(db(), 'users', UID, 'transactions', 'late'), { amount: 5 }), { code: 'permission-denied' });
+  const save = () => updateDoc(ref, { note: `${Math.random()}` });
+  await save();
+  const { work } = await prepareAccount(UID, 'Ama', '1.0.0');
+  // Once its records are being read, nothing more goes there.
+  await assert.rejects(save(), { code: 'permission-denied' });
   await assert.rejects(setDoc(doc(db(), 'users', UID, 'goals', 'bills', 'lineItems', 'late'), { name: 'x' }), { code: 'permission-denied' });
+  await fillLedger(UID, work({}), null, noStage);
+  await open();
+  await assert.rejects(save(), { code: 'permission-denied' });
+  await assert.rejects(setDoc(doc(db(), 'users', UID, 'transactions', 'late'), { amount: 5 }), { code: 'permission-denied' });
   assert.ok((await getDoc(ref)).exists());
+});
+
+test('a move that died opens the old records again after ten minutes, and nobody else can say when it started', async () => {
+  await seedOld(old());
+  const me = doc(db(), 'users', UID);
+  await assert.rejects(updateDoc(me, { movingSince: Timestamp.fromMillis(Date.now() - 11 * 60_000) }), { code: 'permission-denied' });
+  await seed(`users/${UID}`, { email: 'a@b.c', name: 'Ama', archived: false, movingSince: Timestamp.fromMillis(Date.now() - 9 * 60_000) });
+  await assert.rejects(updateDoc(doc(db(), 'users', UID, 'accounts', 'cash'), { note: 'a' }), { code: 'permission-denied' });
+  await seed(`users/${UID}`, { email: 'a@b.c', name: 'Ama', archived: false, movingSince: Timestamp.fromMillis(Date.now() - 11 * 60_000) });
+  await updateDoc(doc(db(), 'users', UID, 'accounts', 'cash'), { note: 'b' });
 });
 
 test('stopped half way: nothing opens, and the next try clears it and finishes', async () => {

@@ -6,7 +6,7 @@
 // written to a new ledger nobody can open, read back from the server,
 // compared, and only then opened. Nothing that was there before is changed.
 
-import { collection, doc, getDoc, getDocsFromServer, query, setDoc, Timestamp, type DocumentData } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocsFromServer, query, serverTimestamp, setDoc, Timestamp, updateDoc, waitForPendingWrites, type DocumentData } from 'firebase/firestore';
 import { clearMoving, notTheSame, openMoved, readMoving, Refused, writeMoving, type Filling } from '@/src/core/ledger/store';
 import { oldRecords, convert, prove, reportOf, settle, type Assumed, type Converted, type MoveAnswers, type MoveReportText, type OldRecords, type Question } from '@/src/core/ledger/move';
 import { getFirebaseFirestore } from '@/src/core/shared/config/firebaseClient';
@@ -19,6 +19,13 @@ const colRef = (uid: string, path: string) => collection(db(), 'users', uid, ...
 const makers = { timestamp: (s: number, ns: number) => new Timestamp(s, ns), reference: (path: string) => path };
 
 // ---- what is there now
+
+/** What this device kept while offline goes up first, then the old records close (notMoved in firestore.rules), so nothing is saved there after they are read. */
+async function closeOld(uid: string): Promise<void> {
+  const sent = await Promise.race([waitForPendingWrites(db()).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 30_000))]);
+  if (!sent) throw new Error('Some of what you recorded is still on its way. Stay connected and try again.');
+  await updateDoc(doc(db(), 'users', uid), { movingSince: serverTimestamp() });
+}
 
 /** Every old money record of this account, from the server. */
 async function readOld(uid: string, onPart: (share: number) => void = () => {}): Promise<{ path: string; data: DocumentData }[]> {
@@ -103,6 +110,7 @@ export async function prepareFile(bytes: Uint8Array, answers: MoveAnswers, who: 
 
 /** This account's own old records, read, backed up and worked out. Nothing is written, and nobody is asked. */
 export async function prepareAccount(uid: string, name: string, appVersion: string, onPart?: (share: number) => void): Promise<{ backup: FileMade; empty: boolean; work: (answers: MoveAnswers) => Prepared }> {
+  await closeOld(uid);
   const { empty, ...backup } = await oldBackup(uid, appVersion, onPart);
   const read = await readTransferPackage(backup.bytes);
   if (!read.ok) throw new Error(read.problem);
